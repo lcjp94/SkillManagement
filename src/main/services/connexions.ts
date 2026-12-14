@@ -5,8 +5,9 @@ import { getConnexions, NOM_CONNEXION, type FicheConnexion } from '@shared/schem
 import { verifierAdresse } from '../ai/garde-adresse'
 import { assembler, decrireServeur, entreeProjet } from '../core/inventaire'
 import { installerConnexion } from '../fs/changements'
-import { racineProjet } from '../fs/claude-code'
+import { posteAJour, racineProjet } from '../fs/claude-code'
 import { adresseDe, duProjet, lireDeclarees, verifierParClaude, type Serveurs } from '../fs/connexions'
+import { assezRecent, trouverNode } from '../fs/outils'
 import { trouverExecutable } from '../fs/processus'
 import { claudeRequis, contexteChangements } from './changements'
 import { ErreurUtilisateur, type Services } from './contexte'
@@ -44,11 +45,11 @@ export async function connexionsProposees(s: Services, e: Entree<'connexions.pro
 }
 
 async function exigerNode(s: Services): Promise<void> {
-  const refus = new ErreurUtilisateur(`Cette connexion demande Node.js ${NODE_MINIMUM} ou plus récent, qui n’a pas été trouvé sur cet ordinateur. Installez-le depuis nodejs.org, puis réessayez.`)
-  const node = await trouverExecutable('node', s.poste.path, 'win32', ['.exe'])
-  if (node === null || (await trouverExecutable('npx', s.poste.path, 'win32', ['.cmd', '.exe'])) === null) throw refus
-  const r = await s.lancer(node, ['--version'], { timeoutMs: 15_000 }).catch(() => null)
-  if (Number(/^v(\d+)\./.exec(r?.stdout ?? '')?.[1] ?? 0) < NODE_MINIMUM) throw refus
+  const poste = await posteAJour(s.poste, s.lancer)
+  const node = await trouverNode({ poste, lancer: s.lancer })
+  if (node === null || !assezRecent(node.version, String(NODE_MINIMUM)) || (await trouverExecutable('npx', poste.path, 'win32', ['.cmd', '.exe'])) === null) {
+    throw new ErreurUtilisateur(`Cette connexion demande Node.js ${NODE_MINIMUM} ou plus récent, qui n’a pas été trouvé sur cet ordinateur. Ajoutez-le depuis « Outils de l’ordinateur », puis réessayez.`)
+  }
 }
 
 /** Nom et configuration à poser : depuis une fiche vérifiée, ou depuis une adresse saisie (service en ligne seulement). */

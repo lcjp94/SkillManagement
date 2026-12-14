@@ -9,10 +9,11 @@ import type { Changement, Changements, PorteeReglage } from '@shared/schemas/cha
 import { analyser, formeDe, lireValeur, mettreEnForme, poser, type CleReglage, type ValeurReglage } from '../core/reglages-claude'
 import type { JsonStore } from '../store/json-store'
 import { ecrireAtomique } from './atomic'
-import { racineProjet, type Poste } from './claude-code'
+import { posteAJour, racineProjet, type Poste } from './claude-code'
 import { adresseDe, ajouterParClaude, ConnexionError, deconnecterParClaude, duProjet, empreinte, lireDeclarees, retirerParClaude, type Declarees } from './connexions'
 import { ExtensionError, installerParClaude, listerInstallees, retirerParClaude as retirerExtension, type Installee, type ScopeClaude } from './extensions'
 import { existe, lireTexte } from './lecture'
+import { declare, desinstallerPar, installerPar, OutilError, reference, temoin, trouverCommande, voieDe, type Moyens, type Voie } from './outils'
 import { memeChemin, resoudreDansRacine, verifierRacine, type Environnement } from './perimetre'
 import type { Lancer } from './processus'
 
@@ -32,7 +33,7 @@ export interface ContexteChangements {
   nouvelId: () => string
 }
 
-export type NatureReglage = Exclude<Changement['nature'], 'connexion'>
+export type NatureReglage = Exclude<Changement['nature'], 'connexion' | 'outil'>
 export const CLE_DE: Record<NatureReglage, CleReglage> = { skill: 'skillOverrides', 'extension-etat': 'enabledPlugins', 'extension-installee': 'enabledPlugins' }
 export const SCOPE_DE: Record<PorteeReglage, ScopeClaude> = { partout: 'user', equipe: 'project', ici: 'local' }
 
@@ -206,7 +207,7 @@ export function installerExtension(c: ContexteChangements, claude: string, d: { 
   })
 }
 
-const objetDe = (e: Changement): string => (e.nature === 'connexion' ? 'connexion' : CLE_DE[e.nature])
+const objetDe = (e: Changement): string => (e.nature === 'connexion' || e.nature === 'outil' ? e.nature : CLE_DE[e.nature])
 
 // --- Connexions à des services ------------------------------------------------------------------------------
 
@@ -310,6 +311,85 @@ async function retirerConnexion(c: ContexteChangements, claude: string, e: Chang
   return 'fait'
 }
 
+// --- Outils de l'ordinateur ---------------------------------------------------------------------------------
+
+export interface DemandeOutil {
+  /** La commande qui prouve la présence de l'outil ; c'est aussi son nom dans le journal. */
+  commande: string
+  voie: Voie
+  /** Voie « npm » : la version exacte demandée. */
+  version?: string
+}
+
+const moyensActuels = async (c: ContexteChangements): Promise<Moyens> => ({ poste: await posteAJour(c.poste, c.lancer), lancer: c.lancer })
+
+export function installerOutil(c: ContexteChangements, d: DemandeOutil): Promise<Changement> {
+  return verrou.runExclusive(async () => {
+    const m = await moyensActuels(c)
+    // Deux contrôles : un outil posé autrement n'est connu que par sa commande, un autre seulement par l'installateur
+    if ((await trouverCommande(m.poste, m.lancer, d.commande)) !== null || (await declare(m, d.voie)) !== null) {
+      throw new ChangementError('Cet outil est déjà là : rien n’a été modifié, et l’application ne le retirera jamais.')
+    }
+    const entree: Changement = {
+      id: c.nouvelId(),
+      le: c.maintenant().toISOString(),
+      etat: 'en-cours',
+      nature: 'outil',
+      nom: d.commande,
+      portee: 'partout',
+      dossier: null,
+      avant: null,
+      apres: null,
+      fichierCree: false,
+      listeCreee: false,
+      dossierCree: false,
+      forme: formeDe(null),
+      outil: { paquet: reference(d.voie) },
+      dependances: []
+    }
+    await noter(c, entree)
+
+    /** Présent après coup : il était absent juste avant, c'est donc le nôtre. */
+    const constater = async (): Promise<Changement | null> => {
+      const version = await declare(m, d.voie)
+      if (version === null) return null
+      const fait = { etat: 'fait' as const, apres: version.slice(0, 100), outil: { paquet: reference(d.voie), temoin: await temoin(await posteAJour(c.poste, c.lancer), d.commande) } }
+      await marquer(c, entree.id, fait)
+      return { ...entree, ...fait }
+    }
+    try {
+      await installerPar(m, d.voie, d.version)
+    } catch (erreur) {
+      // En cas de doute l'entrée reste « en cours » : un tel outil n'est jamais retiré
+      if ((await constater().catch(() => entree)) === null) await oublier(c, entree.id)
+      throw erreur
+    }
+    const fait = await constater()
+    if (fait === null) {
+      await oublier(c, entree.id)
+      throw new OutilError('L’installation annonce une réussite, mais l’outil n’apparaît pas.')
+    }
+    return fait
+  })
+}
+
+/** Retiré seulement s'il est encore tel que nous l'avons installé : même version, même programme. */
+async function retirerOutil(c: ContexteChangements, e: Changement): Promise<'fait' | 'laisse'> {
+  const m = await moyensActuels(c)
+  const voie = voieDe(e.outil?.paquet)
+  const version = await declare(m, voie)
+  if (version === null) return 'fait'
+  // Installation interrompue : rien ne prouve que ce qui est là vient de nous
+  if (e.etat !== 'fait' || version.slice(0, 100) !== e.apres) return 'laisse'
+  if (e.outil?.temoin !== undefined && (await temoin(m.poste, e.nom)) !== e.outil.temoin) return 'laisse'
+  if (e.nom === 'node' && c.journal.get().changements.some((x) => x.nature === 'outil' && actif(x) && x.outil?.paquet.startsWith('npm:'))) {
+    throw new OutilError('Retirez d’abord les outils installés avec Node.js depuis cette application.')
+  }
+  await desinstallerPar(m, voie)
+  if ((await declare(m, voie)) !== null) throw new OutilError('L’outil est toujours là après la demande de retrait.')
+  return 'fait'
+}
+
 const memeReglage = (a: Changement, b: Changement): boolean =>
   objetDe(a) === objetDe(b) && a.nom === b.nom && a.portee === b.portee && (a.dossier === null ? b.dossier === null : b.dossier !== null && memeChemin(a.dossier, b.dossier))
 
@@ -317,7 +397,8 @@ export const actif = (e: Changement): boolean => e.etat === 'fait' || e.etat ===
 
 async function defaireUn(c: ContexteChangements, claude: string | null, e: Changement): Promise<'fait' | 'laisse'> {
   let resultat: 'fait' | 'laisse'
-  if (e.nature === 'connexion') {
+  if (e.nature === 'outil') resultat = await retirerOutil(c, e)
+  else if (e.nature === 'connexion') {
     if (claude === null) throw new ChangementError('Claude Code est introuvable : la connexion ne peut pas être retirée pour le moment.')
     resultat = await retirerConnexion(c, claude, e)
   } else if (e.nature !== 'extension-installee') {

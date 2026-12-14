@@ -13,6 +13,8 @@ export interface Poste {
   appData: string
   localAppData: string
   path: string
+  /** « reg.exe », pour relire le PATH de Windows ; absent pour un poste simulé. */
+  registre?: string
 }
 
 export function posteReel(accueil: string, env: NodeJS.ProcessEnv = process.env): Poste {
@@ -23,8 +25,26 @@ export function posteReel(accueil: string, env: NodeJS.ProcessEnv = process.env)
     fichierClaude: config ? join(config, '.claude.json') : join(accueil, '.claude.json'),
     appData: env['APPDATA'] || join(accueil, 'AppData', 'Roaming'),
     localAppData: env['LOCALAPPDATA'] || join(accueil, 'AppData', 'Local'),
-    path: env['PATH'] || env['Path'] || ''
+    path: env['PATH'] || env['Path'] || '',
+    registre: env === process.env && env['SystemRoot'] ? join(env['SystemRoot'], 'System32', 'reg.exe') : undefined
   }
+}
+
+const CLES_PATH = ['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment', 'HKCU\\Environment']
+
+/**
+ * Le poste avec le PATH tel que Windows le connaît maintenant : celui reçu au démarrage ignore ce qui a été installé
+ * depuis, et un outil présent passerait pour absent.
+ */
+export async function posteAJour(poste: Poste, lancer: Lancer): Promise<Poste> {
+  if (!poste.registre) return poste
+  const dossiers = poste.path.split(';')
+  for (const cle of CLES_PATH) {
+    const r = await lancer(poste.registre, ['query', cle, '/v', 'Path'], { timeoutMs: 10_000 }).catch(() => null)
+    const valeur = /^\s*Path\s+REG_\w*SZ\s+(.+?)\s*$/im.exec(r?.stdout ?? '')?.[1] ?? ''
+    dossiers.push(...valeur.replace(/%([^%]+)%/g, (tout, nom: string) => process.env[nom] ?? tout).split(';'))
+  }
+  return { ...poste, path: [...new Set(dossiers.filter(Boolean))].join(';') }
 }
 
 const sousDossiers = async (dossier: string): Promise<string[]> => {

@@ -5,6 +5,7 @@ import type { ChangementVue, DossierInventaire, EtatVerification, InventaireVue 
 import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, Champ, Chargement, Donnee, Pastille, dateCourte, pluriel, useNotifs } from '../ui'
 import { AjouterConnexion, SuiteVerification, VERIFICATIONS } from './Connexions'
+import { AjouterOutil, RetirerOutil } from './Outils'
 import { AjouterExtension, DialogueOu, JournalChangements, PRISE_EN_COMPTE, type Ou } from './Changements'
 
 type Portee = InventaireVue['skills'][number]['portee']
@@ -30,6 +31,10 @@ const OUTILS: Record<string, string> = {
   python: 'Exécution de programmes Python',
   uv: 'Installation de programmes Python',
   winget: 'Installation de logiciels Windows',
+  jq: 'Tri de fichiers de données',
+  rg: 'Recherche dans les fichiers',
+  pandoc: 'Conversion de documents',
+  vercel: 'Mise en ligne de sites',
   netlify: 'Mise en ligne de sites',
   docker: 'Conteneurs',
   skillspector: 'Analyse approfondie de skills'
@@ -124,6 +129,44 @@ function RubriqueConnexions({ v, dossier, ajouts, onChange }: { v: InventaireVue
               <Btn petit occupe={occupe === `r-${cle(c)}`} onClick={() => void retirer(c, ajout.id)} aria-label={`Retirer la connexion : ${c.nom}`}>
                 Retirer
               </Btn>
+            )}
+          </Ligne>
+        )
+      })}
+    </Rubrique>
+  )
+}
+
+/** Les outils trouvés ; ceux que l'application a installés peuvent être retirés. */
+function RubriqueOutils({ v, ajouts, onChange }: { v: InventaireVue; ajouts: ChangementVue[]; onChange: () => void }) {
+  const { toast } = useNotifs()
+  const [occupe, setOccupe] = useState<string | null>(null)
+  const presents = v.outils.filter((o) => o.present)
+
+  const retirer = async (nom: string, id: string) => {
+    setOccupe(nom)
+    try {
+      const bilan = await appeler('changements.defaire', { id })
+      toast(bilan.laisses[0]?.raison ?? 'Outil retiré.')
+    } catch (e) {
+      toast(messageErreur(e))
+    } finally {
+      setOccupe(null)
+      onChange()
+    }
+  }
+
+  return (
+    <Rubrique titre="Outils de l’ordinateur" nombre={presents.length} aide="Ceux que l’application sait reconnaître, parmi les plus courants avec un assistant." pied={<AjouterOutil onChange={onChange} />}>
+      {presents.map((o) => {
+        const ajout = ajouts.find((a) => a.nature === 'outil' && a.etat === 'fait' && a.nom === o.nom)
+        return (
+          <Ligne key={o.nom} nom={<Donnee>{o.nom}</Donnee>} detail={OUTILS[o.nom]}>
+            {ajout && (
+              <>
+                <Pastille ton="info">Ajouté par SkillManagement</Pastille>
+                <RetirerOutil nom={o.nom} libelle={`Retirer l’outil : ${o.nom}`} occupe={occupe === o.nom} onConfirmer={() => void retirer(o.nom, ajout.id)} />
+              </>
             )}
           </Ligne>
         )
@@ -345,13 +388,7 @@ function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: D
         ))}
       </Rubrique>
 
-      <Rubrique titre="Outils de l’ordinateur" nombre={v.outils.filter((o) => o.present).length} aide="Ceux que l’application sait reconnaître, parmi les plus courants avec un assistant.">
-        {v.outils
-          .filter((o) => o.present)
-          .map((o) => (
-            <Ligne key={o.nom} nom={<Donnee>{o.nom}</Donnee>} detail={OUTILS[o.nom]} />
-          ))}
-      </Rubrique>
+      <RubriqueOutils v={v} ajouts={ajouts} onChange={onChange} />
 
       {v.application.presente && (
         <Rubrique titre="Application Claude (discussion)" nombre={v.application.connexions.length} aide="Les connexions réglées pour la discussion dans l’application Claude.">

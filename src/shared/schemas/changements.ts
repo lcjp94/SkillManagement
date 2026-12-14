@@ -14,14 +14,14 @@ export const ChangementSchema = z.object({
   /** « en-cours » resté : coupure au milieu. « laisse » : modifié depuis par quelqu'un d'autre, on n'y touche plus. */
   etat: z.enum(['en-cours', 'fait', 'defait', 'laisse']),
   defaitLe: z.iso.datetime().optional(),
-  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion']),
-  /** Nom du skill, de la connexion, ou identifiant « nom@place-de-marché » de l'extension. */
+  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil']),
+  /** Nom du skill, de la connexion, commande de l'outil, ou identifiant « nom@place-de-marché » de l'extension. */
   nom: z.string().min(1).max(200),
   portee: PorteeReglageSchema,
   /** Null quand la portée est « partout ». Propre à cet ordinateur. */
   dossier: z.string().nullable(),
   avant: Valeur,
-  /** Connexion : empreinte de la configuration posée, jamais la configuration. */
+  /** Connexion : empreinte de la configuration posée, jamais la configuration. Outil : version installée. */
   apres: Valeur,
   /** Ce qui n'existait pas avant : à faire disparaître en défaisant, si plus rien d'autre ne s'y trouve. */
   fichierCree: z.boolean(),
@@ -31,6 +31,8 @@ export const ChangementSchema = z.object({
   forme: z.object({ retrait: z.string().max(16), crlf: z.boolean(), bom: z.boolean(), finale: z.boolean(), rubriques: z.array(z.string().max(100)).max(200) }),
   /** Connexion « vous seul ici » : le nom sous lequel Claude Code a noté le dossier. */
   cle: z.string().optional(),
+  /** Outil : par où il a été installé, et de quoi reconnaître que c'est toujours le même. */
+  outil: z.object({ paquet: z.string().max(220), temoin: z.string().max(40).optional() }).optional(),
   /** Extensions installées en même temps parce que celle demandée en dépend. */
   dependances: z.array(z.string().max(200)).default([])
 })

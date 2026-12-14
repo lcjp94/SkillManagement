@@ -2,7 +2,7 @@
 
 Date : 14 décembre 2026. Poste : Windows 11, Claude Code **2.1.330** (commande installée) et **2.1.345** (embarquée dans l'application Claude).
 
-Reproduire : `npm run essai:claude -- [chemin\vers\claude.exe]`. Tout se passe dans un dossier temporaire (`CLAUDE_CONFIG_DIR`, profil et `AppData` remplacés), avec un serveur, un plugin et un paquet fabriqués sur place. Rien n'est téléchargé, aucun compte n'est connecté, aucun jeton n'est dépensé. Résultat à cette date : **40 sur 40** avec les deux versions (R0 et [état des lieux](ETAT-DES-LIEUX.md)), puis **50 sur 50** avec la 2.1.330 après l'ajout des [changements](CHANGEMENTS.md), et **63 sur 63** avec les [connexions](CONNEXIONS.md). Un « NON » signale un changement de comportement de Claude Code : à relancer après chaque mise à jour.
+Reproduire : `npm run essai:claude -- [chemin\vers\claude.exe]`. Tout se passe dans un dossier temporaire (`CLAUDE_CONFIG_DIR`, profil et `AppData` remplacés), avec un serveur, un plugin et un paquet fabriqués sur place. Rien n'est téléchargé, aucun compte n'est connecté, aucun jeton n'est dépensé. Résultat à cette date : **40 sur 40** avec les deux versions (R0 et [état des lieux](ETAT-DES-LIEUX.md)), puis **50 sur 50** avec la 2.1.330 après l'ajout des [changements](CHANGEMENTS.md), **63 sur 63** avec les [connexions](CONNEXIONS.md), et **77 sur 77** avec les [outils](OUTILS.md). Un « NON » signale un changement de comportement de Claude Code : à relancer après chaque mise à jour.
 
 ## Élément par élément
 
@@ -14,7 +14,7 @@ Reproduire : `npm run essai:claude -- [chemin\vers\claude.exe]`. Tout se passe d
 | Skill | écriture du fichier | liste chargée au démarrage | suppression du fichier | oui |
 | Mise en sommeil d'un skill | `skillOverrides`, clé = **nom du dossier** du skill | absent de la demande envoyée au modèle | rétablir la valeur d'avant | oui |
 | Outil par `npm` | `npm install -g` | la commande existe | `npm uninstall -g` | oui, dans un préfixe jetable |
-| Outil par `winget` | | | | **non** (installerait un logiciel : à autoriser, R5) |
+| Outil par `winget` | `winget install --id` | `winget list --id` (code 0x8A150014 si absent) | `winget uninstall --id` | lecture seule ; **installation non essayée** (à autoriser) |
 | Garde-fou (règle de refus) | | | | **non** (demande une session connectée, R3) |
 | Barre d'état | | | | **non** (R2) ; terminal seulement, voir plus bas |
 | Serveur pour l'application Claude (chat) | édition de la configuration | | | emplacement trouvé, **écriture non essayée** (R7) |

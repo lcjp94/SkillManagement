@@ -1,6 +1,7 @@
 // État des lieux : choisit le dossier examiné, relève, assemble.
 import type { DossierInventaire, InventaireVue } from '@shared/contrat'
 import { assembler, type Releve } from '../core/inventaire'
+import { posteAJour } from '../fs/claude-code'
 import { relever } from '../fs/inventaire'
 import { verifierRacine } from '../fs/perimetre'
 import { listerInstalles } from '../fs/retrait'
@@ -21,7 +22,7 @@ export async function releverDossier(s: Services, demande: DossierInventaire, { 
   const poses = async (portee: 'projet' | 'global'): Promise<string[]> =>
     (await listerInstalles(s.ctx, { racine: dossier ?? '', portee, cible: 'claude-code' })).map((i) => i.slug)
   return relever({
-    poste: s.poste,
+    poste: await posteAJour(s.poste, s.lancer),
     dossier,
     lancer: s.lancer,
     programmes,

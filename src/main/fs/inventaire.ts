@@ -6,12 +6,13 @@ import { z } from 'zod'
 import type { PluginBrut, Releve } from '../core/inventaire'
 import { dossierApplicationClaude, racineProjet, trouverClaude, type ClaudeCodeTrouve, type Poste } from './claude-code'
 import { listerInstallees } from './extensions'
-import { trouverExecutable, type Lancer } from './processus'
+import { trouverCommande } from './outils'
+import type { Lancer } from './processus'
 
 const TAILLE_MAX_CONFIG = 50_000_000
 const TAILLE_MAX_TEXTE = 500_000
 const MAX_FICHIERS = 500
-export const OUTILS_SUIVIS = ['git', 'gh', 'node', 'npm', 'python', 'uv', 'winget', 'netlify', 'docker', 'skillspector']
+export const OUTILS_SUIVIS = ['git', 'gh', 'node', 'npm', 'python', 'uv', 'winget', 'jq', 'rg', 'pandoc', 'netlify', 'vercel', 'docker', 'skillspector']
 
 /** Lecture sans écriture : les liens sont suivis (on lit ce que Claude Code lit). Absent : null. */
 async function texte(chemin: string, max: number): Promise<string | null | 'illisible'> {
@@ -128,7 +129,7 @@ export async function relever({ poste, dossier, lancer, maintenant, poses, progr
   const configuration = dossierApp ? await json(join(dossierApp, 'claude_desktop_config.json'), 'configuration de l’application Claude') : undefined
 
   const outils = []
-  for (const nom of OUTILS_SUIVIS) outils.push({ nom, present: (await trouverExecutable(nom, poste.path, 'win32', ['.exe', '.cmd'])) !== null })
+  for (const nom of OUTILS_SUIVIS) outils.push({ nom, present: (await trouverCommande(poste, programmes ? lancer : null, nom)) !== null })
 
   return {
     luLe: maintenant().toISOString(),

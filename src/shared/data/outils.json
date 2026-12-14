@@ -1,0 +1,132 @@
+{
+  "verifieLe": "2026-12-14",
+  "entrees": [
+    {
+      "id": "git",
+      "nom": "Git",
+      "editeur": "Git for Windows",
+      "description": "Garder l’historique des versions de vos fichiers. Claude Code s’en sert souvent.",
+      "commande": "git",
+      "type": "winget",
+      "paquet": "Git.Git",
+      "licence": "GPL-2.0",
+      "licenceUrl": "https://github.com/git-for-windows/build-extra/blob/HEAD/LICENSE.txt",
+      "documentation": "https://gitforwindows.org/"
+    },
+    {
+      "id": "gh",
+      "nom": "GitHub (gh)",
+      "editeur": "GitHub",
+      "description": "Travailler avec vos dépôts, tickets et demandes de relecture GitHub.",
+      "commande": "gh",
+      "type": "winget",
+      "paquet": "GitHub.cli",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/cli/cli/blob/HEAD/LICENSE",
+      "documentation": "https://cli.github.com/",
+      "connexion": "gh auth login"
+    },
+    {
+      "id": "node",
+      "nom": "Node.js",
+      "editeur": "OpenJS Foundation",
+      "description": "Nécessaire à de nombreux autres outils et à certaines connexions.",
+      "commande": "node",
+      "type": "winget",
+      "paquet": "OpenJS.NodeJS.LTS",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/nodejs/node/blob/HEAD/LICENSE",
+      "documentation": "https://nodejs.org/"
+    },
+    {
+      "id": "python",
+      "nom": "Python 3.14",
+      "editeur": "Python Software Foundation",
+      "description": "Exécuter les petits programmes que votre assistant écrit pour traiter des fichiers.",
+      "commande": "python",
+      "type": "winget",
+      "paquet": "Python.Python.3.14",
+      "licence": "PSF-2.0",
+      "licenceUrl": "https://docs.python.org/3/license.html",
+      "documentation": "https://www.python.org/"
+    },
+    {
+      "id": "uv",
+      "nom": "uv",
+      "editeur": "Astral",
+      "description": "Installer les bibliothèques et programmes écrits en Python.",
+      "commande": "uv",
+      "type": "winget",
+      "paquet": "astral-sh.uv",
+      "licence": "Apache-2.0 ou MIT",
+      "licenceUrl": "https://github.com/astral-sh/uv/blob/HEAD/README.md#license",
+      "documentation": "https://docs.astral.sh/uv/"
+    },
+    {
+      "id": "jq",
+      "nom": "jq",
+      "editeur": "jqlang",
+      "description": "Trier et filtrer des fichiers de données.",
+      "commande": "jq",
+      "type": "winget",
+      "paquet": "jqlang.jq",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/jqlang/jq/blob/master/COPYING",
+      "documentation": "https://jqlang.org/"
+    },
+    {
+      "id": "ripgrep",
+      "nom": "ripgrep",
+      "editeur": "BurntSushi",
+      "description": "Chercher très vite un texte dans beaucoup de fichiers.",
+      "commande": "rg",
+      "type": "winget",
+      "paquet": "BurntSushi.ripgrep.MSVC",
+      "licence": "MIT ou Unlicense",
+      "licenceUrl": "https://github.com/BurntSushi/ripgrep/blob/master/COPYING",
+      "documentation": "https://github.com/BurntSushi/ripgrep"
+    },
+    {
+      "id": "pandoc",
+      "nom": "Pandoc",
+      "editeur": "John MacFarlane",
+      "description": "Convertir des documents d’un format à un autre (Word, pages web, texte mis en forme).",
+      "commande": "pandoc",
+      "type": "winget",
+      "paquet": "JohnMacFarlane.Pandoc",
+      "licence": "GPL-2.0",
+      "licenceUrl": "https://github.com/jgm/pandoc/blob/master/COPYRIGHT",
+      "documentation": "https://pandoc.org/"
+    },
+    {
+      "id": "netlify",
+      "nom": "Netlify",
+      "editeur": "Netlify",
+      "description": "Mettre un site en ligne chez Netlify.",
+      "commande": "netlify",
+      "type": "npm",
+      "paquet": "netlify-cli",
+      "version": "27.29.0",
+      "nodeMinimum": "22.13",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/netlify/cli/blob/main/LICENSE",
+      "documentation": "https://github.com/netlify/cli",
+      "connexion": "netlify login"
+    },
+    {
+      "id": "vercel",
+      "nom": "Vercel",
+      "editeur": "Vercel",
+      "description": "Mettre un site en ligne chez Vercel.",
+      "commande": "vercel",
+      "type": "npm",
+      "paquet": "vercel",
+      "version": "69.1.0",
+      "nodeMinimum": "22",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/vercel/vercel/blob/main/LICENSE",
+      "documentation": "https://vercel.com/docs/cli",
+      "connexion": "vercel login"
+    }
+  ]
+}

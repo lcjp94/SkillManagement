@@ -4,6 +4,7 @@ import { Plus, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Bilan, ChangementVue, DossierInventaire, ExtensionProposee } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
+import { RetirerOutil } from './Outils'
 import { Alerte, Btn, CaseCarte, Champ, Chargement, Dialogue, Donnee, Pastille, dateCourte, pluriel, useNotifs } from '../ui'
 
 export const PRISE_EN_COMPTE = 'C’est pris en compte à la prochaine session de Claude Code.'
@@ -12,6 +13,7 @@ export type Ou = 'partout' | 'ici'
 
 function intitule(c: ChangementVue): string {
   if (c.nature === 'connexion') return 'Connexion ajoutée'
+  if (c.nature === 'outil') return 'Outil installé'
   if (c.nature === 'extension-installee') return 'Extension installée'
   if (c.nature === 'extension-etat') return c.apres === false ? 'Extension désactivée' : 'Extension réactivée'
   return c.apres === null || c.apres === 'on' ? 'Skill réveillé' : 'Skill mis en sommeil'
@@ -20,7 +22,7 @@ function intitule(c: ChangementVue): string {
 const LIEUX = { partout: 'Tous vos projets', ici: 'Ce dossier, pour vous seul', equipe: 'Ce dossier, partagé' } as const
 const nomCourt = (c: ChangementVue): string => (c.nature === 'extension-installee' || c.nature === 'extension-etat' ? c.nom.split('@')[0]! : c.nom)
 /** Ce qui a été ajouté se retire ; un réglage se défait. */
-const ajout = (c: ChangementVue): boolean => c.nature === 'extension-installee' || c.nature === 'connexion'
+const ajout = (c: ChangementVue): boolean => c.nature === 'extension-installee' || c.nature === 'connexion' || c.nature === 'outil'
 
 function LigneChangement({ c, onDefaire, occupe }: { c: ChangementVue; onDefaire?: () => void; occupe: boolean }) {
   return (
@@ -42,7 +44,8 @@ function LigneChangement({ c, onDefaire, occupe }: { c: ChangementVue; onDefaire
       </span>
       {c.etat === 'en-cours' && <Pastille ton="attention">Interrompu : à vérifier</Pastille>}
       {c.etat === 'laisse' && <Pastille>Modifié depuis : laissé tel quel</Pastille>}
-      {onDefaire && (
+      {onDefaire && c.nature === 'outil' && <RetirerOutil nom={c.nom} libelle={`Retirer : ${intitule(c)} ${c.nom}`} occupe={occupe} onConfirmer={onDefaire} />}
+      {onDefaire && c.nature !== 'outil' && (
         <Btn petit onClick={onDefaire} occupe={occupe} aria-label={`${ajout(c) ? 'Retirer' : 'Défaire'} : ${intitule(c)} ${nomCourt(c)}`}>
           <Undo2 size={15} aria-hidden="true" />
           {ajout(c) ? 'Retirer' : 'Défaire'}
@@ -136,7 +139,7 @@ export function JournalChangements({ liste, onChange }: { liste: ChangementVue[]
         }
       >
         <p>
-          {pluriel(enPlace.length, 'changement sera défait', 'changements seront défaits')}, du plus récent au plus ancien. Les extensions et connexions ajoutées depuis cet écran seront retirées. Ce que
+          {pluriel(enPlace.length, 'changement sera défait', 'changements seront défaits')}, du plus récent au plus ancien. Les extensions, connexions et outils ajoutés depuis cet écran seront retirés. Ce que
           vous avez modifié vous-même entre-temps est laissé tel quel.
         </p>
       </Dialogue>

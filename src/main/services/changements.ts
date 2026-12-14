@@ -9,6 +9,7 @@ import { sansAccents } from '../core/texte'
 import { actif, CLE_DE, defaire, fichierReglages, installerExtension, reglerValeur, type ContexteChangements, type DemandeReglage } from '../fs/changements'
 import { trouverClaude } from '../fs/claude-code'
 import { listerDisponibles, type Disponible } from '../fs/extensions'
+import { OutilError } from '../fs/outils'
 import { lireTexte } from '../fs/lecture'
 import { memeChemin } from '../fs/perimetre'
 import { ErreurUtilisateur, type Services } from './contexte'
@@ -197,6 +198,11 @@ export function listerChangements(s: Services): ChangementVue[] {
     .reverse()
 }
 
+const raisonLaisse = (c: Changement): string =>
+  c.nature === 'outil'
+    ? 'Mis à jour ou réinstallé depuis, ou installation interrompue : par prudence, il n’est pas retiré. Vous pouvez le retirer depuis les Paramètres de Windows.'
+    : 'Modifié depuis par vous ou par Claude Code : laissé tel quel.'
+
 export async function defaireChangement(s: Services, id: string): Promise<Bilan> {
   const cible = s.changements.get().changements.find((x) => x.id === id)
   // Retirer une extension ou une connexion passe par Claude Code ; remettre un réglage, non
@@ -204,7 +210,7 @@ export async function defaireChangement(s: Services, id: string): Promise<Bilan>
   const claude = parClaude ? await claudeDe(s) : null
   const resultat = await defaire(contexteChangements(s), claude, id)
   s.catalogueExtensions = null
-  return resultat === 'fait' ? { defaits: 1, laisses: [] } : { defaits: 0, laisses: [{ nom: cible!.nom, raison: 'Modifié depuis par vous ou par Claude Code : laissé tel quel.' }] }
+  return resultat === 'fait' ? { defaits: 1, laisses: [] } : { defaits: 0, laisses: [{ nom: cible!.nom, raison: raisonLaisse(cible!) }] }
 }
 
 /** Du plus récent au plus ancien. Ce qui ne peut pas être défait est signalé et n'arrête pas le reste. */
@@ -217,10 +223,11 @@ export async function defaireTout(s: Services): Promise<Bilan> {
     if (!courant || !actif(courant)) continue
     try {
       if ((await defaire(contexteChangements(s), claude, id)) === 'fait') bilan.defaits++
-      else bilan.laisses.push({ nom: courant.nom, raison: 'Modifié depuis par vous ou par Claude Code : laissé tel quel.' })
+      else bilan.laisses.push({ nom: courant.nom, raison: raisonLaisse(courant) })
     } catch (erreur) {
       s.ctx.journal?.warn('changement non défait', { type: erreur instanceof Error ? erreur.name : 'inconnu' })
-      bilan.laisses.push({ nom: courant.nom, raison: 'N’a pas pu être défait : fermez Claude Code et réessayez.' })
+      const raison = erreur instanceof OutilError ? erreur.message : 'N’a pas pu être défait : fermez Claude Code et réessayez.'
+      bilan.laisses.push({ nom: courant.nom, raison })
     }
   }
   s.catalogueExtensions = null

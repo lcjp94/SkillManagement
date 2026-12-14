@@ -16,6 +16,7 @@
     "package:dir": "npm run build && electron-builder --config electron-builder.config.cjs --win --dir",
     "verifier:mesure": "tsx --tsconfig tsconfig.node.json scripts/verifier-mesure.mts",
     "essai:claude": "tsx --tsconfig tsconfig.node.json scripts/essai-claude.mjs",
+    "essai:winget": "tsx --tsconfig tsconfig.node.json scripts/essai-winget.mjs",
     "test:installeur": "playwright test --config playwright.installeur.config.ts"
   },
   "devDependencies": {

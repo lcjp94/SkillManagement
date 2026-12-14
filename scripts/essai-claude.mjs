@@ -475,6 +475,44 @@ try {
   noter('Connexions', 'le fichier partagé est revenu à l’identique, octet pour octet', (await readFile(join(projet, '.mcp.json'), 'utf8')) === origineEquipe)
   service.close()
 
+  // --- Outils de l'ordinateur (R5) : le vrai npm, dans un préfixe jetable et sans réseau -----------------------------
+  const { declare } = await import('../src/main/fs/outils.ts')
+  const { posteAJour } = await import('../src/main/fs/claude-code.ts')
+  const { getOutils } = await import('../src/shared/schemas/outils.ts')
+  const outil = `${MARQUE}-outil`
+  const paquetOutil = join(sources, 'outil')
+  await ecrire(join(paquetOutil, 'package.json'), { name: outil, version: '1.0.0', bin: { [outil]: 'version.mjs' } })
+  await ecrire(join(paquetOutil, 'version.mjs'), "#!/usr/bin/env node\nconsole.log('1.0.0')\n")
+  const prefixeOutils = join(racine, 'prefixe-outils')
+  await mkdir(prefixeOutils, { recursive: true })
+  const envOutils = { ...env, npm_config_prefix: prefixeOutils, npm_config_offline: 'true', npm_config_install_links: 'true' }
+  const posteOutils = posteReel(maison, envOutils)
+  const contexteOutils = {
+    ...contexte,
+    poste: { ...posteOutils, path: `${prefixeOutils}${delimiter}${posteOutils.path}` },
+    // Le paquet d'essai n'existe sur aucun registre : sa demande est remplacée par le dossier fabriqué ici
+    lancer: (f, args, options) => lancerReel(f, args.map((a) => (a === `${outil}@1.0.0` ? paquetOutil : a)), { ...options, env: envOutils })
+  }
+  const demandeOutil = { commande: outil, voie: { type: 'npm', paquet: outil }, version: '1.0.0' }
+  const posee = await changements.installerOutil(contexteOutils, demandeOutil)
+  noter('Outils', 'installation avec le vrai npm, version relue', posee.etat === 'fait' && posee.apres === '1.0.0', `${posee.apres} ; témoin ${posee.outil?.temoin ?? 'absent'}`)
+  const { seLance } = await import('../src/main/fs/outils.ts')
+  noter('Outils', 'l’outil installé se lance', await seLance(contexteOutils, demandeOutil.voie, outil))
+  let refus = ''
+  await changements.installerOutil(contexteOutils, demandeOutil).catch((e) => (refus = e.message))
+  noter('Outils', 'un outil déjà là est refusé', /déjà là/.test(refus), refus)
+  noter('Outils', 'retrait complet', (await changements.defaire(contexteOutils, null, posee.id)) === 'fait' && (await declare(contexteOutils, demandeOutil.voie)) === null && !existsSync(join(prefixeOutils, `${outil}.cmd`)))
+
+  // « winget » : interrogé en lecture seule, avec la vraie configuration de l'ordinateur
+  const reel = { poste: await posteAJour(posteReel(homedir()), lancerReel), lancer: lancerReel }
+  noter('Outils', 'le PATH relu dans le registre contient les dossiers de Windows', /system32/i.test(reel.poste.path))
+  noter('Outils', 'winget répond « absent » pour un logiciel inexistant', (await declare(reel, { type: 'winget', paquet: 'Essai.Inexistant' })) === null)
+  for (const f of getOutils().entrees.filter((e) => e.type === 'winget')) {
+    const connu = await lancerReel(join(reel.poste.localAppData, 'Microsoft', 'WindowsApps', 'winget.exe'), ['show', '--id', f.paquet, '--exact', '--source', 'winget', '--disable-interactivity'], { timeoutMs: 120_000 })
+    const version = await declare(reel, f)
+    noter('Outils', `winget connaît « ${f.paquet} » et dit s’il est installé`, connu.code === 0, version === null ? 'non installé ici' : `installé ici, version ${version}`)
+  }
+
   // Rien ne doit avoir touché la vraie configuration
   for (const f of [join(homedir(), '.claude.json'), join(homedir(), '.claude', 'settings.json')]) {
     const contenu = await readFile(f, 'utf8').catch(() => '')

@@ -127,7 +127,7 @@ Durées en jours de travail : estimations, à recaler après R2.
 | R2 · Tableau de bord (**fait**, sauf recoupement `ccusage`, voir `TABLEAU-DE-BORD.md`) | Lecture des journaux, historique, écran | Totaux recoupés avec `ccusage` et `/usage` | 6 à 9 |
 | R3 · Socle d'installation (**fait**, sauf garde-fous, voir `CHANGEMENTS.md`) | Registre, retour arrière, skills partout/projet, sommeil, plugins | Aller-retour : état initial retrouvé | 7 à 10 |
 | R4 · Serveurs MCP (**fait**, voir `CONNEXIONS.md`) | Trois portées, connexion, retrait complet | Idem, avec vérification « le serveur répond » | 6 à 9 |
-| R5 · Outils et prérequis | `winget`, `npm`, détection du déjà présent | Rien de préexistant n'est retiré | 5 à 7 |
+| R5 · Outils et prérequis (**fait**, installation `winget` réelle non essayée, voir `OUTILS.md`) | `winget`, `npm`, détection du déjà présent | Rien de préexistant n'est retiré | 5 à 7 |
 | R6 · Assistant | Objectif, proposition, première session, conseils | « Métier + SEO + réseaux » en moins de 10 minutes | 8 à 12 |
 | R7 · Application Claude (chat) | Serveurs locaux, ZIP de skills guidé | Retrait manuel clairement listé | 3 à 5 |
 | R8 · Essais | 5 personnes débutantes | 5 sur 5 sans aide | 3 à 5 |

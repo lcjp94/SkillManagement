@@ -39,12 +39,14 @@ import { ReglagesIllisiblesError } from '../core/reglages-claude'
 import { ChangementError } from '../fs/changements'
 import { ExtensionError } from '../fs/extensions'
 import { ConnexionError } from '../fs/connexions'
+import { OutilError } from '../fs/outils'
+import { ajouterOutil, outilsProposes } from './outils'
 import { ajouterConnexion, connexionsProposees, verifierConnexion } from './connexions'
 
 /** Préfixe des messages destinés à la personne : le reste des erreurs ne traverse jamais l'IPC. */
 export const MARQUE_MESSAGE = 'SM|'
 
-const MESSAGES_UTILISATEUR = [ErreurUtilisateur, ChangementError, ExtensionError, ConnexionError, ReglagesIllisiblesError, ProjetError, PerimetreError, DeploiementError, RetraitError, FichierIllisibleError, BlocIncompletError, VersionFutureError, CoffreError, AdresseRefuseeError, ReseauError]
+const MESSAGES_UTILISATEUR = [ErreurUtilisateur, ChangementError, ExtensionError, ConnexionError, OutilError, ReglagesIllisiblesError, ProjetError, PerimetreError, DeploiementError, RetraitError, FichierIllisibleError, BlocIncompletError, VersionFutureError, CoffreError, AdresseRefuseeError, ReseauError]
 export const estMessageUtilisateur = (e: unknown): e is Error => MESSAGES_UTILISATEUR.some((classe) => e instanceof classe)
 
 type Implementation<C extends Canal> = (s: Services, entree: Entree<C>) => Sortie<C> | Promise<Sortie<C>>
@@ -98,6 +100,8 @@ export const REGISTRE: Registre = {
   'projets.importer.confirmer': (s, e) => confirmerImport(s, e),
   'dossier.choisir': (s) => s.dialogues.choisirDossier(),
   'dossier.ouvrir': (s, e) => ouvrirDossierProjet(s, e),
+  'outils.proposes': (s) => outilsProposes(s),
+  'outils.ajouter': (s, e) => ajouterOutil(s, e),
   'connexions.proposees': (s, e) => connexionsProposees(s, e),
   'connexions.ajouter': (s, e) => ajouterConnexion(s, e),
   'connexions.verifier': (s, e) => verifierConnexion(s, e),

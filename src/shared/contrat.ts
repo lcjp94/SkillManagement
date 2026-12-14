@@ -446,7 +446,7 @@ const Message = z.object({ message: z.string().nullable() })
 export const ChangementVueSchema = z.object({
   id: z.string(),
   le: z.string(),
-  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion']),
+  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil']),
   nom: z.string(),
   portee: PorteeReglageSchema,
   dossier: z.string().nullable(),
@@ -489,6 +489,25 @@ export const ConnexionProposeeSchema = z.object({
 })
 export type ConnexionProposee = z.infer<typeof ConnexionProposeeSchema>
 
+// --- Outils de l'ordinateur -----------------------------------------------------------------------
+
+export const OutilProposeSchema = z.object({
+  id: z.string(),
+  nom: z.string(),
+  editeur: z.string(),
+  description: z.string(),
+  commande: z.string(),
+  avec: z.enum(['winget', 'npm']),
+  paquet: z.string(),
+  licence: z.string(),
+  licenceUrl: z.string(),
+  documentation: z.string(),
+  dejaLa: z.boolean(),
+  /** Ce qu'il faut ajouter avant, ou null. */
+  manque: z.string().nullable()
+})
+export type OutilPropose = z.infer<typeof OutilProposeSchema>
+
 // --- Les canaux ----------------------------------------------------------------------------------
 
 export const CONTRAT = {
@@ -504,6 +523,9 @@ export const CONTRAT = {
   'changements.defaireTout': { entree: Vide, sortie: BilanSchema },
   'extensions.disponibles': { entree: z.object({ recherche: z.string().max(100) }), sortie: z.object({ entrees: z.array(ExtensionProposeeSchema), total: z.number() }) },
   'extensions.installer': { entree: z.object({ dossier: DossierInventaireSchema, id: z.string().max(210), portee: PorteeReglageSchema }), sortie: Rien },
+  'outils.proposes': { entree: Vide, sortie: z.object({ verifieLe: z.string(), entrees: z.array(OutilProposeSchema) }) },
+  // « accord » : la personne a accepté la licence et l'installation d'un programme sur son ordinateur
+  'outils.ajouter': { entree: z.object({ id: z.string().max(40), accord: z.literal(true) }), sortie: z.object({ version: z.string(), lancee: z.boolean(), connexion: z.string().nullable() }) },
   'connexions.proposees': { entree: z.object({ dossier: DossierInventaireSchema }), sortie: z.object({ verifieLe: z.string(), entrees: z.array(ConnexionProposeeSchema) }) },
   'connexions.ajouter': {
     entree: z.object({
