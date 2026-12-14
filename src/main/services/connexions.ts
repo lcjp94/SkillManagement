@@ -4,25 +4,26 @@ import type { Entree, Sortie } from '@shared/contrat'
 import { getConnexions, NOM_CONNEXION, type FicheConnexion } from '@shared/schemas/connexions'
 import { verifierAdresse } from '../ai/garde-adresse'
 import { assembler, decrireServeur, entreeProjet } from '../core/inventaire'
+import { trouverProjet } from '../core/projets'
 import { installerConnexion } from '../fs/changements'
 import { posteAJour, racineProjet } from '../fs/claude-code'
 import { adresseDe, duProjet, lireDeclarees, verifierParClaude, type Serveurs } from '../fs/connexions'
 import { assezRecent, trouverNode } from '../fs/outils'
 import { trouverExecutable } from '../fs/processus'
 import { claudeRequis, contexteChangements } from './changements'
-import { ErreurUtilisateur, type Services } from './contexte'
+import { ErreurUtilisateur, reprendre, type Services } from './contexte'
 import { dossierDemande, releverDossier } from './inventaire'
 
 const NODE_MINIMUM = 20
 
 /** Tout ce qui est déjà branché et visible depuis ce dossier : [nom, configuration]. */
-async function dejaBranchees(s: Services, dossier: string | null): Promise<[string, unknown][]> {
+export async function dejaBranchees(s: Services, dossier: string | null): Promise<[string, unknown][]> {
   const d = await lireDeclarees(s.poste, dossier)
   const ici: Serveurs = dossier === null ? {} : duProjet(d, await racineProjet(dossier))
   return [d.partout, d.equipe, ici].flatMap((serveurs) => Object.entries(serveurs))
 }
 
-const memeService = (f: FicheConnexion, nom: string, configuration: unknown): boolean => nom === f.id || (f.type === 'en-ligne' && adresseDe(configuration) === f.url)
+export const memeService = (f: FicheConnexion, nom: string, configuration: unknown): boolean => nom === f.id || (f.type === 'en-ligne' && adresseDe(configuration) === f.url)
 
 export async function connexionsProposees(s: Services, e: Entree<'connexions.proposees'>): Promise<Sortie<'connexions.proposees'>> {
   const presentes = await dejaBranchees(s, await dossierDemande(s, e.dossier))
@@ -74,7 +75,9 @@ export async function ajouterConnexion(s: Services, e: Entree<'connexions.ajoute
   const { nom, configuration, fiche } = await preparer(s, e.choix)
   const double = (await dejaBranchees(s, dossier)).find(([n, c]) => (fiche ? memeService(fiche, n, c) : adresseDe(c) === adresseDe(configuration)))
   if (double) throw new ErreurUtilisateur(`Ce service est déjà connecté sous le nom « ${double[0]} » : rien n’a été modifié.`)
-  await installerConnexion(contexteChangements(s), await claudeRequis(s), { nom, configuration, portee: e.portee, dossier })
+  if (e.projetId !== undefined) trouverProjet(s.etat.get(), e.projetId)
+  await installerConnexion(contexteChangements(s), await claudeRequis(s), { nom, configuration, portee: e.portee, dossier, projetId: e.projetId })
+  await reprendre(s, e.projetId)
   return { nom }
 }
 

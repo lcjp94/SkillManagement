@@ -29,6 +29,8 @@ export const ChangementSchema = z.object({
   dossierCree: z.boolean(),
   /** Mise en forme d'avant : Claude Code réécrit le fichier en installant et peut changer l'ordre des rubriques. */
   forme: z.object({ retrait: z.string().max(16), crlf: z.boolean(), bom: z.boolean(), finale: z.boolean(), rubriques: z.array(z.string().max(100)).max(200) }),
+  /** Outil ou connexion ajouté par l'assistant guidé : le projet pour lequel il l'a été. */
+  projetId: z.string().max(80).optional(),
   /** Connexion « vous seul ici » : le nom sous lequel Claude Code a noté le dossier. */
   cle: z.string().optional(),
   /** Outil : par où il a été installé, de quoi reconnaître que c'est toujours le même, et les dossiers que

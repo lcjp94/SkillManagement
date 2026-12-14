@@ -2,13 +2,14 @@
 // L'interface désigne un outil par sa fiche ; elle n'envoie ni commande ni nom de paquet.
 import type { Entree, Sortie } from '@shared/contrat'
 import { getOutils, type FicheOutil } from '@shared/schemas/outils'
+import { trouverProjet } from '../core/projets'
 import { installerOutil } from '../fs/changements'
 import { posteAJour } from '../fs/claude-code'
 import { assezRecent, seLance, trouverCommande, trouverNode, type Moyens } from '../fs/outils'
 import { contexteChangements } from './changements'
-import { ErreurUtilisateur, type Services } from './contexte'
+import { ErreurUtilisateur, reprendre, type Services } from './contexte'
 
-const moyens = async (s: Services): Promise<Moyens> => ({ poste: await posteAJour(s.poste, s.lancer), lancer: s.lancer })
+export const moyens = async (s: Services): Promise<Moyens> => ({ poste: await posteAJour(s.poste, s.lancer), lancer: s.lancer })
 
 /** Ce qui manque avant de pouvoir installer cet outil, ou null. */
 async function manque(m: Moyens, f: FicheOutil): Promise<string | null> {
@@ -47,6 +48,8 @@ export async function ajouterOutil(s: Services, e: Entree<'outils.ajouter'>): Pr
   const avant = await manque(await moyens(s), fiche)
   if (avant !== null) throw new ErreurUtilisateur(`Cet outil demande ${avant} : ajoutez-le d’abord depuis cette liste.`)
   const voie = { type: fiche.type, paquet: fiche.paquet }
-  const fait = await installerOutil(contexteChangements(s), { commande: fiche.commande, voie, version: fiche.type === 'npm' ? fiche.version : undefined })
+  if (e.projetId !== undefined) trouverProjet(s.etat.get(), e.projetId)
+  const fait = await installerOutil(contexteChangements(s), { commande: fiche.commande, voie, version: fiche.type === 'npm' ? fiche.version : undefined, projetId: e.projetId })
+  await reprendre(s, e.projetId)
   return { version: String(fait.apres ?? ''), lancee: await seLance(await moyens(s), voie, fiche.commande), connexion: fiche.connexion ?? null }
 }

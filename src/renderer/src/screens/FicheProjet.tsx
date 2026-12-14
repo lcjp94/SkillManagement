@@ -1,15 +1,16 @@
-import { Archive, Copy, Download, Pencil, Trash2 } from 'lucide-react'
+import { Archive, Copy, Download, Eraser, ListChecks, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { FicheProjet } from '@shared/contrat'
 import type { AssistantId } from '@shared/schemas/catalog'
 import { appeler, messageErreur, useDonnees } from '../api'
 import { useApp } from '../appContexte'
 import { aller, lien, type Onglet } from '../routes'
-import { Alerte, Btn, CaseCarte, Champ, Chargement, Dialogue, Donnee, Onglets, Pastille, useNotifs } from '../ui'
+import { Alerte, Btn, CaseCarte, Champ, Chargement, Dialogue, Donnee, Onglets, Pastille, pluriel, useNotifs } from '../ui'
 import { OngletArborescence } from './OngletArborescence'
 import { OngletDeploiements } from './OngletDeploiements'
 import { OngletHistorique } from './OngletHistorique'
 import { DialogueSuggestions, OngletSkills } from './OngletSkills'
+import { DialogueToutRetirer } from './ToutRetirer'
 
 const bascule = <T,>(liste: T[], valeur: T, coche: boolean): T[] => (coche ? [...liste.filter((v) => v !== valeur), valeur] : liste.filter((v) => v !== valeur))
 
@@ -93,16 +94,17 @@ function DialogueModifier({ fiche, ouvert, onFermer, onModifie }: { fiche: Fiche
 function DialogueSupprimer({ fiche, ouvert, onFermer }: { fiche: FicheProjet; ouvert: boolean; onFermer: () => void }) {
   const { toast } = useNotifs()
   const [occupe, setOccupe] = useState(false)
+  const etat = useDonnees('assistant.etat', { projetId: fiche.projet.id }, ouvert)
   const installes = fiche.deploiements.filter((d) => d.installes.length > 0)
+  const poses = installes.length > 0 || (etat.donnees?.elements.some((e) => e.parNous && e.present) ?? false)
 
   const supprimer = async (desinstaller: boolean) => {
     setOccupe(true)
     try {
-      if (desinstaller) {
-        for (const d of installes) await appeler('deploiement.desinstaller', { projetId: fiche.projet.id, assistant: d.assistant, slugs: 'tous' })
-      }
+      const bilan = desinstaller ? await appeler('assistant.retirer', { projetId: fiche.projet.id }) : null
       await appeler('projets.supprimer', { id: fiche.projet.id })
-      toast(desinstaller ? 'Projet supprimé et skills désinstallés.' : 'Projet supprimé.')
+      const gardes = bilan?.conserves.length ?? 0
+      toast(!bilan ? 'Projet supprimé.' : gardes > 0 ? `Projet supprimé. ${pluriel(gardes, 'élément conservé', 'éléments conservés')} sur votre ordinateur.` : 'Projet supprimé, et ce qui avait été posé est retiré.')
       aller(lien.projets)
     } catch (e) {
       toast(messageErreur(e))
@@ -118,20 +120,20 @@ function DialogueSupprimer({ fiche, ouvert, onFermer }: { fiche: FicheProjet; ou
       pied={
         <>
           <Btn onClick={onFermer}>Annuler</Btn>
-          {installes.length > 0 && (
+          {poses && (
             <Btn ton="danger" onClick={() => supprimer(true)} occupe={occupe}>
               Désinstaller puis supprimer
             </Btn>
           )}
           <Btn ton="danger" onClick={() => supprimer(false)} occupe={occupe}>
-            {installes.length > 0 ? 'Supprimer seulement le projet' : 'Supprimer'}
+            {poses ? 'Supprimer seulement le projet' : 'Supprimer'}
           </Btn>
         </>
       }
     >
       <p>
         « <Donnee>{fiche.projet.nom}</Donnee> » sera supprimé de la liste.{' '}
-        {installes.length > 0 ? 'Les skills déjà installés restent sur votre disque, sauf si vous choisissez de les désinstaller.' : 'Aucun fichier n’est supprimé de votre disque.'}
+        {poses ? 'Ce qui a été installé pour lui reste sur votre ordinateur, sauf si vous choisissez de le désinstaller.' : 'Aucun fichier n’est supprimé de votre disque.'}
       </p>
     </Dialogue>
   )
@@ -143,6 +145,7 @@ export function FicheProjetEcran({ id, onglet, installer }: { id: string; onglet
   const [modifier, setModifier] = useState(false)
   const [supprimer, setSupprimer] = useState(false)
   const [suggestions, setSuggestions] = useState(false)
+  const [retirer, setRetirer] = useState(false)
 
   if (erreur && !fiche) {
     return (
@@ -200,6 +203,16 @@ export function FicheProjetEcran({ id, onglet, installer }: { id: string; onglet
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {projet.assistants.includes('claude-code') && (
+            <Btn petit onClick={() => aller(lien.miseEnPlace(projet.id))}>
+              <ListChecks size={15} aria-hidden="true" />
+              Mise en place
+            </Btn>
+          )}
+          <Btn petit onClick={() => setRetirer(true)}>
+            <Eraser size={15} aria-hidden="true" />
+            Tout retirer…
+          </Btn>
           <Btn petit onClick={() => setModifier(true)}>
             <Pencil size={15} aria-hidden="true" />
             Modifier
@@ -257,6 +270,7 @@ export function FicheProjetEcran({ id, onglet, installer }: { id: string; onglet
           } else toast('Projet modifié.')
         }}
       />
+      <DialogueToutRetirer fiche={fiche} ouvert={retirer} onFermer={() => setRetirer(false)} onRetire={recharger} />
       <DialogueSupprimer fiche={fiche} ouvert={supprimer} onFermer={() => setSupprimer(false)} />
       <DialogueSuggestions projetId={projet.id} ouvert={suggestions} onFermer={() => setSuggestions(false)} onChange={recharger} />
     </div>

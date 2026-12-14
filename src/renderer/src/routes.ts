@@ -9,6 +9,7 @@ export type Route =
   | { nom: 'projets' }
   | { nom: 'nouveau-projet' }
   | { nom: 'projet'; id: string; onglet: Onglet; installer: boolean }
+  | { nom: 'mise-en-place'; id: string }
   | { nom: 'bibliotheque'; enLigne: string | null }
   | { nom: 'etat' }
   | { nom: 'mesure' }
@@ -32,6 +33,7 @@ export function lireRoute(hash: string): Route {
     case 'projets': {
       if (morceaux[1] === 'nouveau') return { nom: 'nouveau-projet' }
       if (morceaux[1]) {
+        if (morceaux[2] === 'mise-en-place') return { nom: 'mise-en-place', id: decodeURIComponent(morceaux[1]) }
         const onglet = ONGLETS.find((o) => o === morceaux[2]) ?? 'skills'
         return { nom: 'projet', id: decodeURIComponent(morceaux[1]), onglet, installer: parametres.get('installer') !== null }
       }
@@ -46,6 +48,7 @@ export const lien = {
   projets: '#/projets',
   nouveau: '#/projets/nouveau',
   bibliotheque: '#/bibliotheque',
+  miseEnPlace: (id: string): string => `#/projets/${encodeURIComponent(id)}/mise-en-place`,
   /** La bibliothèque, ouverte sur la recherche en ligne avec une requête déjà saisie. */
   enLigne: (requete: string): string => `#/bibliotheque?en-ligne=${encodeURIComponent(requete)}`,
   etat: '#/etat-des-lieux',

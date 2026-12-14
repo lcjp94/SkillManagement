@@ -213,23 +213,29 @@ export async function defaireChangement(s: Services, id: string): Promise<Bilan>
   return resultat === 'fait' ? { defaits: 1, laisses: [] } : { defaits: 0, laisses: [{ nom: cible!.nom, raison: raisonLaisse(cible!) }] }
 }
 
-/** Du plus récent au plus ancien. Ce qui ne peut pas être défait est signalé et n'arrête pas le reste. */
-export async function defaireTout(s: Services): Promise<Bilan> {
+/** Défait ces changements dans l'ordre donné. Ce qui ne peut pas l'être est signalé et n'arrête pas le reste. */
+export async function defaireListe(s: Services, ids: string[]): Promise<{ faits: Changement[]; laisses: Bilan['laisses'] }> {
   const claude = await claudeDe(s)
-  const bilan: Bilan = { defaits: 0, laisses: [] }
-  const ids = s.changements.get().changements.filter(actif).map((x) => x.id).reverse()
+  const faits: Changement[] = []
+  const laisses: Bilan['laisses'] = []
   for (const id of ids) {
     const courant = s.changements.get().changements.find((x) => x.id === id)
     if (!courant || !actif(courant)) continue
     try {
-      if ((await defaire(contexteChangements(s), claude, id)) === 'fait') bilan.defaits++
-      else bilan.laisses.push({ nom: courant.nom, raison: raisonLaisse(courant) })
+      if ((await defaire(contexteChangements(s), claude, id)) === 'fait') faits.push(courant)
+      else laisses.push({ nom: courant.nom, raison: raisonLaisse(courant) })
     } catch (erreur) {
       s.ctx.journal?.warn('changement non défait', { type: erreur instanceof Error ? erreur.name : 'inconnu' })
       const raison = erreur instanceof OutilError ? erreur.message : 'N’a pas pu être défait : fermez Claude Code et réessayez.'
-      bilan.laisses.push({ nom: courant.nom, raison })
+      laisses.push({ nom: courant.nom, raison })
     }
   }
   s.catalogueExtensions = null
-  return bilan
+  return { faits, laisses }
+}
+
+/** Du plus récent au plus ancien. */
+export async function defaireTout(s: Services): Promise<Bilan> {
+  const { faits, laisses } = await defaireListe(s, s.changements.get().changements.filter(actif).map((x) => x.id).reverse())
+  return { defaits: faits.length, laisses }
 }

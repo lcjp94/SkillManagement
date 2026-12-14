@@ -38,9 +38,13 @@ import { conseiller, type ResultatConseil } from '../core/recommend'
 import { gabaritPourMetier, planArborescence } from '../core/tree'
 import { lireManifestes } from '../fs/manifestes'
 import { listerInstalles } from '../fs/retrait'
+import { getAssistant } from '@shared/schemas/assistant'
 import type { AssistantId } from '@shared/schemas/catalog'
+import { getConnexions } from '@shared/schemas/connexions'
+import { getOutils } from '@shared/schemas/outils'
 import type { Manifeste } from '@shared/schemas/manifeste'
 import type { Project, State } from '@shared/schemas/state'
+import { equipement } from './assistant'
 import { ErreurUtilisateur, libelleAssistant, tousLesSkills, vueSkill, type Services, destination, peutPartout } from './contexte'
 
 type ConseilVue = z.output<typeof ConseilVueSchema>
@@ -217,7 +221,18 @@ export async function obtenirFiche(s: Services, id: string): Promise<FicheProjet
   }
 }
 
-export function proposition(s: Services, b: BrouillonProjet): Sortie<'projets.proposition'> {
+/** Les skills qui répondent aux besoins sans être proposés : la personne sait ce qu'elle pourrait ajouter. */
+function skillsEcartes(s: Services, etat: State, couvertures: CouvertureVue[]): Sortie<'projets.proposition'>['skillsEcartes'] {
+  const parSlug = new Map(tousLesSkills(s, etat).map((k) => [k.slug, k]))
+  const libelles = new Map<string, string[]>()
+  for (const c of couvertures) for (const slug of c.disponibles) libelles.set(slug, [...(libelles.get(slug) ?? []), c.libelle])
+  return [...libelles].slice(0, 5).map(([slug, besoins]) => ({
+    name: parSlug.get(slug)?.name ?? slug,
+    raison: `Répond aussi à « ${besoins.join(' », « ')} », mais moins bien classé ou au-delà du nombre conseillé. Vous pourrez l’ajouter depuis le projet.`
+  }))
+}
+
+export async function proposition(s: Services, b: BrouillonProjet): Promise<Sortie<'projets.proposition'>> {
   const etat = s.etat.get()
   const { profiles } = s.catalogue
   const metier = b.metier ?? etat.profile?.metier
@@ -235,9 +250,12 @@ export function proposition(s: Services, b: BrouillonProjet): Sortie<'projets.pr
   )
   const gabarit = gabaritPourMetier(metier)
   const plan = planArborescence({ gabarit, extras: [], besoins: b.besoins, readme: true }, profiles)
+  const couvertures = couverture(b.besoins, resultat.items.map((i) => ({ slug: i.slug, ecarte: false })), tousLesSkills(s, etat), profiles)
   return {
     conseil: conseilVue(s, resultat, etat),
-    couvertures: couverture(b.besoins, resultat.items.map((i) => ({ slug: i.slug, ecarte: false })), tousLesSkills(s, etat), profiles),
+    couvertures,
+    skillsEcartes: skillsEcartes(s, etat, couvertures),
+    equipement: b.assistants.includes('claude-code') ? await equipement(s, b, b.aisance ?? etat.profile?.aisance ?? 'debutant') : null,
     arborescence: {
       gabarit,
       dossiers: plan.dossiers,
@@ -252,8 +270,17 @@ function verifierBesoinsConnus(s: Services, ids: string[]): void {
   for (const id of ids) if (!trouverBesoin(s.catalogue.profiles, id)) throw new ErreurUtilisateur('Un des besoins choisis n’existe pas.')
 }
 
+function verifierMiseEnPlace(m: NonNullable<Project['miseEnPlace']>): void {
+  const connus =
+    m.services.every((id) => getAssistant().services.some((x) => x.id === id)) &&
+    m.outils.every((id) => getOutils().entrees.some((x) => x.id === id)) &&
+    m.connexions.every((id) => getConnexions().entrees.some((x) => x.id === id))
+  if (!connus) throw new ErreurUtilisateur('Un des éléments choisis n’est pas proposé par l’application.')
+}
+
 export async function creerUnProjet(s: Services, e: Entree<'projets.creer'>): Promise<Sortie<'projets.creer'>> {
   verifierBesoinsConnus(s, e.brouillon.besoins)
+  if (e.miseEnPlace) verifierMiseEnPlace(e.miseEnPlace)
   const id = s.nouvelId()
   await s.etat.update((etat) => {
     const metier = e.brouillon.metier ?? etat.profile?.metier
@@ -278,7 +305,7 @@ export async function creerUnProjet(s: Services, e: Entree<'projets.creer'>): Pr
     for (const [assistant, chemin] of Object.entries(e.dossiers ?? {})) {
       if (chemin && projet.assistants.includes(assistant as AssistantId)) dossiers[assistant as AssistantId] = chemin
     }
-    return ajouterProjet(etat, { ...projet, dossiers })
+    return ajouterProjet(etat, { ...projet, dossiers, ...(e.miseEnPlace ? { miseEnPlace: e.miseEnPlace } : {}) })
   })
   return { id }
 }

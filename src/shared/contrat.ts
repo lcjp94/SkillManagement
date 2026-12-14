@@ -45,6 +45,8 @@ export const ReferentielsSchema = z.object({
   niveaux: z.array(z.object({ id: LevelIdSchema, libelle: z.string(), description: z.string() })),
   objectifs: z.array(z.object({ id: z.string(), libelle: z.string() })),
   besoins: z.array(z.object({ id: z.string(), libelle: z.string(), description: z.string() })),
+  /** Services qu'on peut déclarer utiliser, pour l'assistant guidé. */
+  services: z.array(z.object({ id: z.string(), nom: z.string() })),
   categories: z.array(z.string()),
   gabarits: z.array(z.object({ id: z.string(), libelle: z.string(), dossiers: z.array(z.string()) }))
 })
@@ -142,13 +144,46 @@ export const BrouillonProjetSchema = z.object({
   autreBesoin: z.string().max(300).optional(),
   assistants: z.array(AssistantIdSchema),
   metier: z.string().optional(),
-  aisance: LevelIdSchema.optional()
+  aisance: LevelIdSchema.optional(),
+  /** Assistant guidé (Claude Code) : services déjà utilisés, et dossier choisi avec le sélecteur. */
+  services: z.array(z.string().max(40)).max(20).optional(),
+  dossier: z.string().max(1000).optional()
 })
 export type BrouillonProjet = z.infer<typeof BrouillonProjetSchema>
+
+export const ElementEquipementSchema = z.object({
+  genre: z.enum(['outil', 'connexion']),
+  id: z.string(),
+  nom: z.string(),
+  editeur: z.string(),
+  pourquoi: z.string(),
+  /** Ajouté seulement parce qu'un autre élément en a besoin. */
+  prerequis: z.boolean(),
+  documentation: z.string(),
+  licence: z.string().optional(),
+  licenceUrl: z.string().optional(),
+  /** Il faudra le relier à un compte. */
+  compte: z.boolean(),
+  enLigne: z.boolean(),
+  remarque: z.string().nullable(),
+  /** Un autre élément à installer avant celui-ci. */
+  requiert: z.string().optional()
+})
+export type ElementEquipement = z.infer<typeof ElementEquipementSchema>
 
 export const PropositionProjetSchema = z.object({
   conseil: ConseilVueSchema,
   couvertures: z.array(CouvertureVueSchema),
+  /** Skills qui répondent aux besoins mais ne sont pas proposés. */
+  skillsEcartes: z.array(z.object({ name: z.string(), raison: z.string() })),
+  /** Outils et connexions : seulement quand Claude Code fait partie des assistants. */
+  equipement: z
+    .object({
+      claudeCode: z.boolean(),
+      elements: z.array(ElementEquipementSchema),
+      ecartes: z.array(z.object({ genre: z.enum(['outil', 'connexion']), nom: z.string(), raison: z.string() }))
+    })
+    .nullable(),
   arborescence: z.object({ gabarit: z.string(), dossiers: z.array(z.string()), octets: z.number() })
 })
 
@@ -525,18 +560,43 @@ export const CONTRAT = {
   'extensions.installer': { entree: z.object({ dossier: DossierInventaireSchema, id: z.string().max(210), portee: PorteeReglageSchema }), sortie: Rien },
   'outils.proposes': { entree: Vide, sortie: z.object({ verifieLe: z.string(), entrees: z.array(OutilProposeSchema) }) },
   // « accord » : la personne a accepté la licence et l'installation d'un programme sur son ordinateur
-  'outils.ajouter': { entree: z.object({ id: z.string().max(40), accord: z.literal(true) }), sortie: z.object({ version: z.string(), lancee: z.boolean(), connexion: z.string().nullable() }) },
+  'outils.ajouter': { entree: z.object({ id: z.string().max(40), accord: z.literal(true), projetId: Id.optional() }), sortie: z.object({ version: z.string(), lancee: z.boolean(), connexion: z.string().nullable() }) },
   'connexions.proposees': { entree: z.object({ dossier: DossierInventaireSchema }), sortie: z.object({ verifieLe: z.string(), entrees: z.array(ConnexionProposeeSchema) }) },
   'connexions.ajouter': {
     entree: z.object({
       dossier: DossierInventaireSchema,
       portee: PorteeReglageSchema,
+      /** Ajout demandé par l'assistant guidé : la connexion partira avec « Tout retirer » de ce projet. */
+      projetId: Id.optional(),
       // Une fiche de la liste, ou l'adresse d'un service en ligne : jamais un programme à lancer
       choix: z.union([z.strictObject({ id: z.string().max(60) }), z.strictObject({ nom: z.string().max(60), adresse: z.string().max(500) })])
     }),
     sortie: z.object({ nom: z.string() })
   },
   'connexions.verifier': { entree: z.object({ dossier: DossierInventaireSchema, nom: z.string().max(100), portee: PorteeReglageSchema }), sortie: z.object({ etat: EtatVerificationSchema }) },
+  'assistant.etat': {
+    entree: z.object({ projetId: Id }),
+    sortie: z.object({
+      claudeCode: z.boolean(),
+      /** La demande de départ, à copier dans Claude Code. */
+      demande: z.string(),
+      elements: z.array(
+        ElementEquipementSchema.extend({
+          present: z.boolean(),
+          /** Ajouté par l'application pour ce projet. */
+          parNous: z.boolean(),
+          /** Ce que la personne tapera pour relier l'outil à son compte. */
+          commandeCompte: z.string().nullable(),
+          /** La connexion telle qu'elle est déclarée, pour la vérifier. */
+          branchement: z.object({ nom: z.string(), portee: PorteeReglageSchema }).nullable()
+        })
+      )
+    })
+  },
+  'assistant.retirer': {
+    entree: z.object({ projetId: Id }),
+    sortie: z.object({ retires: z.array(z.string()), conserves: z.array(z.object({ nom: z.string(), raison: z.string() })), aFaire: z.array(z.string()) })
+  },
   'referentiels.get': { entree: Vide, sortie: ReferentielsSchema },
   'reglages.get': { entree: Vide, sortie: ReglagesSchema },
   'reglages.set': { entree: ReglagesSchema, sortie: ReglagesSchema },
@@ -558,7 +618,8 @@ export const CONTRAT = {
       description: z.string().max(2000).optional(),
       brouillon: BrouillonProjetSchema,
       slugs: Slugs,
-      dossiers: z.partialRecord(AssistantIdSchema, z.string().max(1000)).optional()
+      dossiers: z.partialRecord(AssistantIdSchema, z.string().max(1000)).optional(),
+      miseEnPlace: ProjectSchema.shape.miseEnPlace
     }),
     sortie: z.object({ id: z.string() })
   },

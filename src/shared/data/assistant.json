@@ -1,0 +1,23 @@
+{
+  "services": [
+    { "id": "github", "nom": "GitHub", "outil": "gh" },
+    { "id": "netlify", "nom": "Netlify", "outil": "netlify" },
+    { "id": "vercel", "nom": "Vercel", "outil": "vercel", "connexionInutile": "vercel" },
+    { "id": "notion", "nom": "Notion", "connexion": "notion" },
+    { "id": "linear", "nom": "Linear", "connexion": "linear" },
+    { "id": "atlassian", "nom": "Jira ou Confluence", "connexion": "atlassian" },
+    { "id": "figma", "nom": "Figma", "connexion": "figma" },
+    { "id": "sentry", "nom": "Sentry", "connexion": "sentry" },
+    { "id": "supabase", "nom": "Supabase", "connexion": "supabase" }
+  ],
+  "besoins": [
+    { "besoin": "qualite-code", "outil": "git", "pourquoi": "Garder l’historique de votre code, pour revenir en arrière après une modification de votre assistant." },
+    { "besoin": "securite-code", "outil": "git", "pourquoi": "Voir exactement ce que votre assistant a changé, et revenir en arrière." },
+    { "besoin": "deploiement", "outil": "git", "pourquoi": "La mise en ligne part en général d’un historique de versions." },
+    { "besoin": "qualite-code", "connexion": "context7", "pourquoi": "Donner à votre assistant la documentation à jour des bibliothèques de code." },
+    { "besoin": "analyse-donnees", "outil": "python", "pourquoi": "Laisser votre assistant calculer sur vos fichiers de données avec de petits programmes." },
+    { "besoin": "redaction-web", "outil": "pandoc", "pourquoi": "Convertir vos textes entre Word, page web et texte simple." },
+    { "besoin": "juridique", "outil": "pandoc", "pourquoi": "Convertir vos documents Word en texte que votre assistant lit bien, et l’inverse." },
+    { "besoin": "enseignement", "outil": "pandoc", "pourquoi": "Convertir vos supports de cours d’un format à un autre." }
+  ]
+}

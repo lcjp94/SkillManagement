@@ -55,6 +55,12 @@ export const ProjectSchema = z.object({
   dossiers: z.partialRecord(AssistantIdSchema, z.string()),
   // Assistants dont les skills de ce projet s'installent pour tous les projets ; absent = dans le dossier choisi
   portees: z.partialRecord(AssistantIdSchema, z.literal('global')).optional(),
+  // Ce que l'assistant guidé a retenu pour Claude Code, au-delà des skills (identifiants des listes vérifiées)
+  miseEnPlace: z
+    .object({ reussite: z.string().trim().max(300).optional(), services: z.array(z.string()), outils: z.array(z.string()), connexions: z.array(z.string()) })
+    .optional(),
+  // « Tout retirer » a été fait : le projet ne retient plus rien sur l'ordinateur, jusqu'à la prochaine installation
+  retireLe: DateIsoSchema.optional(),
   archiveLe: DateIsoSchema.optional(),
   creeLe: DateIsoSchema,
   modifieLe: DateIsoSchema

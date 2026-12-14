@@ -125,6 +125,7 @@ export function dupliquerProjet(etat: State, id: string, contexte: Contexte): St
   const source = trouverProjet(etat, id)
   const recette: Project = structuredClone(source)
   delete recette.archiveLe
+  delete recette.retireLe
   const copie = valider({
     ...recette,
     id: contexte.id,

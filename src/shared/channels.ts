@@ -19,6 +19,8 @@ export const CANAUX = [
   'connexions.proposees',
   'connexions.ajouter',
   'connexions.verifier',
+  'assistant.etat',
+  'assistant.retirer',
   'referentiels.get',
   'reglages.get',
   'reglages.set',

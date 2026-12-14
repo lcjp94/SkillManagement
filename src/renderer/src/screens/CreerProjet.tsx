@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Sortie } from '@shared/contrat'
 import type { AssistantId } from '@shared/schemas/catalog'
 import { appeler, messageErreur } from '../api'
+import { DetailElement, Ecartes } from './Equipement'
 import { useApp } from '../appContexte'
 import { aller, lien } from '../routes'
 import { Alerte, Analyse, Btn, CaseCarte, Champ, Chargement, Donnee, Pastille, formaterOctets, pluriel, useNotifs } from '../ui'
@@ -25,9 +26,21 @@ export function CreerProjet() {
   const [retenus, setRetenus] = useState<string[]>([])
   const [erreur, setErreur] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
+  const [reussite, setReussite] = useState('')
+  const [services, setServices] = useState<string[]>([])
+  // Outils et connexions proposés que la personne garde (« genre:identifiant »)
+  const [equipement, setEquipement] = useState<string[]>([])
 
   const total = ETAPES.length
-  const brouillon = { besoins, autreBesoin: autre.trim() || undefined, assistants, metier: profil?.metier, aisance: profil?.aisance }
+  const claude = assistants.includes('claude-code')
+  const brouillon = {
+    besoins,
+    autreBesoin: autre.trim() || undefined,
+    assistants,
+    metier: profil?.metier,
+    aisance: profil?.aisance,
+    ...(claude ? { services, dossier: dossiers['claude-code'] } : {})
+  }
 
   useEffect(() => {
     annoncer(`Étape ${etape + 1} sur ${total} : ${ETAPES[etape]}`)
@@ -40,6 +53,7 @@ export function CreerProjet() {
       (p) => {
         setProposition(p)
         setRetenus(p.conseil.items.map((i) => i.skill.slug))
+        setEquipement(p.equipement?.elements.map((e) => `${e.genre}:${e.id}`) ?? [])
       },
       (e: unknown) => setErreur(messageErreur(e))
     )
@@ -63,13 +77,22 @@ export function CreerProjet() {
     }
   }
 
+  /** Ce que la mise en place installera : ce qui est coché, et ce que cela exige. */
+  const miseEnPlace = () => {
+    const elements = proposition?.equipement?.elements ?? []
+    const gardes = elements.filter((e) => !e.prerequis && equipement.includes(`${e.genre}:${e.id}`))
+    const requis = elements.filter((e) => e.prerequis && gardes.some((g) => g.requiert === e.id))
+    const ids = (genre: 'outil' | 'connexion') => [...requis, ...gardes].filter((e) => e.genre === genre).map((e) => e.id)
+    return { reussite: reussite.trim() || undefined, services, outils: ids('outil'), connexions: ids('connexion') }
+  }
+
   const enregistrer = async (appliquer: boolean) => {
     setOccupe(true)
     setErreur(null)
     try {
       const gardes = Object.fromEntries(Object.entries(dossiers).filter(([a]) => assistants.includes(a as AssistantId)))
-      const { id } = await appeler('projets.creer', { nom, description: description.trim() || undefined, brouillon, slugs: retenus, dossiers: gardes })
-      aller(lien.projet(id, appliquer ? 'deploiements' : 'skills', appliquer))
+      const { id } = await appeler('projets.creer', { nom, description: description.trim() || undefined, brouillon, slugs: retenus, dossiers: gardes, miseEnPlace: claude ? miseEnPlace() : undefined })
+      aller(appliquer && claude ? lien.miseEnPlace(id) : lien.projet(id, appliquer ? 'deploiements' : 'skills', appliquer))
     } catch (e) {
       setErreur(messageErreur(e))
       setOccupe(false)
@@ -100,6 +123,9 @@ export function CreerProjet() {
           </Champ>
           <Champ libelle="Description (facultatif)" aide="Par exemple « Publier chaque semaine et améliorer mon référencement ».">
             {(p) => <textarea {...p} className="champ min-h-24" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} />}
+          </Champ>
+          <Champ libelle="À quoi verrez-vous que c’est réussi ? (facultatif)" aide="Par exemple « Deux publications par semaine pendant un mois ».">
+            {(p) => <input {...p} className="champ" value={reussite} maxLength={300} onChange={(e) => setReussite(e.target.value)} />}
           </Champ>
         </section>
       )}
@@ -146,6 +172,17 @@ export function CreerProjet() {
               )
             })}
           </ul>
+          {claude && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 font-semibold">Utilisez-vous déjà l’un de ces services ? (facultatif)</legend>
+              <p className="text-sm text-doux">Seuls les services cochés pourront vous être proposés pour Claude Code.</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {ref.services.map((x) => (
+                  <CaseCarte key={x.id} type="checkbox" checked={services.includes(x.id)} onChange={(c) => setServices(bascule(services, x.id, c))} titre={<Donnee>{x.nom}</Donnee>} />
+                ))}
+              </div>
+            </fieldset>
+          )}
           {assistants.includes('claude-code') && assistants.includes('opencode') && (
             <Alerte ton="attention">OpenCode lit aussi les skills installés pour Claude Code : choisir les deux dans le même dossier les ferait apparaître en double.</Alerte>
           )}
@@ -216,6 +253,35 @@ export function CreerProjet() {
                 </p>
               </div>
 
+              {proposition.equipement && (
+                <div className="flex flex-col gap-2.5">
+                  <h2>Outils et connexions pour Claude Code</h2>
+                  {!proposition.equipement.claudeCode && <Alerte ton="attention">Claude Code n’a pas été trouvé sur cet ordinateur. Les skills peuvent être installés ; les connexions demandent Claude Code.</Alerte>}
+                  {proposition.equipement.elements.length === 0 && <p className="text-doux">Rien à ajouter : les skills suffisent pour ce projet.</p>}
+                  <ul className="flex flex-col gap-2.5">
+                    {proposition.equipement.elements.map((e) => {
+                      const cle = `${e.genre}:${e.id}`
+                      // Un prérequis suit les éléments qui le demandent
+                      const requis = e.prerequis && proposition.equipement!.elements.some((x) => x.requiert === e.id && equipement.includes(`${x.genre}:${x.id}`))
+                      return (
+                        <li key={cle} className="flex flex-col gap-1">
+                          <CaseCarte
+                            type="checkbox"
+                            checked={e.prerequis ? requis : equipement.includes(cle)}
+                            disabled={e.prerequis}
+                            onChange={(c) => setEquipement(bascule(equipement, cle, c))}
+                            titre={<Donnee>{e.nom}</Donnee>}
+                            description={e.pourquoi}
+                          />
+                          <DetailElement element={e} />
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
+              <Ecartes entrees={[...proposition.skillsEcartes, ...(proposition.equipement?.ecartes ?? [])]} />
+
               <div className="flex flex-col gap-2">
                 <h2>Arborescence proposée</h2>
                 {proposition.arborescence.dossiers.length === 0 ? (
@@ -265,7 +331,7 @@ export function CreerProjet() {
               Enregistrer
             </Btn>
             <Btn ton="primaire" onClick={() => enregistrer(true)} occupe={occupe} disabled={proposition === null}>
-              Enregistrer et appliquer
+              {claude ? 'Enregistrer et mettre en place' : 'Enregistrer et appliquer'}
             </Btn>
           </div>
         )}

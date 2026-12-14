@@ -1,8 +1,9 @@
 // Outils de l'ordinateur : installer, retirer. Le critère du jalon : rien de ce qui était là avant n'est retiré.
 import { existsSync } from 'node:fs'
-import { rm, unlink } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { fauxInstallateurs, type OptionsInstallateurs as Options } from './helpers/installateurs'
 import { posteAJour, posteReel } from '../src/main/fs/claude-code'
 import { trouverCommande } from '../src/main/fs/outils'
 import { lirePathInscrit, retirerDossiersDisparus } from '../src/main/fs/path-windows'
@@ -12,92 +13,6 @@ import type { Canal, Entree } from '../src/shared/contrat'
 import { getOutils } from '../src/shared/schemas/outils'
 import { ecrireFichier } from './helpers/disque'
 import { creerBancServices, type BancServices } from './helpers/services'
-
-const WINGET_ABSENT = 0x8a150014
-const COMMANDES: Record<string, string> = { 'jqlang.jq': 'jq', 'OpenJS.NodeJS.LTS': 'node', 'GitHub.cli': 'gh' }
-
-interface Options {
-  /** Code de sortie de « winget list » quand il ne sait pas répondre. */
-  panne?: boolean
-  /** « rien » : échoue sans rien installer ; « installe-quand-meme » : installe puis annonce un échec. */
-  echec?: 'rien' | 'installe-quand-meme'
-  node?: string
-  /** Vrai : l'installateur ajoute au PATH le dossier du programme, et l'y laisse au retrait (constaté). */
-  ajouteAuPath?: boolean
-  pathIllisible?: boolean
-}
-
-/** Un faux « winget » et un faux « npm » : ils posent et retirent de vrais fichiers dans le faux dossier personnel. */
-function fauxInstallateurs(banc: () => BancServices, options: Options) {
-  const winget = new Map<string, string>()
-  const npm = new Map<string, string>()
-  const appels: string[] = []
-  const inscrit = { personnel: ['C:\\Deja'] }
-  const dossierDe = (id: string): string => join(banc().home, 'paquets', id)
-  const bin = (...p: string[]): string => join(banc().home, 'bin', ...p)
-  const poser = (chemin: string, contenu = ''): Promise<void> => ecrireFichier(banc().home, `bin/${chemin}`, contenu)
-  const poserNode = async (): Promise<void> => {
-    await poser('node.exe')
-    await poser('node_modules/npm/bin/npm-cli.js')
-  }
-  const lancer: Lancer = async (fichier, args, o) => {
-    const programme = basename(fichier)
-    if (programme === 'powershell.exe') {
-      if (options.pathIllisible) return { code: 1, stdout: '' }
-      const retirer = o.env!['SM_PATH_RETIRER']
-      if (args.at(-1)!.includes('SetValue')) inscrit.personnel = inscrit.personnel.filter((d) => !(JSON.parse(retirer!) as string[]).includes(d))
-      return { code: 0, stdout: JSON.stringify({ machine: '', personnel: inscrit.personnel.join(';') }) }
-    }
-    if (programme === 'winget.exe') {
-      const [action, , id] = args as [string, string, string]
-      appels.push(`winget ${action} ${id}`)
-      if (action === 'list') {
-        if (options.panne) return { code: 1, stdout: '' }
-        const v = winget.get(id)
-        return v ? { code: 0, stdout: `Nom  ID  Version\n----\nUn outil ${id} ${v} 9.9\n` } : { code: WINGET_ABSENT, stdout: '' }
-      }
-      if (action === 'install') {
-        if (options.echec === 'rien') return { code: 1, stdout: '' }
-        winget.set(id, '1.8.2')
-        if (id === 'OpenJS.NodeJS.LTS') await poserNode()
-        else await poser(`${COMMANDES[id]}.exe`)
-        if (options.ajouteAuPath) {
-          await ecrireFichier(banc().home, `paquets/${id}/programme`, '')
-          inscrit.personnel.push(dossierDe(id))
-        }
-        return { code: options.echec === 'installe-quand-meme' ? 1 : 0, stdout: '' }
-      }
-      winget.delete(id)
-      await unlink(bin(`${COMMANDES[id]}.exe`))
-      await rm(dossierDe(id), { recursive: true, force: true })
-      return { code: 0, stdout: '' }
-    }
-    if (programme === 'node.exe' && args[0]!.endsWith('npm-cli.js')) {
-      const [, action] = args as [string, string]
-      appels.push(`npm ${args.slice(1).join(' ')}`)
-      if (action === 'root') return { code: 0, stdout: `${bin('global')}\n` }
-      if (action === 'ls') {
-        const nom = args.at(-1)!
-        const v = npm.get(nom)
-        return { code: v ? 0 : 1, stdout: JSON.stringify(v ? { dependencies: { [nom]: { version: v } } } : {}) }
-      }
-      if (action === 'install') {
-        const [nom, version] = args[3]!.split('@') as [string, string]
-        npm.set(nom, version)
-        await poser(`global/${nom}/package.json`, JSON.stringify({ bin: { netlify: 'bin/run.js' } }))
-        await poser('netlify.cmd')
-      } else {
-        npm.delete(args[3]!)
-        await unlink(bin('netlify.cmd'))
-      }
-      return { code: 0, stdout: '' }
-    }
-    if (programme === 'node.exe') return { code: 0, stdout: args[0] === '--version' ? (options.node ?? 'v22.15.0') : '1.0.0' }
-    return { code: 0, stdout: '1.0.0' }
-  }
-  const faits = (debut: string): string[] => appels.filter((a) => a.startsWith(debut))
-  return { lancer, winget, npm, appels, faits, poser, poserNode, inscrit, dossierDe }
-}
 
 let banc: BancServices
 let faux: ReturnType<typeof fauxInstallateurs>

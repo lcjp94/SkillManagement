@@ -10,6 +10,7 @@ import { CreerProjet } from './screens/CreerProjet'
 import { Demarrage } from './screens/Demarrage'
 import { EtatDesLieux } from './screens/EtatDesLieux'
 import { FicheProjetEcran } from './screens/FicheProjet'
+import { MiseEnPlace } from './screens/MiseEnPlace'
 import { Projets } from './screens/Projets'
 import { Reglages } from './screens/Reglages'
 import { TableauDeBord } from './screens/TableauDeBord'
@@ -116,7 +117,7 @@ export function App() {
       profil.recharger()
     }
   }
-  const cle = route.nom === 'projet' || route.nom === 'nouveau-projet' ? 'projets' : route.nom
+  const cle = route.nom === 'projet' || route.nom === 'nouveau-projet' || route.nom === 'mise-en-place' ? 'projets' : route.nom
   return (
     <Contexte.Provider value={valeur}>
       <FournisseurNotifs>
@@ -143,6 +144,7 @@ export function App() {
             {route.nom === 'projets' && <Projets />}
             {route.nom === 'nouveau-projet' && <CreerProjet />}
             {route.nom === 'projet' && <FicheProjetEcran key={route.id} id={route.id} onglet={route.onglet} installer={route.installer} />}
+            {route.nom === 'mise-en-place' && <MiseEnPlace key={route.id} id={route.id} />}
             {route.nom === 'bibliotheque' && <Bibliotheque key={route.enLigne ?? ''} enLigne={route.enLigne} />}
             {route.nom === 'etat' && <EtatDesLieux />}
             {route.nom === 'mesure' && <TableauDeBord />}

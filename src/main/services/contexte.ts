@@ -13,6 +13,7 @@ import { memeChemin } from '../fs/perimetre'
 import type { Lancer } from '../fs/processus'
 import type { JsonStore } from '../store/json-store'
 import type { Catalogue } from '@shared/data'
+import { getAssistant } from '@shared/schemas/assistant'
 import type { Referentiels, SkillVue, AppInfo, MiseAJourVue } from '@shared/contrat'
 import type { Changements } from '@shared/schemas/changements'
 import type { Historique } from '@shared/schemas/mesure'
@@ -108,6 +109,12 @@ export function destination(s: Services, projet: Project, assistant: AssistantId
   return racine ? { portee: 'projet', racine } : null
 }
 
+/** Une installation pour un projet vidé par « Tout retirer » : il retient de nouveau ce qu'il utilise. */
+export async function reprendre(s: Services, projetId: string | undefined): Promise<void> {
+  if (!s.etat.get().projects.some((p) => p.id === projetId && p.retireLe !== undefined)) return
+  await s.etat.update((etat) => ({ ...etat, projects: etat.projects.map((p) => (p.id === projetId ? { ...p, retireLe: undefined } : p)) }))
+}
+
 /** Tous les skills connus : ceux du catalogue puis ceux de la personne. */
 export const tousLesSkills = (s: Services, etat: State = s.etat.get()): Skill[] => [...s.catalogue.skills, ...etat.userSkills]
 
@@ -148,6 +155,7 @@ export function referentiels(s: Services): Referentiels {
     niveaux: (Object.keys(LIBELLE_NIVEAU) as (keyof typeof LIBELLE_NIVEAU)[]).map((id) => ({ id, ...LIBELLE_NIVEAU[id] })),
     objectifs: Object.keys(profiles.objectiveCategories).map((id) => ({ id, libelle: LIBELLE_OBJECTIF[id] ?? id })),
     besoins: profiles.besoins.map((b) => ({ id: b.id, libelle: b.libelle, description: b.description })),
+    services: getAssistant().services.map((x) => ({ id: x.id, nom: x.nom })),
     categories: Array.from(new Set(skills.map((k) => k.category))).sort((a, b) => a.localeCompare(b, 'fr')),
     gabarits: Object.entries(GABARITS).map(([id, g]) => ({ id, libelle: g.libelle, dossiers: g.dossiers }))
   }

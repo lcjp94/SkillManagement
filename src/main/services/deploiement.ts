@@ -12,7 +12,7 @@ import { appliquer, apercu, type Apercu, type DemandeDeploiement } from '../fs/d
 import { lireManifestes } from '../fs/manifestes'
 import { annulerDerniere, desinstaller, listerInstalles, retirerArborescence } from '../fs/retrait'
 import { markdownDuSkill } from './analyse'
-import { destination, ErreurUtilisateur, libelleAssistant, peutPartout, tousLesSkills, type Services } from './contexte'
+import { destination, ErreurUtilisateur, libelleAssistant, peutPartout, reprendre, tousLesSkills, type Services } from './contexte'
 
 const versApercuVue = (a: Apercu): ApercuVue => a
 
@@ -117,6 +117,7 @@ export async function appliquerDeploiement(s: Services, e: Entree<'deploiement.a
   const { projet, ou, choix, demande, approfondie, completer } = await preparer(s, e)
   const r = await appliquer(s.ctx, demande)
   await memoriser(s, projet.id, e.assistant, ou)
+  if (r.statut === 'applique') await reprendre(s, projet.id)
   return {
     statut: r.statut,
     ...(r.statut === 'applique' ? { id: r.id } : {}),

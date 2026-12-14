@@ -226,6 +226,7 @@ export interface DemandeConnexion {
   configuration: object
   portee: PorteeReglage
   dossier: string | null
+  projetId?: string
 }
 
 export function installerConnexion(c: ContexteChangements, claude: string, d: DemandeConnexion): Promise<Changement> {
@@ -253,6 +254,7 @@ export function installerConnexion(c: ContexteChangements, claude: string, d: De
       dossierCree: false,
       forme: formeDe(texte),
       cle: d.portee === 'ici' ? racine : undefined,
+      projetId: d.projetId,
       dependances: []
     }
     await noter(c, entree)
@@ -320,6 +322,7 @@ export interface DemandeOutil {
   voie: Voie
   /** Voie « npm » : la version exacte demandée. */
   version?: string
+  projetId?: string
 }
 
 const moyensActuels = async (c: ContexteChangements): Promise<Moyens> => ({ poste: await posteAJour(c.poste, c.lancer), lancer: c.lancer })
@@ -355,6 +358,7 @@ export function installerOutil(c: ContexteChangements, d: DemandeOutil): Promise
       dossierCree: false,
       forme: formeDe(null),
       outil: { paquet: reference(d.voie) },
+      projetId: d.projetId,
       dependances: []
     }
     await noter(c, entree)

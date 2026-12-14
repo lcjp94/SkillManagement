@@ -1,32 +1,17 @@
 // Ajouter un outil puis le retirer, dans l'application compilée, sur un faux dossier personnel.
-// Le faux « winget.exe » est une copie de Node : « winget list … » y exécute le script « list » du dossier courant.
 import { expect, test } from '@playwright/test'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { auditerAccessibilite, cocher, demarrer, lancer, verifierEcran } from './aide'
+import { auditerAccessibilite, cocher, demarrer, lancer, poserFauxWinget, verifierEcran } from './aide'
 
 test.setTimeout(180_000)
-
-const COMMUN = `
-const { copyFileSync, existsSync, unlinkSync, writeFileSync } = require('node:fs')
-const { join } = require('node:path')
-const id = process.argv[process.argv.indexOf('--id') + 1]
-const commande = join(__dirname, 'bin', id.split('.').at(-1) + '.exe')
-`
-const SCRIPTS = {
-  list: "if (!existsSync(commande)) process.exit(0x8a150014 | 0); console.log('Outil ' + id + ' 1.8.2')",
-  install: 'copyFileSync(process.execPath, commande)',
-  uninstall: 'unlinkSync(commande)'
-}
 
 test('un outil s’installe avec l’accord de la personne et se retire ; ceux d’avant restent', async () => {
   const accueil = mkdtempSync(join(tmpdir(), 'sm-e2e-outils-'))
   const bin = join(accueil, 'bin')
-  mkdirSync(bin, { recursive: true })
-  copyFileSync(process.execPath, join(bin, 'winget.exe'))
+  poserFauxWinget(accueil)
   writeFileSync(join(bin, 'gh.exe'), 'déjà là avant')
-  for (const [nom, corps] of Object.entries(SCRIPTS)) writeFileSync(join(accueil, nom), COMMUN + corps)
 
   const s = await lancer({ accueil })
   const { page } = s

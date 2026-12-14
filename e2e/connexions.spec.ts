@@ -1,33 +1,15 @@
 // Ajouter une connexion, voir si elle répond, la retirer : dans l'application compilée, sur un faux dossier personnel.
-// Le faux « claude.exe » est une copie de Node : « claude mcp … » y exécute le script « mcp » du dossier courant.
 import { expect, test } from '@playwright/test'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { auditerAccessibilite, cocher, demarrer, lancer, verifierEcran } from './aide'
+import { auditerAccessibilite, cocher, demarrer, lancer, poserFauxClaude, verifierEcran } from './aide'
 
 test.setTimeout(180_000)
 
-const FAUX_MCP = `
-const { readFileSync, writeFileSync } = require('node:fs')
-const { join } = require('node:path')
-const registre = join(__dirname, '.claude.json')
-const lire = () => { try { return JSON.parse(readFileSync(registre, 'utf8')) } catch { return {} } }
-const [action, ...reste] = process.argv.slice(2)
-const c = lire()
-c.mcpServers ??= {}
-if (action === 'add-json') c.mcpServers[reste[2]] = JSON.parse(reste[3])
-else if (action === 'remove') delete c.mcpServers[reste[0]]
-else if (action === 'get') console.log('  Status: ' + (reste[0] === 'notion' ? '! Needs authentication' : '✔ Connected'))
-writeFileSync(registre, JSON.stringify(c, null, 2))
-`
-
 test('une connexion s’ajoute, se vérifie et se retire', async () => {
   const accueil = mkdtempSync(join(tmpdir(), 'sm-e2e-connexions-'))
-  mkdirSync(join(accueil, 'bin'), { recursive: true })
-  copyFileSync(process.execPath, join(accueil, 'bin', 'claude.exe'))
-  writeFileSync(join(accueil, 'mcp'), FAUX_MCP)
-  writeFileSync(join(accueil, 'plugin'), "console.log('[]')")
+  poserFauxClaude(accueil)
   const branchees = (): string[] => Object.keys((JSON.parse(readFileSync(join(accueil, '.claude.json'), 'utf8')) as { mcpServers: object }).mcpServers)
 
   const s = await lancer({ accueil })
