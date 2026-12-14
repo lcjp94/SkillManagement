@@ -10,7 +10,7 @@ if (!process.argv.includes('--installer')) {
   process.exit(2)
 }
 
-const { posteAJour, posteReel } = await import('../src/main/fs/claude-code.ts')
+const { lirePath, posteAJour, posteReel } = await import('../src/main/fs/claude-code.ts')
 const { lancerReel } = await import('../src/main/fs/processus.ts')
 const { environnementReel } = await import('../src/main/fs/perimetre.ts')
 const { creerStoreChangements } = await import('../src/main/store/changements-store.ts')
@@ -46,12 +46,15 @@ async function logiciels(nom) {
   return contenu.Sources.flatMap((s) => s.Packages.map((p) => `${p.PackageIdentifier} ${p.Version}`)).sort()
 }
 
+const pathPersonnel = () => lirePath(contexte.poste.registre, 'HKCU\\Environment', lancerReel)
+
 try {
   const depart = await moyens()
   if ((await declare(depart, voie)) !== null || (await trouverCommande(depart.poste, lancerReel, 'jq')) !== null) {
     throw new Error('« jq » est déjà sur cet ordinateur : l’essai s’arrête sans rien faire.')
   }
   const avant = await logiciels('avant')
+  const pathAvant = await pathPersonnel()
   const pose = await changements.installerOutil(contexte, { commande: 'jq', voie })
   noter('installation', pose.etat === 'fait', `version ${pose.apres}`)
   noter('jq se lance', await seLance(await moyens(), voie, 'jq'))
@@ -61,7 +64,11 @@ try {
   const perdus = avant.filter((l) => !apres.includes(l))
   const ajoutes = apres.filter((l) => !avant.includes(l))
   noter('aucun logiciel d’avant n’a disparu ni changé', perdus.length === 0, perdus.join(', '))
-  noter('rien n’est resté en plus', ajoutes.length === 0, ajoutes.join(', '))
+  noter('aucun logiciel n’est resté en plus', ajoutes.length === 0, ajoutes.join(', '))
+  const pathApres = await pathPersonnel()
+  const restes = pathApres.filter((d) => !pathAvant.includes(d))
+  noter('aucun dossier d’avant n’a quitté le PATH', pathAvant.every((d) => pathApres.includes(d)))
+  noter('aucun dossier n’est resté en plus dans le PATH', restes.length === 0, restes.join(', '))
 } finally {
   await rm(donnees, { recursive: true, force: true })
 }

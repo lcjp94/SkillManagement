@@ -32,6 +32,12 @@ export function posteReel(accueil: string, env: NodeJS.ProcessEnv = process.env)
 
 const CLES_PATH = ['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment', 'HKCU\\Environment']
 
+/** Les dossiers inscrits dans le PATH d'une clé du registre, variables non développées. */
+export async function lirePath(registre: string, cle: string, lancer: Lancer): Promise<string[]> {
+  const r = await lancer(registre, ['query', cle, '/v', 'Path'], { timeoutMs: 10_000 }).catch(() => null)
+  return (/^\s*Path\s+REG_\w*SZ\s+(.+?)\s*$/im.exec(r?.stdout ?? '')?.[1] ?? '').split(';').filter(Boolean)
+}
+
 /**
  * Le poste avec le PATH tel que Windows le connaît maintenant : celui reçu au démarrage ignore ce qui a été installé
  * depuis, et un outil présent passerait pour absent.
@@ -40,9 +46,7 @@ export async function posteAJour(poste: Poste, lancer: Lancer): Promise<Poste> {
   if (!poste.registre) return poste
   const dossiers = poste.path.split(';')
   for (const cle of CLES_PATH) {
-    const r = await lancer(poste.registre, ['query', cle, '/v', 'Path'], { timeoutMs: 10_000 }).catch(() => null)
-    const valeur = /^\s*Path\s+REG_\w*SZ\s+(.+?)\s*$/im.exec(r?.stdout ?? '')?.[1] ?? ''
-    dossiers.push(...valeur.replace(/%([^%]+)%/g, (tout, nom: string) => process.env[nom] ?? tout).split(';'))
+    for (const d of await lirePath(poste.registre, cle, lancer)) dossiers.push(...d.replace(/%([^%]+)%/g, (tout, nom: string) => process.env[nom] ?? tout).split(';'))
   }
   return { ...poste, path: [...new Set(dossiers.filter(Boolean))].join(';') }
 }

@@ -14,7 +14,7 @@ Reproduire : `npm run essai:claude -- [chemin\vers\claude.exe]`. Tout se passe d
 | Skill | écriture du fichier | liste chargée au démarrage | suppression du fichier | oui |
 | Mise en sommeil d'un skill | `skillOverrides`, clé = **nom du dossier** du skill | absent de la demande envoyée au modèle | rétablir la valeur d'avant | oui |
 | Outil par `npm` | `npm install -g` | la commande existe | `npm uninstall -g` | oui, dans un préfixe jetable |
-| Outil par `winget` | `winget install --id` | `winget list --id` (code 0x8A150014 si absent) | `winget uninstall --id` | lecture seule ; **installation non essayée** (à autoriser) |
+| Outil par `winget` | `winget install --id` | `winget list --id` (code 0x8A150014 si absent) | `winget uninstall --id` | oui, avec `jq` ; une entrée morte reste dans le `PATH` |
 | Garde-fou (règle de refus) | | | | **non** (demande une session connectée, R3) |
 | Barre d'état | | | | **non** (R2) ; terminal seulement, voir plus bas |
 | Serveur pour l'application Claude (chat) | édition de la configuration | | | emplacement trouvé, **écriture non essayée** (R7) |

@@ -34,10 +34,15 @@ Le `PATH` est relu dans le registre à chaque relevé : un outil installé penda
 
 - `npm run essai:claude` (77 sur 77) : installation, lancement, refus d'un déjà présent et retrait avec le vrai `npm`, dans un préfixe jetable et sans réseau ; `winget` interrogé **en lecture seule** pour chaque fiche.
 - Parcours de l'application compilée avec un faux `winget` : accord, installation, confirmation, retrait, accessibilité.
+- Avec le vrai `winget`, le 14 décembre 2026, avec l'accord de la personne (`npm run essai:winget -- --installer`) : `jq` 1.8.2 installé, lancé, retiré ; aucun logiciel d'avant disparu ni changé, aucun resté en plus.
+
+## Constaté : `winget` laisse une entrée dans le `PATH`
+
+À l'installation de `jq` (programme « portable »), `winget` a ajouté le dossier du programme au `PATH` personnel. Au retrait, le dossier a disparu mais **l'entrée est restée**. Elle ne désigne plus rien et n'a pas d'effet, mais l'application ne l'enlève pas. Vu une fois, avec `winget` 1.30 ; non vérifié pour les autres outils. L'essai compare désormais le `PATH` avant et après (cette comparaison n'a pas encore servi).
 
 ## Non vérifié
 
-- **Aucun logiciel n'a été installé par `winget`.** `npm run essai:winget -- --installer` installe puis retire `jq` et compare la liste des logiciels avant et après ; à lancer avec l'accord de la personne.
+- Par `winget`, seul `jq` a été installé ; aucune autre fiche.
 - Un installateur qui demande une autorisation de Windows (Git, `gh`, Node.js, Pandoc).
 - Netlify et Vercel n'ont jamais été téléchargés ni lancés.
 
