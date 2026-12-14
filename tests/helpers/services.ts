@@ -10,6 +10,7 @@ import { getCatalogue } from '../../src/shared/data'
 import { ReglagesStockesSchema, type ReglagesStockes } from '../../src/shared/schemas/reglages'
 import type { Dialogues, Services } from '../../src/main/services/contexte'
 import { JsonStore } from '../../src/main/store/json-store'
+import { creerStoreMesure } from '../../src/main/store/mesure-store'
 import { creerStoreEtat } from '../../src/main/store/state-store'
 import { creerBanc, type Banc } from './disque'
 
@@ -57,6 +58,8 @@ export async function creerBancServices(options: OptionsBanc = {}): Promise<Banc
     creer: () => ({ version: 1 as const, theme: 'auto' as const })
   })
   await reglages.load()
+  const mesure = creerStoreMesure(banc.donnees)
+  await mesure.load()
   const chiffrement = options.chiffrement ?? chiffrementDeTest
   const skillspector = new SkillSpector(options.lancerApprofondie ? { executable: 'skillspector-de-test', lancer: options.lancerApprofondie } : { executable: null })
   let n = 0
@@ -81,6 +84,7 @@ export async function creerBancServices(options: OptionsBanc = {}): Promise<Banc
     poste: posteReel(banc.home, { PATH: join(banc.home, 'bin') }),
     lancer: options.lancer ?? (async () => ({ code: 1, stdout: '' })),
     dossierInventaire: { chemin: null },
+    mesure,
     sources: new Sources({ apiBase: 'http://localhost:1/api', rawBase: 'http://localhost:1/raw', ...options.sources })
   }
   return { ...banc, s, ecrans }

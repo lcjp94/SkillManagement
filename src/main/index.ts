@@ -13,6 +13,7 @@ import { creerMiseAJour } from './mises-a-jour'
 import { environnementReel } from './fs/perimetre'
 import { posteReel } from './fs/claude-code'
 import { lancerReel } from './fs/processus'
+import { creerStoreMesure } from './store/mesure-store'
 import { reprendreInterrompus } from './fs/retrait'
 import { isTrustedSender } from './ipc/guard'
 import type { Logger } from './log'
@@ -102,6 +103,8 @@ if (!app.requestSingleInstanceLock()) {
         mode: 0o600
       })
       await reglages.load()
+      const mesure = creerStoreMesure(dossierDonnees, journal)
+      await mesure.load()
       const ctx = {
         dossierDonnees,
         env: environnementReel(homedir(), dossierDonnees),
@@ -143,6 +146,7 @@ if (!app.requestSingleInstanceLock()) {
         poste,
         lancer: lancerReel,
         dossierInventaire: { chemin: null },
+        mesure,
         sources: new Sources(testBase ? { apiBase: `${testBase}/api`, rawBase: `${testBase}/raw` } : CONFIG_PAR_DEFAUT)
       }
     } catch (erreur) {

@@ -43,6 +43,7 @@ import {
 } from './projets'
 import { bibliotheque } from './catalogue'
 import { choisirDossierInventaire, lireInventaire } from './inventaire'
+import { accorderMesure, lireMesure } from './mesure'
 
 /** Préfixe des messages destinés à la personne : le reste des erreurs ne traverse jamais l'IPC. */
 export const MARQUE_MESSAGE = 'SM|'
@@ -57,6 +58,8 @@ export const REGISTRE: Registre = {
   'app.info': (s) => s.info,
   'inventaire.lire': (s, e) => lireInventaire(s, e.dossier),
   'inventaire.choisirDossier': (s) => choisirDossierInventaire(s),
+  'mesure.lire': (s, e) => lireMesure(s, e),
+  'mesure.accorder': (s, e) => accorderMesure(s, e.accord),
   'referentiels.get': (s) => referentiels(s),
   'reglages.get': (s) => ({ theme: s.reglages.get().theme }),
   'reglages.set': async (s, e) => {

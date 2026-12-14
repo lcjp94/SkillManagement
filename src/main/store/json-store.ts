@@ -30,6 +30,8 @@ export interface OptionsStore<T> {
   journal?: Logger
   ecrire?: Ecriture
   mode?: number
+  /** 0 pour un gros fichier que personne ne lit à la main. */
+  indentation?: number
 }
 
 type Lecture<T> =
@@ -69,6 +71,16 @@ export class JsonStore<T> {
       await this.persister(valide.data)
       this.etat = valide.data
       return structuredClone(valide.data)
+    })
+  }
+
+  /** Repart de zéro à la demande de la personne : le fichier et sa copie sont supprimés, pas seulement vidés. */
+  effacer(): Promise<void> {
+    return exclusif(async () => {
+      await unlink(`${this.options.fichier}.bak`).catch(() => {})
+      const neuf = this.options.creer()
+      await this.persister(neuf, { sansCopie: true })
+      this.etat = neuf
     })
   }
 
@@ -160,7 +172,7 @@ export class JsonStore<T> {
       const actuel = await this.lire(fichier)
       if (actuel.statut === 'ok') await ecrireAtomique(`${fichier}.bak`, actuel.texte, reglages)
     }
-    await ecrireAtomique(fichier, `${JSON.stringify(etat, null, 2)}\n`, reglages)
+    await ecrireAtomique(fichier, `${JSON.stringify(etat, null, this.options.indentation ?? 2)}\n`, reglages)
   }
 
   private async conserverAvantMigration(version: number, texte: string): Promise<void> {

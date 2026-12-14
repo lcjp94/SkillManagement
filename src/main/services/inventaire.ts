@@ -16,7 +16,7 @@ async function dossierDemande(s: Services, demande: DossierInventaire): Promise<
   return verifierRacine(dossier, s.ctx.env)
 }
 
-export async function lireInventaire(s: Services, demande: DossierInventaire): Promise<InventaireVue> {
+export async function lireInventaire(s: Services, demande: DossierInventaire, { programmes = true } = {}): Promise<InventaireVue> {
   const dossier = await dossierDemande(s, demande)
   const poses = async (portee: 'projet' | 'global'): Promise<string[]> =>
     (await listerInstalles(s.ctx, { racine: dossier ?? '', portee, cible: 'claude-code' })).map((i) => i.slug)
@@ -25,6 +25,7 @@ export async function lireInventaire(s: Services, demande: DossierInventaire): P
       poste: s.poste,
       dossier,
       lancer: s.lancer,
+      programmes,
       maintenant: s.maintenant,
       poses: { partout: await poses('global'), equipe: dossier === null ? [] : await poses('projet') }
     })

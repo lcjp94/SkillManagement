@@ -5,6 +5,8 @@ export const CANAUX = [
   'app.info',
   'inventaire.lire',
   'inventaire.choisirDossier',
+  'mesure.lire',
+  'mesure.accorder',
   'referentiels.get',
   'reglages.get',
   'reglages.set',

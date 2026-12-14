@@ -79,11 +79,14 @@ export async function texteInterface(page: Page): Promise<string> {
   })
 }
 
-/** Vérifie les règles de § 13.5 sur l'écran affiché : un seul h1, pas de jargon, rien sur l'usage, champs nommés. */
-export async function verifierEcran(page: Page, nom: string): Promise<void> {
+/**
+ * Vérifie les règles de § 13.5 sur l'écran affiché : un seul h1, pas de jargon, rien sur l'usage, champs nommés.
+ * Seul le tableau de bord, qui mesure réellement, a le droit d'en parler (décision du 14 décembre 2026).
+ */
+export async function verifierEcran(page: Page, nom: string, { mesure = false } = {}): Promise<void> {
   const texte = await texteInterface(page)
   expect(texte, `jargon sur « ${nom} »`).not.toMatch(MOTS_INTERDITS)
-  expect(texte, `mention de l'usage sur « ${nom} »`).not.toMatch(MOTS_D_USAGE)
+  if (!mesure) expect(texte, `mention de l'usage sur « ${nom} »`).not.toMatch(MOTS_D_USAGE)
   expect(await page.locator('h1').count(), `un seul h1 sur « ${nom} »`).toBe(1)
   const sansNom = await page.evaluate(() =>
     Array.from(document.querySelectorAll<HTMLInputElement>('input, select, textarea'))

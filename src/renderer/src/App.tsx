@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardList, FolderKanban, Settings } from 'lucide-react'
+import { BarChart3, BookOpen, ClipboardList, FolderKanban, Settings } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppInfo, Referentiels } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from './api'
@@ -12,12 +12,14 @@ import { EtatDesLieux } from './screens/EtatDesLieux'
 import { FicheProjetEcran } from './screens/FicheProjet'
 import { Projets } from './screens/Projets'
 import { Reglages } from './screens/Reglages'
+import { TableauDeBord } from './screens/TableauDeBord'
 import { Alerte, Chargement, FournisseurNotifs } from './ui'
 
 const NAVIGATION = [
   { cle: 'projets', libelle: 'Projets', href: lien.projets, Icone: FolderKanban },
   { cle: 'bibliotheque', libelle: 'Bibliothèque', href: lien.bibliotheque, Icone: BookOpen },
   { cle: 'etat', libelle: 'État des lieux', href: lien.etat, Icone: ClipboardList },
+  { cle: 'mesure', libelle: 'Tableau de bord', href: lien.mesure, Icone: BarChart3 },
   { cle: 'reglages', libelle: 'Réglages', href: lien.reglages, Icone: Settings }
 ] as const
 
@@ -143,6 +145,7 @@ export function App() {
             {route.nom === 'projet' && <FicheProjetEcran key={route.id} id={route.id} onglet={route.onglet} installer={route.installer} />}
             {route.nom === 'bibliotheque' && <Bibliotheque key={route.enLigne ?? ''} enLigne={route.enLigne} />}
             {route.nom === 'etat' && <EtatDesLieux />}
+            {route.nom === 'mesure' && <TableauDeBord />}
             {route.nom === 'reglages' && <Reglages />}
           </Coque>
         )}

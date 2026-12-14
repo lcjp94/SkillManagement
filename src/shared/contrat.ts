@@ -385,12 +385,53 @@ export type InventaireVue = z.infer<typeof InventaireVueSchema>
 export const DossierInventaireSchema = z.union([z.literal('aucun'), z.literal('choisi'), z.object({ projetId: Id })])
 export type DossierInventaire = z.infer<typeof DossierInventaireSchema>
 
+// --- Consommation --------------------------------------------------------------------------------
+// Chiffres relevés dans les journaux de Claude Code, avec l'accord de la personne. Aucun texte de conversation.
+
+export const PeriodeMesureSchema = z.enum(['jour', 'semaine', 'mois'])
+export type PeriodeMesure = z.infer<typeof PeriodeMesureSchema>
+
+const VolumeSchema = z.object({ nouveaux: z.number(), relus: z.number(), misEnCache: z.number(), produits: z.number(), requetes: z.number() })
+
+const MesureDonneesSchema = z.object({
+  luLe: z.string(),
+  periode: PeriodeMesureSchema,
+  depuis: z.string(),
+  /** Date de la plus ancienne requête connue : avant elle, rien n'a été mesuré. */
+  historiqueDepuis: z.string().nullable(),
+  totaux: VolumeSchema.extend({ sessions: z.number() }),
+  jours: z.array(VolumeSchema.extend({ jour: z.string() })),
+  projets: z.array(z.object({ cle: z.string(), nom: z.string(), chemin: z.string(), sessions: z.number(), total: z.number(), produits: z.number() })),
+  modeles: z.array(z.object({ nom: z.string(), total: z.number(), produits: z.number(), requetes: z.number() })),
+  sessionsLourdes: z.array(z.object({ debut: z.string(), projet: z.string(), requetes: z.number(), taille: z.number(), total: z.number() })),
+  /** Null : Claude Code n'a fourni aucun coût pour la période. Ce n'est pas zéro. */
+  cout: z.object({ usd: z.number(), sessions: z.number() }).nullable(),
+  /** Null : aucun relevé. Une valeur null : le relevé est trop ancien pour sa fenêtre. */
+  quotas: z.object({ releveLe: z.string(), cinqHeures: z.number().nullable(), septJours: z.number().nullable() }).nullable(),
+  limitesAtteintes: z.number(),
+  skills: z.array(z.object({ nom: z.string(), sessions: z.number() })),
+  connexions: z.array(z.object({ nom: z.string(), appels: z.number() })),
+  /** Installés mais sans trace dans la période ; vide quand un seul projet est affiché. */
+  dormants: z.array(z.object({ genre: z.enum(['skill', 'connexion']), nom: z.string() })),
+  conseils: z.array(
+    z.object({ sujet: z.enum(['limite-atteinte', 'conversations-longues', 'consigne-longue', 'sans-trace']), valeur: z.number(), nom: z.string().optional(), requetes: z.number().optional() })
+  ),
+  /** Journaux présents mais illisibles : les totaux sont alors incomplets. */
+  illisibles: z.number()
+})
+export type MesureDonnees = z.infer<typeof MesureDonneesSchema>
+
+export const MesureVueSchema = z.discriminatedUnion('accord', [z.object({ accord: z.literal(false) }), MesureDonneesSchema.extend({ accord: z.literal(true) })])
+export type MesureVue = z.infer<typeof MesureVueSchema>
+
 // --- Les canaux ----------------------------------------------------------------------------------
 
 export const CONTRAT = {
   'app.info': { entree: Vide, sortie: AppInfoSchema },
   'inventaire.lire': { entree: z.object({ dossier: DossierInventaireSchema }), sortie: InventaireVueSchema },
   'inventaire.choisirDossier': { entree: Vide, sortie: z.boolean() },
+  'mesure.lire': { entree: z.object({ periode: PeriodeMesureSchema, projet: z.string().max(32).optional() }), sortie: MesureVueSchema },
+  'mesure.accorder': { entree: z.object({ accord: z.boolean() }), sortie: Rien },
   'referentiels.get': { entree: Vide, sortie: ReferentielsSchema },
   'reglages.get': { entree: Vide, sortie: ReglagesSchema },
   'reglages.set': { entree: ReglagesSchema, sortie: ReglagesSchema },

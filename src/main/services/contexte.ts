@@ -11,6 +11,7 @@ import type { Lancer } from '../fs/processus'
 import type { JsonStore } from '../store/json-store'
 import type { Catalogue } from '@shared/data'
 import type { Referentiels, SkillVue, AppInfo, MiseAJourVue } from '@shared/contrat'
+import type { Historique } from '@shared/schemas/mesure'
 import type { ReglagesStockes } from '@shared/schemas/reglages'
 import type { CoffreCles } from '../ai/coffre'
 import type { OptionsRequete } from '../ai/http'
@@ -65,6 +66,8 @@ export interface Services {
   lancer: Lancer
   /** Dossier choisi pour l'état des lieux ; gardé ici pour que l'interface n'envoie jamais de chemin. */
   dossierInventaire: { chemin: string | null }
+  /** Historique de consommation (mesure.json). */
+  mesure: JsonStore<Historique>
 }
 
 export const identifiant = (): string => randomUUID()

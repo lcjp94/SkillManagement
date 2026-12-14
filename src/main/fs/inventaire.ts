@@ -52,9 +52,11 @@ export interface DemandeReleve {
   lancer: Lancer
   maintenant: () => Date
   poses: Releve['poses']
+  /** Faux : ni version ni extensions, aucun programme n'est lancé (quelques secondes de gagnées). */
+  programmes?: boolean
 }
 
-export async function relever({ poste, dossier, lancer, maintenant, poses }: DemandeReleve): Promise<Releve> {
+export async function relever({ poste, dossier, lancer, maintenant, poses, programmes = true }: DemandeReleve): Promise<Releve> {
   const illisibles: string[] = []
 
   /** `affiche` : nom montré à la personne, sans son dossier personnel. */
@@ -121,8 +123,8 @@ export async function relever({ poste, dossier, lancer, maintenant, poses }: Dem
     mcpEquipe = await json(join(dossier, '.mcp.json'), '.mcp.json')
   }
 
-  const claudeCode = await trouverClaude(poste, lancer)
-  const plugins = await relever_plugins(poste, dossier, lancer, claudeCode, reglages, json)
+  const claudeCode = programmes ? await trouverClaude(poste, lancer) : []
+  const plugins: Releve['plugins'] = programmes ? await relever_plugins(poste, dossier, lancer, claudeCode, reglages, json) : { source: 'partielle', entrees: [] }
 
   const dossierApp = await dossierApplicationClaude(poste)
   const configuration = dossierApp ? await json(join(dossierApp, 'claude_desktop_config.json'), 'configuration de l’application Claude') : undefined
