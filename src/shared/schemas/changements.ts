@@ -31,8 +31,9 @@ export const ChangementSchema = z.object({
   forme: z.object({ retrait: z.string().max(16), crlf: z.boolean(), bom: z.boolean(), finale: z.boolean(), rubriques: z.array(z.string().max(100)).max(200) }),
   /** Connexion « vous seul ici » : le nom sous lequel Claude Code a noté le dossier. */
   cle: z.string().optional(),
-  /** Outil : par où il a été installé, et de quoi reconnaître que c'est toujours le même. */
-  outil: z.object({ paquet: z.string().max(220), temoin: z.string().max(40).optional() }).optional(),
+  /** Outil : par où il a été installé, de quoi reconnaître que c'est toujours le même, et les dossiers que
+   *  l'installation a ajoutés au PATH de la personne. */
+  outil: z.object({ paquet: z.string().max(220), temoin: z.string().max(40).optional(), path: z.array(z.string().max(2000)).max(20).optional() }).optional(),
   /** Extensions installées en même temps parce que celle demandée en dépend. */
   dependances: z.array(z.string().max(200)).default([])
 })

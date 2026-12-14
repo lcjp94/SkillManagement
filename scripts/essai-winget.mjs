@@ -10,7 +10,8 @@ if (!process.argv.includes('--installer')) {
   process.exit(2)
 }
 
-const { lirePath, posteAJour, posteReel } = await import('../src/main/fs/claude-code.ts')
+const { posteAJour, posteReel } = await import('../src/main/fs/claude-code.ts')
+const { lirePathInscrit } = await import('../src/main/fs/path-windows.ts')
 const { lancerReel } = await import('../src/main/fs/processus.ts')
 const { environnementReel } = await import('../src/main/fs/perimetre.ts')
 const { creerStoreChangements } = await import('../src/main/store/changements-store.ts')
@@ -46,7 +47,11 @@ async function logiciels(nom) {
   return contenu.Sources.flatMap((s) => s.Packages.map((p) => `${p.PackageIdentifier} ${p.Version}`)).sort()
 }
 
-const pathPersonnel = () => lirePath(contexte.poste.registre, 'HKCU\\Environment', lancerReel)
+async function pathPersonnel() {
+  const inscrit = await lirePathInscrit(contexte.poste.registre, lancerReel)
+  if (inscrit === null) throw new Error('Le PATH n’a pas pu être lu : la comparaison serait fausse.')
+  return inscrit.personnel
+}
 
 try {
   const depart = await moyens()

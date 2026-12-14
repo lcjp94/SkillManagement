@@ -2,6 +2,7 @@
 import { readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { existe } from './lecture'
+import { developper, lirePathInscrit, type Registre } from './path-windows'
 import { trouverExecutable, type Lancer } from './processus'
 
 export interface Poste {
@@ -13,8 +14,8 @@ export interface Poste {
   appData: string
   localAppData: string
   path: string
-  /** « reg.exe », pour relire le PATH de Windows ; absent pour un poste simulé. */
-  registre?: string
+  /** De quoi relire et corriger le PATH de Windows ; absent pour un poste simulé. */
+  registre?: Registre
 }
 
 export function posteReel(accueil: string, env: NodeJS.ProcessEnv = process.env): Poste {
@@ -26,11 +27,9 @@ export function posteReel(accueil: string, env: NodeJS.ProcessEnv = process.env)
     appData: env['APPDATA'] || join(accueil, 'AppData', 'Roaming'),
     localAppData: env['LOCALAPPDATA'] || join(accueil, 'AppData', 'Local'),
     path: env['PATH'] || env['Path'] || '',
-    registre: env === process.env && env['SystemRoot'] ? join(env['SystemRoot'], 'System32', 'reg.exe') : undefined
+    registre: env === process.env && env['SystemRoot'] ? { powershell: join(env['SystemRoot'], 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), rubrique: 'Environment' } : undefined
   }
 }
-
-const CLES_PATH = ['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment', 'HKCU\\Environment']
 
 /** Les dossiers inscrits dans le PATH d'une clé du registre, variables non développées. */
 export async function lirePath(registre: string, cle: string, lancer: Lancer): Promise<string[]> {
@@ -44,10 +43,9 @@ export async function lirePath(registre: string, cle: string, lancer: Lancer): P
  */
 export async function posteAJour(poste: Poste, lancer: Lancer): Promise<Poste> {
   if (!poste.registre) return poste
+  const inscrit = await lirePathInscrit(poste.registre, lancer)
   const dossiers = poste.path.split(';')
-  for (const cle of CLES_PATH) {
-    for (const d of await lirePath(poste.registre, cle, lancer)) dossiers.push(...d.replace(/%([^%]+)%/g, (tout, nom: string) => process.env[nom] ?? tout).split(';'))
-  }
+  for (const d of [...(inscrit?.machine ?? []), ...(inscrit?.personnel ?? [])]) dossiers.push(...developper(d).split(';'))
   return { ...poste, path: [...new Set(dossiers.filter(Boolean))].join(';') }
 }
 

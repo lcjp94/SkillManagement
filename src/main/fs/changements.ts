@@ -14,6 +14,7 @@ import { adresseDe, ajouterParClaude, ConnexionError, deconnecterParClaude, duPr
 import { ExtensionError, installerParClaude, listerInstallees, retirerParClaude as retirerExtension, type Installee, type ScopeClaude } from './extensions'
 import { existe, lireTexte } from './lecture'
 import { declare, desinstallerPar, installerPar, OutilError, reference, temoin, trouverCommande, voieDe, type Moyens, type Voie } from './outils'
+import { lirePathInscrit, retirerDossiersDisparus } from './path-windows'
 import { memeChemin, resoudreDansRacine, verifierRacine, type Environnement } from './perimetre'
 import type { Lancer } from './processus'
 
@@ -323,6 +324,15 @@ export interface DemandeOutil {
 
 const moyensActuels = async (c: ContexteChangements): Promise<Moyens> => ({ poste: await posteAJour(c.poste, c.lancer), lancer: c.lancer })
 
+/** Le PATH de la personne ; null quand il ne peut pas être lu : rien ne sera alors attribué à une installation. */
+const pathPersonnel = async (c: ContexteChangements): Promise<string[] | null> =>
+  c.poste.registre ? ((await lirePathInscrit(c.poste.registre, c.lancer))?.personnel ?? null) : null
+
+/** « winget » laisse au PATH le dossier d'un programme retiré : seuls ceux ajoutés par notre installation partent. */
+async function nettoyerPath(c: ContexteChangements, e: Changement): Promise<void> {
+  if (c.poste.registre && e.outil?.path) await retirerDossiersDisparus(c.poste.registre, c.lancer, e.outil.path)
+}
+
 export function installerOutil(c: ContexteChangements, d: DemandeOutil): Promise<Changement> {
   return verrou.runExclusive(async () => {
     const m = await moyensActuels(c)
@@ -348,12 +358,16 @@ export function installerOutil(c: ContexteChangements, d: DemandeOutil): Promise
       dependances: []
     }
     await noter(c, entree)
+    const pathAvant = await pathPersonnel(c)
 
     /** Présent après coup : il était absent juste avant, c'est donc le nôtre. */
     const constater = async (): Promise<Changement | null> => {
       const version = await declare(m, d.voie)
       if (version === null) return null
-      const fait = { etat: 'fait' as const, apres: version.slice(0, 100), outil: { paquet: reference(d.voie), temoin: await temoin(await posteAJour(c.poste, c.lancer), d.commande) } }
+      const inscrit = pathAvant === null ? null : await pathPersonnel(c)
+      const ajouts = (inscrit ?? []).filter((x) => !pathAvant!.includes(x) && x.length <= 2000).slice(0, 20)
+      const outil = { paquet: reference(d.voie), temoin: await temoin(await posteAJour(c.poste, c.lancer), d.commande), path: ajouts.length > 0 ? ajouts : undefined }
+      const fait = { etat: 'fait' as const, apres: version.slice(0, 100), outil }
       await marquer(c, entree.id, fait)
       return { ...entree, ...fait }
     }
@@ -378,7 +392,10 @@ async function retirerOutil(c: ContexteChangements, e: Changement): Promise<'fai
   const m = await moyensActuels(c)
   const voie = voieDe(e.outil?.paquet)
   const version = await declare(m, voie)
-  if (version === null) return 'fait'
+  if (version === null) {
+    await nettoyerPath(c, e)
+    return 'fait'
+  }
   // Installation interrompue : rien ne prouve que ce qui est là vient de nous
   if (e.etat !== 'fait' || version.slice(0, 100) !== e.apres) return 'laisse'
   if (e.outil?.temoin !== undefined && (await temoin(m.poste, e.nom)) !== e.outil.temoin) return 'laisse'
@@ -387,6 +404,7 @@ async function retirerOutil(c: ContexteChangements, e: Changement): Promise<'fai
   }
   await desinstallerPar(m, voie)
   if ((await declare(m, voie)) !== null) throw new OutilError('L’outil est toujours là après la demande de retrait.')
+  await nettoyerPath(c, e)
   return 'fait'
 }
 

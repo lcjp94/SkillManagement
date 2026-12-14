@@ -37,8 +37,8 @@ export function RetirerOutil({ nom, libelle, occupe, onConfirmer }: { nom: strin
         }
       >
         <p>
-          Ce programme a été installé par SkillManagement : il sera désinstallé de votre ordinateur. Vos réglages et la liaison avec votre compte peuvent y rester. Windows peut vous demander une
-          autorisation.
+          Ce programme a été installé par SkillManagement : il sera désinstallé de votre ordinateur. Vos réglages et la liaison avec votre compte peuvent y rester. La trace que son installation a
+          laissée dans les réglages de Windows est enlevée. Windows peut vous demander une autorisation.
         </p>
       </Dialogue>
     </>

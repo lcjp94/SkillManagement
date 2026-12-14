@@ -1,11 +1,12 @@
 // Outils de l'ordinateur : installer, retirer. Le critère du jalon : rien de ce qui était là avant n'est retiré.
 import { existsSync } from 'node:fs'
-import { unlink } from 'node:fs/promises'
+import { rm, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { posteAJour, posteReel } from '../src/main/fs/claude-code'
 import { trouverCommande } from '../src/main/fs/outils'
-import type { Lancer } from '../src/main/fs/processus'
+import { lirePathInscrit, retirerDossiersDisparus } from '../src/main/fs/path-windows'
+import { lancerReel, type Lancer } from '../src/main/fs/processus'
 import { appeler, MARQUE_MESSAGE } from '../src/main/services/registre'
 import type { Canal, Entree } from '../src/shared/contrat'
 import { getOutils } from '../src/shared/schemas/outils'
@@ -21,6 +22,9 @@ interface Options {
   /** « rien » : échoue sans rien installer ; « installe-quand-meme » : installe puis annonce un échec. */
   echec?: 'rien' | 'installe-quand-meme'
   node?: string
+  /** Vrai : l'installateur ajoute au PATH le dossier du programme, et l'y laisse au retrait (constaté). */
+  ajouteAuPath?: boolean
+  pathIllisible?: boolean
 }
 
 /** Un faux « winget » et un faux « npm » : ils posent et retirent de vrais fichiers dans le faux dossier personnel. */
@@ -28,14 +32,22 @@ function fauxInstallateurs(banc: () => BancServices, options: Options) {
   const winget = new Map<string, string>()
   const npm = new Map<string, string>()
   const appels: string[] = []
+  const inscrit = { personnel: ['C:\\Deja'] }
+  const dossierDe = (id: string): string => join(banc().home, 'paquets', id)
   const bin = (...p: string[]): string => join(banc().home, 'bin', ...p)
   const poser = (chemin: string, contenu = ''): Promise<void> => ecrireFichier(banc().home, `bin/${chemin}`, contenu)
   const poserNode = async (): Promise<void> => {
     await poser('node.exe')
     await poser('node_modules/npm/bin/npm-cli.js')
   }
-  const lancer: Lancer = async (fichier, args) => {
+  const lancer: Lancer = async (fichier, args, o) => {
     const programme = basename(fichier)
+    if (programme === 'powershell.exe') {
+      if (options.pathIllisible) return { code: 1, stdout: '' }
+      const retirer = o.env!['SM_PATH_RETIRER']
+      if (args.at(-1)!.includes('SetValue')) inscrit.personnel = inscrit.personnel.filter((d) => !(JSON.parse(retirer!) as string[]).includes(d))
+      return { code: 0, stdout: JSON.stringify({ machine: '', personnel: inscrit.personnel.join(';') }) }
+    }
     if (programme === 'winget.exe') {
       const [action, , id] = args as [string, string, string]
       appels.push(`winget ${action} ${id}`)
@@ -49,10 +61,15 @@ function fauxInstallateurs(banc: () => BancServices, options: Options) {
         winget.set(id, '1.8.2')
         if (id === 'OpenJS.NodeJS.LTS') await poserNode()
         else await poser(`${COMMANDES[id]}.exe`)
+        if (options.ajouteAuPath) {
+          await ecrireFichier(banc().home, `paquets/${id}/programme`, '')
+          inscrit.personnel.push(dossierDe(id))
+        }
         return { code: options.echec === 'installe-quand-meme' ? 1 : 0, stdout: '' }
       }
       winget.delete(id)
       await unlink(bin(`${COMMANDES[id]}.exe`))
+      await rm(dossierDe(id), { recursive: true, force: true })
       return { code: 0, stdout: '' }
     }
     if (programme === 'node.exe' && args[0]!.endsWith('npm-cli.js')) {
@@ -79,7 +96,7 @@ function fauxInstallateurs(banc: () => BancServices, options: Options) {
     return { code: 0, stdout: '1.0.0' }
   }
   const faits = (debut: string): string[] => appels.filter((a) => a.startsWith(debut))
-  return { lancer, winget, npm, appels, faits, poser, poserNode }
+  return { lancer, winget, npm, appels, faits, poser, poserNode, inscrit, dossierDe }
 }
 
 let banc: BancServices
@@ -97,6 +114,7 @@ beforeEach(async () => {
   faux = fauxInstallateurs(() => banc, options)
   banc = await creerBancServices({ lancer: faux.lancer })
   await faux.poser('winget.exe')
+  banc.s.poste.registre = { powershell: 'powershell.exe', rubrique: 'Environment' }
 })
 afterEach(() => banc.nettoyer())
 
@@ -194,6 +212,67 @@ describe('après un échec, le journal dit la vérité', () => {
   })
 })
 
+describe('la trace laissée dans le PATH', () => {
+  it('est enlevée au retrait, sans toucher aux autres entrées', async () => {
+    options.ajouteAuPath = true
+    await ajouter('jq')
+    expect(journal()[0]!.outil!.path).toEqual([faux.dossierDe('jqlang.jq')])
+    faux.inscrit.personnel.push('C:\\Ajoute\\Ensuite')
+    await appel('changements.defaireTout')
+    expect(faux.inscrit.personnel).toEqual(['C:\\Deja', 'C:\\Ajoute\\Ensuite'])
+  })
+
+  it('est aussi enlevée quand la personne a déjà retiré l’outil', async () => {
+    options.ajouteAuPath = true
+    await ajouter('jq')
+    faux.winget.clear()
+    await rm(faux.dossierDe('jqlang.jq'), { recursive: true })
+    await appel('changements.defaireTout')
+    expect(faux.inscrit.personnel).toEqual(['C:\\Deja'])
+  })
+
+  it('une entrée dont le dossier existe encore reste', async () => {
+    options.ajouteAuPath = true
+    await ajouter('jq')
+    faux.winget.clear()
+    await appel('changements.defaireTout')
+    expect(faux.inscrit.personnel).toContain(faux.dossierDe('jqlang.jq'))
+  })
+
+  it('une entrée d’avant l’installation, ou un PATH illisible à ce moment, ne sont jamais corrigés', async () => {
+    faux.inscrit.personnel.push(faux.dossierDe('jqlang.jq'))
+    options.ajouteAuPath = true
+    await ajouter('jq')
+    expect(journal()[0]!.outil!.path).toBeUndefined()
+    await appel('changements.defaireTout')
+    expect(faux.inscrit.personnel).toContain(faux.dossierDe('jqlang.jq'))
+
+    options.pathIllisible = true
+    await ajouter('gh')
+    delete options.pathIllisible
+    expect(journal().at(-1)!.outil!.path).toBeUndefined()
+  })
+})
+
+describe.runIf(process.platform === 'win32')('les scripts du PATH, sur une clé de registre jetable', () => {
+  const rubrique = `Software\\SkillManagement-essai-${process.pid}`
+  const powershell = join(process.env['SystemRoot'] ?? '', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+  const ps = async (script: string): Promise<string> =>
+    (await lancerReel(powershell, ['-NoProfile', '-NonInteractive', '-Command', `[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);${script}`], { timeoutMs: 30_000 })).stdout.trim()
+  const ouvrir = `$k=[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('${rubrique}')`
+
+  afterEach(() => ps(`[Microsoft.Win32.Registry]::CurrentUser.DeleteSubKey('${rubrique}',$false)`))
+
+  it('lisent les accents, ne retirent que l’entrée demandée et gardent le reste à l’identique', async () => {
+    await ps(`${ouvrir};$k.SetValue('Path','C:\\Windows;%TEMP%\\gardé;C:\\Dossier é absent;;C:\\Autre absent;','ExpandString')`)
+    const registre = { powershell, rubrique }
+    expect((await lirePathInscrit(registre, lancerReel))?.personnel).toEqual(['C:\\Windows', '%TEMP%\\gardé', 'C:\\Dossier é absent', 'C:\\Autre absent'])
+    const candidats = ['C:\\Windows', 'C:\\Dossier é absent', 'C:\\Jamais inscrit', '%SM_INCONNUE%\\x']
+    expect(await retirerDossiersDisparus(registre, lancerReel, candidats)).toEqual(['C:\\Dossier é absent'])
+    expect(await ps(`${ouvrir};"$($k.GetValueKind('Path'))|$($k.GetValue('Path','','DoNotExpandEnvironmentNames'))"`)).toBe('ExpandString|C:\\Windows;%TEMP%\\gardé;;C:\\Autre absent;')
+  }, 60_000)
+})
+
 describe('outils installés avec Node.js', () => {
   it('demandent un Node.js assez récent, avec une version exacte', async () => {
     await faux.poserNode()
@@ -227,9 +306,9 @@ describe('outils installés avec Node.js', () => {
 
 describe('détection', () => {
   it('relit le PATH de Windows : un outil installé depuis le démarrage est vu', async () => {
-    const lancer: Lancer = async (_f, args) => ({ code: 0, stdout: `\r\nHKEY_X\r\n    Path    REG_EXPAND_SZ    ${args[1]!.startsWith('HKCU') ? 'C:\\Perso' : '%SM_ESSAI%\\bin;C:\\Deja'}\r\n\r\n` })
+    const lancer: Lancer = async () => ({ code: 0, stdout: JSON.stringify({ machine: '%SM_ESSAI%\\bin;C:\\Deja', personnel: 'C:\\Perso' }) })
     process.env['SM_ESSAI'] = 'C:\\Machine'
-    const poste = { ...posteReel(banc.home, { PATH: 'C:\\Deja' }), registre: 'reg.exe' }
+    const poste = { ...posteReel(banc.home, { PATH: 'C:\\Deja' }), registre: { powershell: 'powershell.exe', rubrique: 'Environment' } }
     expect((await posteAJour(poste, lancer)).path).toBe('C:\\Deja;C:\\Machine\\bin;C:\\Perso')
     delete process.env['SM_ESSAI']
     // Un poste simulé n'interroge pas le registre de l'ordinateur

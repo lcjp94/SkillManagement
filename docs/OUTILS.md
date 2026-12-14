@@ -28,7 +28,7 @@ Les outils `winget` ne sont pas épinglés à une version : figer Git ou Node.js
 - Node.js posé par l'application ne se retire qu'après les outils posés avec lui.
 - Le retrait demande une confirmation.
 
-Le `PATH` est relu dans le registre à chaque relevé : un outil installé pendant que l'application est ouverte est vu.
+Le `PATH` est relu dans le registre à chaque relevé : un outil installé pendant que l'application est ouverte est vu. La lecture passe par PowerShell (`src/main/fs/path-windows.ts`) : `reg.exe` abîme les accents (constaté).
 
 ## Vérifié
 
@@ -36,9 +36,13 @@ Le `PATH` est relu dans le registre à chaque relevé : un outil installé penda
 - Parcours de l'application compilée avec un faux `winget` : accord, installation, confirmation, retrait, accessibilité.
 - Avec le vrai `winget`, le 14 décembre 2026, avec l'accord de la personne (`npm run essai:winget -- --installer`) : `jq` 1.8.2 installé, lancé, retiré ; aucun logiciel d'avant disparu ni changé, aucun resté en plus.
 
-## Constaté : `winget` laisse une entrée dans le `PATH`
+## La trace dans le `PATH`
 
-À l'installation de `jq` (programme « portable »), `winget` a ajouté le dossier du programme au `PATH` personnel. Au retrait, le dossier a disparu mais **l'entrée est restée**. Elle ne désigne plus rien et n'a pas d'effet, mais l'application ne l'enlève pas. Vu une fois, avec `winget` 1.30 ; non vérifié pour les autres outils. L'essai compare désormais le `PATH` avant et après (cette comparaison n'a pas encore servi).
+À l'installation de `jq` (programme « portable »), `winget` 1.30 a ajouté le dossier du programme au `PATH` personnel, et l'y a laissé au retrait (constaté le 14 décembre 2026 ; non vérifié pour les autres outils).
+
+L'application note donc les dossiers ajoutés au `PATH` personnel pendant son installation, et les retire avec l'outil, à deux conditions : l'entrée figure parmi ces ajouts, et le dossier n'existe plus. Au moindre doute (PATH illisible, variable inconnue, accès refusé), l'entrée reste. Les autres entrées, leur ordre et le type de la valeur ne changent pas. Le `PATH` de l'ordinateur entier n'est jamais modifié.
+
+Éprouvé avec les vrais scripts sur une clé de registre jetable (`tests/outils.test.ts`), puis sur le `PATH` réel pour enlever la trace de l'essai, avec l'accord de la personne. L'enchaînement complet installation puis retrait avec le vrai `winget` n'a pas été rejoué depuis.
 
 ## Non vérifié
 
