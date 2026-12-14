@@ -1,5 +1,6 @@
 // Services d'installation : l'interface désigne un projet et un assistant, jamais un chemin à écrire ni un contenu.
 import type { ApercuVue, ApprofondieVue, Entree, HistoriqueVue, RapportRetraitVue, Sortie } from '@shared/contrat'
+import { join } from 'node:path'
 import type { AssistantId } from '@shared/schemas/catalog'
 import type { Project } from '@shared/schemas/state'
 import { choisirSkills } from '../core/deploiement'
@@ -11,20 +12,26 @@ import { appliquer, apercu, type Apercu, type DemandeDeploiement } from '../fs/d
 import { lireManifestes } from '../fs/manifestes'
 import { annulerDerniere, desinstaller, listerInstalles, retirerArborescence } from '../fs/retrait'
 import { markdownDuSkill } from './analyse'
-import { ErreurUtilisateur, libelleAssistant, tousLesSkills, type Services } from './contexte'
+import { destination, ErreurUtilisateur, libelleAssistant, peutPartout, tousLesSkills, type Services } from './contexte'
 
 const versApercuVue = (a: Apercu): ApercuVue => a
 
 const PAS_DE_DOSSIER = 'Choisissez d’abord le dossier où installer les skills de ce projet.'
 
-function dossierDe(projet: Project, assistant: AssistantId, choisi?: string): string {
-  const racine = choisi ?? projet.dossiers[assistant]
-  if (!racine) throw new ErreurUtilisateur(PAS_DE_DOSSIER)
-  return racine
+/** La destination mémorisée, ou le dossier que la personne vient de choisir. */
+function destinationDe(s: Services, projet: Project, assistant: AssistantId, choisi?: string): { portee: 'projet' | 'global'; racine: string } {
+  const memorisee = destination(s, projet, assistant)
+  if (memorisee?.portee === 'global' || choisi === undefined) {
+    if (!memorisee) throw new ErreurUtilisateur(PAS_DE_DOSSIER)
+    return memorisee
+  }
+  return { portee: 'projet', racine: choisi }
 }
 
 /** Mémorise l'assistant et le dossier dans le projet (le choix survit à la fermeture de l'application). */
-async function memoriser(s: Services, projetId: string, assistant: AssistantId, racine: string): Promise<void> {
+async function memoriser(s: Services, projetId: string, assistant: AssistantId, { portee, racine }: { portee: 'projet' | 'global'; racine: string }): Promise<void> {
+  // « Pour tous les projets » ne remplace pas le dossier choisi : il se retrouve en revenant en arrière
+  if (portee === 'global') return
   const projet = trouverProjet(s.etat.get(), projetId)
   if (projet.dossiers[assistant] === racine && projet.assistants.includes(assistant)) return
   await s.etat.update((etat) => {
@@ -44,10 +51,10 @@ async function memoriser(s: Services, projetId: string, assistant: AssistantId, 
 async function preparer(s: Services, e: Entree<'deploiement.apercu'>) {
   const etat = s.etat.get()
   const projet = trouverProjet(etat, e.projetId)
-  const racine = dossierDe(projet, e.assistant, e.racine)
+  const ou = destinationDe(s, projet, e.assistant, e.racine)
   const parSlug = new Map(tousLesSkills(s, etat).map((k) => [k.slug, k]))
   const retenus = selectionnes(projet).filter((slug) => parSlug.has(slug))
-  const presents = (await listerInstalles(s.ctx, { racine, portee: 'projet', cible: e.assistant })).map((i) => i.slug)
+  const presents = (await listerInstalles(s.ctx, { ...ou, cible: e.assistant })).map((i) => i.slug)
   const options = { reinstaller: e.reinstaller, tout: e.tout }
   let choix = choisirSkills(retenus, presents, options)
   let skills: SkillAEcrire[] = choix.aEcrire.map((slug) => {
@@ -88,29 +95,28 @@ async function preparer(s: Services, e: Entree<'deploiement.apercu'>) {
 
   const demande: DemandeDeploiement = {
     cible: e.assistant,
-    racine,
-    portee: 'projet',
+    ...ou,
     projetId: projet.id,
     skills,
     avertissementsConfirmes: e.avertissementsConfirmes,
     ecrasementsConfirmes: e.ecrasementsConfirmes
   }
   const completer = (a: Apercu): ApercuVue => ({ ...a, refus: [...a.refus, ...refusApprofondi], aConfirmer: [...a.aConfirmer, ...aConfirmerApprofondi] })
-  return { projet, racine, choix, demande, approfondie, completer }
+  return { projet, ou, choix, demande, approfondie, completer }
 }
 
 export async function apercuDeploiement(s: Services, e: Entree<'deploiement.apercu'>): Promise<Sortie<'deploiement.apercu'>> {
-  const { projet, racine, choix, demande, approfondie, completer } = await preparer(s, e)
+  const { projet, ou, choix, demande, approfondie, completer } = await preparer(s, e)
   const a = await apercu(s.ctx, demande)
   // Le choix de dossier et d'assistant est mémorisé dès l'aperçu : on le retrouve en revenant sur l'écran
-  await memoriser(s, projet.id, e.assistant, racine)
+  await memoriser(s, projet.id, e.assistant, ou)
   return { choix, apercu: completer(a), chevauchements: chevauchements(projet.assistants).map((c) => c.message), dossier: a.racine, approfondie }
 }
 
 export async function appliquerDeploiement(s: Services, e: Entree<'deploiement.appliquer'>): Promise<Sortie<'deploiement.appliquer'>> {
-  const { projet, racine, choix, demande, approfondie, completer } = await preparer(s, e)
+  const { projet, ou, choix, demande, approfondie, completer } = await preparer(s, e)
   const r = await appliquer(s.ctx, demande)
-  await memoriser(s, projet.id, e.assistant, racine)
+  await memoriser(s, projet.id, e.assistant, ou)
   return {
     statut: r.statut,
     ...(r.statut === 'applique' ? { id: r.id } : {}),
@@ -126,22 +132,39 @@ const rapportVue = (r: RapportRetraitVue): RapportRetraitVue => ({ retires: r.re
 
 export async function desinstallerSkills(s: Services, e: Entree<'deploiement.desinstaller'>): Promise<RapportRetraitVue> {
   const projet = trouverProjet(s.etat.get(), e.projetId)
-  const racine = dossierDe(projet, e.assistant)
-  return rapportVue(await desinstaller(s.ctx, { racine, portee: 'projet', cible: e.assistant, slugs: e.slugs }))
+  const ou = destinationDe(s, projet, e.assistant)
+  // Pour tous les projets, « tous » ne vise que les skills de ce projet : d'autres projets en ont peut-être posé
+  const slugs = ou.portee === 'global' && e.slugs === 'tous' ? selectionnes(projet) : e.slugs
+  return rapportVue(await desinstaller(s.ctx, { ...ou, cible: e.assistant, slugs }))
 }
 
 export async function annulerInstallation(s: Services, e: Entree<'deploiement.annuler'>): Promise<RapportRetraitVue> {
   const projet = trouverProjet(s.etat.get(), e.projetId)
-  dossierDe(projet, e.assistant) // le projet doit avoir un dossier pour cet assistant
+  const { portee } = destinationDe(s, projet, e.assistant)
   const { manifestes } = await lireManifestes(s.ctx.dossierDonnees)
-  const derniere = manifestes.filter((m) => m.etat === 'termine' && m.cible === e.assistant && m.projetId === projet.id).at(-1)
+  // « La dernière » s'entend dans ce que l'écran montre : le dossier, ou « tous vos projets »
+  const derniere = manifestes.filter((m) => m.etat === 'termine' && m.cible === e.assistant && m.projetId === projet.id && m.portee === portee).at(-1)
   if (!derniere) throw new ErreurUtilisateur('Il n’y a aucune installation à annuler pour cet assistant.')
   return rapportVue(await annulerDerniere(s.ctx, { racine: derniere.racine, portee: derniere.portee, id: derniere.id }))
 }
 
 export async function ouvrirDossierProjet(s: Services, e: Entree<'dossier.ouvrir'>): Promise<void> {
   const projet = trouverProjet(s.etat.get(), e.projetId)
-  await s.dialogues.ouvrirDossier(dossierDe(projet, e.assistant))
+  const ou = destinationDe(s, projet, e.assistant)
+  await s.dialogues.ouvrirDossier(ou.portee === 'global' ? join(s.poste.dossierClaude, 'skills') : ou.racine)
+}
+
+/** Dans le dossier du projet, ou pour tous les projets. Rien n'est écrit : seul le choix est retenu. */
+export async function choisirPortee(s: Services, e: Entree<'deploiement.portee'>): Promise<void> {
+  trouverProjet(s.etat.get(), e.projetId)
+  if (e.partout && !peutPartout(s, e.assistant)) throw new ErreurUtilisateur(`${libelleAssistant(e.assistant)} ne permet pas d’installer pour tous les projets sur cet ordinateur.`)
+  await s.etat.update((etat) => {
+    const projet = trouverProjet(etat, e.projetId)
+    const portees = { ...projet.portees }
+    if (e.partout) portees[e.assistant] = 'global'
+    else delete portees[e.assistant]
+    return remplacerProjet(etat, { ...projet, portees }, s.maintenant())
+  })
 }
 
 export async function historique(s: Services, projetId: string): Promise<HistoriqueVue> {

@@ -1,16 +1,20 @@
 // Ce dont tous les services ont besoin, et les conversions vers ce que l'interface voit.
 import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import type { AnalyseImport } from '../core/echange'
 import { DISPOSITIONS } from '../core/layouts'
 import { LIBELLE_OBJECTIF } from '../core/onboarding'
 import type { ResultatScan, StatutScan } from '../core/scan'
 import { GABARITS } from '../core/tree'
 import type { Poste } from '../fs/claude-code'
+import type { Disponible } from '../fs/extensions'
 import type { ContexteDisque } from '../fs/contexte'
+import { memeChemin } from '../fs/perimetre'
 import type { Lancer } from '../fs/processus'
 import type { JsonStore } from '../store/json-store'
 import type { Catalogue } from '@shared/data'
 import type { Referentiels, SkillVue, AppInfo, MiseAJourVue } from '@shared/contrat'
+import type { Changements } from '@shared/schemas/changements'
 import type { Historique } from '@shared/schemas/mesure'
 import type { ReglagesStockes } from '@shared/schemas/reglages'
 import type { CoffreCles } from '../ai/coffre'
@@ -19,7 +23,7 @@ import type { Redactions } from '../ai/redactions'
 import type { SkillSpector } from '../securite/skillspector'
 import type { Sources } from '../sources/github'
 import type { AssistantId, Skill } from '@shared/schemas/catalog'
-import type { State } from '@shared/schemas/state'
+import type { Project, State } from '@shared/schemas/state'
 
 /** Écrans natifs : remplacés dans les tests, jamais appelés avec un chemin venant de l'interface. */
 export interface Dialogues {
@@ -68,6 +72,10 @@ export interface Services {
   dossierInventaire: { chemin: string | null }
   /** Historique de consommation (mesure.json). */
   mesure: JsonStore<Historique>
+  /** Ce que l'application a changé dans la configuration de Claude Code (changements.json). */
+  changements: JsonStore<Changements>
+  /** Liste des extensions proposées, gardée quelques minutes : la demander prend plusieurs secondes. */
+  catalogueExtensions: { le: number; liste: Disponible[] } | null
 }
 
 export const identifiant = (): string => randomUUID()
@@ -85,6 +93,20 @@ export const LIBELLE_NIVEAU = {
   intermediaire: { libelle: 'À l’aise', description: 'J’utilise déjà un assistant IA et je veux plus de choix.' },
   expert: { libelle: 'Expert', description: 'Je connais bien ces outils et je veux un large choix.' }
 } as const
+
+/**
+ * « Pour tous les projets » n'est proposé que si l'assistant a un tel emplacement, et, pour Claude Code, s'il range
+ * bien ses fichiers dans le dossier personnel (sinon les skills écrits ne seraient pas lus).
+ */
+export const peutPartout = (s: Services, assistant: AssistantId): boolean =>
+  DISPOSITIONS[assistant].accepteGlobal && memeChemin(s.poste.dossierClaude, join(s.ctx.env.dossierPersonnel, '.claude'))
+
+/** La portée choisie et le dossier concerné ; null tant qu'aucun dossier n'est choisi. */
+export function destination(s: Services, projet: Project, assistant: AssistantId): { portee: 'projet' | 'global'; racine: string } | null {
+  if (projet.portees?.[assistant] === 'global' && peutPartout(s, assistant)) return { portee: 'global', racine: s.ctx.env.dossierPersonnel }
+  const racine = projet.dossiers[assistant]
+  return racine ? { portee: 'projet', racine } : null
+}
 
 /** Tous les skills connus : ceux du catalogue puis ceux de la personne. */
 export const tousLesSkills = (s: Services, etat: State = s.etat.get()): Skill[] => [...s.catalogue.skills, ...etat.userSkills]

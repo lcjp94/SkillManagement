@@ -1,0 +1,257 @@
+// Faire et défaire les changements dans la configuration de Claude Code. Trois règles :
+// - chaque changement est noté AVANT d'être fait, avec l'état d'avant ;
+// - défaire ne touche qu'à ce qui est encore tel que nous l'avons laissé ;
+// - un fichier de réglages partagé n'est jamais remplacé : seule notre entrée change.
+import { mkdir, readdir, realpath, rmdir, unlink } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { Mutex } from 'async-mutex'
+import type { Changement, Changements, PorteeReglage } from '@shared/schemas/changements'
+import { analyser, formeDe, lireValeur, mettreEnForme, poser, type CleReglage, type ValeurReglage } from '../core/reglages-claude'
+import type { JsonStore } from '../store/json-store'
+import { ecrireAtomique } from './atomic'
+import type { Poste } from './claude-code'
+import { ExtensionError, installerParClaude, listerInstallees, retirerParClaude, type Installee, type ScopeClaude } from './extensions'
+import { existe, lireTexte } from './lecture'
+import { memeChemin, resoudreDansRacine, verifierRacine, type Environnement } from './perimetre'
+import type { Lancer } from './processus'
+
+export class ChangementError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ChangementError'
+  }
+}
+
+export interface ContexteChangements {
+  poste: Poste
+  env: Environnement
+  lancer: Lancer
+  journal: JsonStore<Changements>
+  maintenant: () => Date
+  nouvelId: () => string
+}
+
+export const CLE_DE: Record<Changement['nature'], CleReglage> = { skill: 'skillOverrides', 'extension-etat': 'enabledPlugins', 'extension-installee': 'enabledPlugins' }
+export const SCOPE_DE: Record<PorteeReglage, ScopeClaude> = { partout: 'user', equipe: 'project', ici: 'local' }
+
+/** Un seul changement à la fois : chacun relit, écrit et note, sans se croiser avec un autre. */
+const verrou = new Mutex()
+
+export interface FichierReglages {
+  chemin: string
+  /** Le dossier « .claude » (ou celui de Claude Code) qui contient le fichier. */
+  dossier: string
+}
+
+/** Le fichier de réglages d'une portée, trajet vérifié (aucun lien, rien hors du dossier). */
+export async function fichierReglages(c: Pick<ContexteChangements, 'poste' | 'env'>, portee: PorteeReglage, dossier: string | null): Promise<FichierReglages> {
+  if (portee === 'partout') {
+    const racine = (await existe(c.poste.dossierClaude)) ? await realpath(c.poste.dossierClaude) : c.poste.dossierClaude
+    const chemin = (await existe(racine)) ? await resoudreDansRacine(racine, 'settings.json', c.env, 'fichier') : join(racine, 'settings.json')
+    return { chemin, dossier: racine }
+  }
+  if (dossier === null) throw new ChangementError('Choisissez d’abord le dossier concerné.')
+  const racine = await verifierRacine(dossier, c.env)
+  const chemin = await resoudreDansRacine(racine, portee === 'equipe' ? '.claude/settings.json' : '.claude/settings.local.json', c.env, 'fichier')
+  return { chemin, dossier: dirname(chemin) }
+}
+
+async function ecrire(chemin: string, texte: string): Promise<void> {
+  await mkdir(dirname(chemin), { recursive: true })
+  await ecrireAtomique(chemin, texte)
+}
+
+const vide = async (dossier: string): Promise<boolean> => (await readdir(dossier).catch(() => null))?.length === 0
+
+/**
+ * Remet une entrée comme avant. `attendu` : ce que nous avions laissé ; autre chose signifie que la personne ou
+ * Claude Code l'a modifiée depuis, et nous n'y touchons pas. Disparaissent ensuite la liste et le fichier que
+ * notre changement avait créés, s'ils n'ont plus de contenu.
+ */
+async function remettre(f: FichierReglages, e: Changement, attendu: ValeurReglage[]): Promise<'fait' | 'laisse'> {
+  const texte = await lireTexte(f.chemin)
+  if (texte === null) return e.avant === null ? 'fait' : 'laisse'
+  const objet = analyser(texte)
+  const cle = CLE_DE[e.nature]
+  const courant = lireValeur(objet, cle, e.nom)
+  if (courant !== e.avant && !attendu.includes(courant)) return 'laisse'
+  const suivant = poser(objet, cle, e.nom, e.avant, { retirerListeVide: e.listeCreee })
+  if (e.fichierCree && Object.keys(suivant).length === 0) {
+    await unlink(f.chemin)
+    if (e.dossierCree && (await vide(f.dossier))) await rmdir(f.dossier)
+  } else {
+    // Après une installation, c'est la forme d'avant qu'on reprend ; sinon celle du fichier actuel
+    const nouveau = mettreEnForme(suivant, e.nature === 'extension-installee' && !e.fichierCree ? e.forme : formeDe(texte))
+    if (nouveau !== texte) await ecrire(f.chemin, nouveau)
+  }
+  return 'fait'
+}
+
+/** État du fichier avant notre changement : sert à ne laisser aucune trace en défaisant. */
+async function photographier(f: FichierReglages, cle: CleReglage, nom: string) {
+  const texte = await lireTexte(f.chemin)
+  const objet = analyser(texte)
+  return {
+    texte,
+    objet,
+    avant: lireValeur(objet, cle, nom),
+    forme: formeDe(texte),
+    fichierCree: texte === null,
+    listeCreee: !Object.hasOwn(objet, cle),
+    dossierCree: !(await existe(f.dossier))
+  }
+}
+
+const noter = (c: ContexteChangements, entree: Changement) => c.journal.update((j) => void j.changements.push(entree))
+const oublier = (c: ContexteChangements, id: string) => c.journal.update((j) => ({ ...j, changements: j.changements.filter((x) => x.id !== id) }))
+const marquer = (c: ContexteChangements, id: string, modification: Partial<Changement>) =>
+  c.journal.update((j) => ({ ...j, changements: j.changements.map((x) => (x.id === id ? { ...x, ...modification } : x)) }))
+
+export interface DemandeReglage {
+  nature: 'skill' | 'extension-etat'
+  nom: string
+  portee: PorteeReglage
+  dossier: string | null
+  valeur: ValeurReglage
+}
+
+/** Pose une valeur dans un fichier de réglages ; null si elle y était déjà. */
+export function reglerValeur(c: ContexteChangements, d: DemandeReglage): Promise<Changement | null> {
+  return verrou.runExclusive(async () => {
+    const f = await fichierReglages(c, d.portee, d.dossier)
+    const cle = CLE_DE[d.nature]
+    const { objet, avant, forme, fichierCree, listeCreee, dossierCree } = await photographier(f, cle, d.nom)
+    if (avant === d.valeur) return null
+    const entree: Changement = {
+      id: c.nouvelId(),
+      le: c.maintenant().toISOString(),
+      etat: 'en-cours',
+      nature: d.nature,
+      nom: d.nom,
+      portee: d.portee,
+      dossier: d.portee === 'partout' ? null : d.dossier,
+      avant,
+      apres: d.valeur,
+      fichierCree,
+      listeCreee,
+      dossierCree,
+      forme,
+      dependances: []
+    }
+    const suivant = mettreEnForme(poser(objet, cle, d.nom, d.valeur), forme)
+    await noter(c, entree)
+    try {
+      await ecrire(f.chemin, suivant)
+    } catch {
+      // L'écriture est atomique : rien n'a changé, il n'y a rien à retenir
+      await oublier(c, entree.id)
+      throw new ChangementError('Le fichier de réglages n’a pas pu être écrit (il est peut-être ouvert ailleurs). Rien n’a été modifié ; réessayez.')
+    }
+    await marquer(c, entree.id, { etat: 'fait' })
+    return { ...entree, etat: 'fait' }
+  })
+}
+
+const presente = (liste: Installee[], id: string, scope: string, cwd: string): boolean =>
+  liste.some((p) => p.id === id && p.scope === scope && (scope === 'user' || (p.projectPath !== undefined && memeChemin(p.projectPath, cwd))))
+
+const cwdDe = async (c: ContexteChangements, portee: PorteeReglage, dossier: string | null): Promise<string> => {
+  if (portee === 'partout') return c.poste.accueil
+  if (dossier === null) throw new ChangementError('Choisissez d’abord le dossier concerné.')
+  return verifierRacine(dossier, c.env)
+}
+
+export function installerExtension(c: ContexteChangements, claude: string, d: { id: string; portee: PorteeReglage; dossier: string | null }): Promise<Changement> {
+  return verrou.runExclusive(async () => {
+    const cwd = await cwdDe(c, d.portee, d.dossier)
+    const scope = SCOPE_DE[d.portee]
+    const avant = await listerInstallees(claude, c.lancer, cwd)
+    if (presente(avant, d.id, scope, cwd)) throw new ChangementError('Cette extension est déjà installée à cet endroit : rien n’a été modifié.')
+    const f = await fichierReglages(c, d.portee, d.dossier)
+    const photo = await photographier(f, 'enabledPlugins', d.id)
+    const entree: Changement = {
+      id: c.nouvelId(),
+      le: c.maintenant().toISOString(),
+      etat: 'en-cours',
+      nature: 'extension-installee',
+      nom: d.id,
+      portee: d.portee,
+      dossier: d.portee === 'partout' ? null : cwd,
+      avant: photo.avant,
+      apres: true,
+      fichierCree: photo.fichierCree,
+      listeCreee: photo.listeCreee,
+      dossierCree: photo.dossierCree,
+      forme: photo.forme,
+      dependances: []
+    }
+    await noter(c, entree)
+    let apres: Installee[]
+    try {
+      await installerParClaude(claude, c.lancer, d.id, scope, cwd)
+      apres = await listerInstallees(claude, c.lancer, cwd)
+      if (!presente(apres, d.id, scope, cwd)) throw new ExtensionError('Claude Code annonce une réussite, mais l’extension n’apparaît pas dans sa liste.')
+    } catch (erreur) {
+      // Installée malgré l'erreur : l'entrée reste, pour pouvoir la retirer. Sinon, elle n'a pas lieu d'être
+      const reste = await listerInstallees(claude, c.lancer, cwd).then((l) => presente(l, d.id, scope, cwd), () => true)
+      if (!reste) await oublier(c, entree.id)
+      throw erreur
+    }
+    const connues = new Set(avant.map((p) => `${p.id} ${p.scope} ${p.projectPath ?? ''}`))
+    const dependances = apres.filter((p) => p.id !== d.id && p.scope === scope && !connues.has(`${p.id} ${p.scope} ${p.projectPath ?? ''}`)).map((p) => p.id)
+    await marquer(c, entree.id, { etat: 'fait', dependances })
+    return { ...entree, etat: 'fait', dependances }
+  })
+}
+
+const memeReglage = (a: Changement, b: Changement): boolean =>
+  CLE_DE[a.nature] === CLE_DE[b.nature] && a.nom === b.nom && a.portee === b.portee && (a.dossier === null ? b.dossier === null : b.dossier !== null && memeChemin(a.dossier, b.dossier))
+
+export const actif = (e: Changement): boolean => e.etat === 'fait' || e.etat === 'en-cours'
+
+async function defaireUn(c: ContexteChangements, claude: string | null, e: Changement): Promise<'fait' | 'laisse'> {
+  let resultat: 'fait' | 'laisse'
+  if (e.nature !== 'extension-installee') {
+    const f = await fichierReglages(c, e.portee, e.dossier)
+    resultat = await remettre(f, e, [e.apres])
+  } else {
+    if (claude === null) throw new ChangementError('Claude Code est introuvable : l’extension ne peut pas être retirée pour le moment.')
+    const cwd = await cwdDe(c, e.portee, e.dossier)
+    const scope = SCOPE_DE[e.portee]
+    for (const id of [e.nom, ...e.dependances]) {
+      if (presente(await listerInstallees(claude, c.lancer, cwd), id, scope, cwd)) await retirerParClaude(claude, c.lancer, id, scope, cwd)
+      if (presente(await listerInstallees(claude, c.lancer, cwd), id, scope, cwd)) throw new ExtensionError('L’extension est toujours là après la demande de retrait.')
+    }
+    // Claude Code laisse une liste vide derrière lui : elle disparaît si elle n'existait pas avant
+    const f = await fichierReglages(c, e.portee, e.dossier)
+    resultat = await remettre(f, e, [null, true, false])
+  }
+  await marquer(c, e.id, { etat: resultat === 'fait' ? 'defait' : 'laisse', defaitLe: c.maintenant().toISOString() })
+  return resultat
+}
+
+/**
+ * Les changements plus récents à défaire d'abord : ceux de la même entrée, sinon l'état d'avant ne pourrait pas être
+ * retrouvé. Retirer une extension défait aussi ses mises en sommeil, où qu'elles soient, sauf si elle reste installée
+ * ailleurs par nous.
+ */
+function aDefaireAvant(tous: Changement[], rang: number): Changement[] {
+  const cible = tous[rang]!
+  const retiree = cible.nature === 'extension-installee' && !tous.some((x) => x !== cible && actif(x) && x.nature === 'extension-installee' && x.nom === cible.nom)
+  return tous
+    .slice(rang + 1)
+    .filter((x) => actif(x) && (memeReglage(x, cible) || (retiree && x.nature === 'extension-etat' && x.nom === cible.nom)))
+    .reverse()
+}
+
+/** Défait un changement, après ceux qui doivent l'être d'abord. */
+export function defaire(c: ContexteChangements, claude: string | null, id: string): Promise<'fait' | 'laisse'> {
+  return verrou.runExclusive(async () => {
+    const tous = c.journal.get().changements
+    const rang = tous.findIndex((x) => x.id === id)
+    const cible = tous[rang]
+    if (!cible || !actif(cible)) throw new ChangementError('Ce changement n’existe pas ou a déjà été défait.')
+    for (const avant of aDefaireAvant(tous, rang)) await defaireUn(c, claude, avant)
+    return defaireUn(c, claude, cible)
+  })
+}

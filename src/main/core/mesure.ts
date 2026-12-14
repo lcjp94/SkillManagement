@@ -235,7 +235,11 @@ export function resumer(h: Historique, { periode, projet, maintenant }: DemandeR
 /** Même nom à la ponctuation près, avec ou sans le préfixe d'une extension (« anthropic-skills:pdf » vaut « pdf »). */
 const normal = (nom: string): string => nom.toLowerCase().replace(/[^a-z0-9:]+/g, '_')
 
-export function sansTrace(installes: { genre: 'skill' | 'connexion'; nom: string }[], h: Historique, depuis: number): { genre: 'skill' | 'connexion'; nom: string }[] {
+export function sansTrace(
+  installes: { genre: 'skill' | 'connexion'; nom: string; autreNom?: string }[],
+  h: Historique,
+  depuis: number
+): { genre: 'skill' | 'connexion'; nom: string }[] {
   const vus = { skill: new Set<string>(), connexion: new Set<string>() }
   for (const [t, , genre, nom] of Object.values(h.appels)) {
     if (t < depuis) continue
@@ -243,7 +247,8 @@ export function sansTrace(installes: { genre: 'skill' | 'connexion'; nom: string
     ensemble.add(normal(nom))
     if (genre === 's' && nom.includes(':')) ensemble.add(normal(nom.slice(nom.indexOf(':') + 1)))
   }
-  return installes.filter((i) => !vus[i.genre].has(normal(i.nom)))
+  // Un skill peut être appelé par le nom de son dossier comme par celui qu'il déclare
+  return installes.filter((i) => ![i.nom, i.autreNom].some((n) => n !== undefined && vus[i.genre].has(normal(n)))).map(({ genre, nom }) => ({ genre, nom }))
 }
 
 /** Dernier relevé de quota de l'application Claude (format non documenté, lu avec méfiance). */

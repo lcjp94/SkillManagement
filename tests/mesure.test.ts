@@ -137,6 +137,8 @@ describe('ce qui dort', () => {
       { genre: 'connexion' as const, nom: 'carnet' }
     ]
     expect(sansTrace(installes, h, 0).map((i) => i.nom)).toEqual(['jamais', 'carnet'])
+    // Appelé par son nom déclaré ou par le nom de son dossier : il a servi
+    expect(sansTrace([{ genre: 'connexion', nom: 'autre', autreNom: 'carnet-inconnu' }, ...installes.map((i) => ({ ...i, autreNom: i.nom }))], h, 0).map((i) => i.nom)).toEqual(['autre', 'jamais', 'carnet'])
   })
 })
 

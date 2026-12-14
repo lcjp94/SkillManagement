@@ -9,6 +9,7 @@ import { Sources, type ConfigSources } from '../../src/main/sources/github'
 import { getCatalogue } from '../../src/shared/data'
 import { ReglagesStockesSchema, type ReglagesStockes } from '../../src/shared/schemas/reglages'
 import type { Dialogues, Services } from '../../src/main/services/contexte'
+import { creerStoreChangements } from '../../src/main/store/changements-store'
 import { JsonStore } from '../../src/main/store/json-store'
 import { creerStoreMesure } from '../../src/main/store/mesure-store'
 import { creerStoreEtat } from '../../src/main/store/state-store'
@@ -60,6 +61,8 @@ export async function creerBancServices(options: OptionsBanc = {}): Promise<Banc
   await reglages.load()
   const mesure = creerStoreMesure(banc.donnees)
   await mesure.load()
+  const changements = creerStoreChangements(banc.donnees)
+  await changements.load()
   const chiffrement = options.chiffrement ?? chiffrementDeTest
   const skillspector = new SkillSpector(options.lancerApprofondie ? { executable: 'skillspector-de-test', lancer: options.lancerApprofondie } : { executable: null })
   let n = 0
@@ -85,6 +88,8 @@ export async function creerBancServices(options: OptionsBanc = {}): Promise<Banc
     lancer: options.lancer ?? (async () => ({ code: 1, stdout: '' })),
     dossierInventaire: { chemin: null },
     mesure,
+    changements,
+    catalogueExtensions: null,
     sources: new Sources({ apiBase: 'http://localhost:1/api', rawBase: 'http://localhost:1/raw', ...options.sources })
   }
   return { ...banc, s, ecrans }

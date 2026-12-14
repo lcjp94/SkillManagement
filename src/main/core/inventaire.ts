@@ -138,8 +138,9 @@ export function assembler(r: Releve): InventaireVue {
     const lu = lireSkillMd(s.texte)
     const nom = court(lu.name ?? s.nomDossier, 100)
     if (s.portee === 'partout') personnels.add(nom)
-    const sommeil = SOMMEIL[sommeils[nom] ?? sommeils[s.nomDossier] ?? ''] ?? (lu.surDemande ? 'sur-demande' : 'actif')
-    return { nom, description: court(lu.description ?? '', 300), portee: s.portee as PorteeVue, sommeil, pose: s.portee !== 'compte' && r.poses[s.portee].includes(s.nomDossier), masque: false }
+    const regle = SOMMEIL[sommeils[s.nomDossier] ?? sommeils[nom] ?? '']
+    const sommeil = regle ?? (lu.surDemande ? 'sur-demande' : 'actif')
+    return { nom, description: court(lu.description ?? '', 300), portee: s.portee as PorteeVue, sommeil, sommeilRegle: regle !== undefined, pose: s.portee !== 'compte' && r.poses[s.portee].includes(s.nomDossier), masque: false }
   })
   // À nom égal, le skill de tous les projets l'emporte sur celui du dossier
   for (const s of skills) s.masque = s.portee === 'equipe' && personnels.has(s.nom)

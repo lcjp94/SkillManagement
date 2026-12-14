@@ -53,6 +53,8 @@ export const ProjectSchema = z.object({
   skills: z.array(ProjectSkillSchema),
   arborescence: z.object({ gabarit: z.string(), extras: z.array(z.string()) }),
   dossiers: z.partialRecord(AssistantIdSchema, z.string()),
+  // Assistants dont les skills de ce projet s'installent pour tous les projets ; absent = dans le dossier choisi
+  portees: z.partialRecord(AssistantIdSchema, z.literal('global')).optional(),
   archiveLe: DateIsoSchema.optional(),
   creeLe: DateIsoSchema,
   modifieLe: DateIsoSchema

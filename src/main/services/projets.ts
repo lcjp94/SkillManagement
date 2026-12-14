@@ -41,7 +41,7 @@ import { listerInstalles } from '../fs/retrait'
 import type { AssistantId } from '@shared/schemas/catalog'
 import type { Manifeste } from '@shared/schemas/manifeste'
 import type { Project, State } from '@shared/schemas/state'
-import { ErreurUtilisateur, libelleAssistant, tousLesSkills, vueSkill, type Services } from './contexte'
+import { ErreurUtilisateur, libelleAssistant, tousLesSkills, vueSkill, type Services, destination, peutPartout } from './contexte'
 
 type ConseilVue = z.output<typeof ConseilVueSchema>
 
@@ -126,10 +126,10 @@ async function etatDe(s: Services, projet: Project, manifestes: Manifeste[]): Pr
   let manquants = 0
   let avecDossier = 0
   for (const assistant of projet.assistants) {
-    const racine = projet.dossiers[assistant]
-    if (!racine) continue
+    const ou = destination(s, projet, assistant)
+    if (!ou) continue
     avecDossier++
-    const presents = new Set((await listerInstalles(s.ctx, { racine, portee: 'projet', cible: assistant })).map((i) => i.slug))
+    const presents = new Set((await listerInstalles(s.ctx, { ...ou, cible: assistant })).map((i) => i.slug))
     installes += retenus.filter((slug) => presents.has(slug)).length
     manquants += retenus.filter((slug) => !presents.has(slug)).length
   }
@@ -172,10 +172,12 @@ export async function obtenirFiche(s: Services, id: string): Promise<FicheProjet
   for (const assistant of projet.assistants) {
     const disposition = getDisposition(assistant)
     if (!disposition) continue
-    const dossier = projet.dossiers[assistant] ?? null
-    const installes = dossier ? await listerInstalles(s.ctx, { racine: dossier, portee: 'projet', cible: assistant }) : []
+    const ou = destination(s, projet, assistant)
+    const partout = ou?.portee === 'global'
+    const dossier = ou?.racine ?? null
+    const installes = ou ? await listerInstalles(s.ctx, { ...ou, cible: assistant }) : []
     const presents = new Set(installes.map((i) => i.slug))
-    const ici = manifestes.filter((m) => m.etat === 'termine' && dossier !== null && m.cible === assistant && m.projetId === projet.id)
+    const ici = manifestes.filter((m) => m.etat === 'termine' && dossier !== null && m.cible === assistant && m.projetId === projet.id && m.portee === ou?.portee)
     const derniere = ici.at(-1)
     const dernierDuDossier = derniere
       ? manifestes.filter((m) => m.etat === 'termine' && m.racine === derniere.racine).at(-1)
@@ -183,8 +185,10 @@ export async function obtenirFiche(s: Services, id: string): Promise<FicheProjet
     deploiements.push({
       assistant,
       libelle: disposition.libelle,
-      description: disposition.decrire('projet'),
+      description: disposition.decrire(partout ? 'global' : 'projet'),
       dossier,
+      peutPartout: peutPartout(s, assistant),
+      partout,
       installes: installes.filter((i) => retenus.includes(i.slug)).map((i) => ({ slug: i.slug, etat: i.etat })),
       aInstaller: dossier ? retenus.filter((slug) => !presents.has(slug)) : retenus,
       libelleInstaller: choisirSkills(retenus, dossier ? [...presents] : []).libelle,

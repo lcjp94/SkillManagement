@@ -13,17 +13,7 @@ import { ReseauError } from '../ai/http'
 import { analyserNouveau, creerSkill, supprimerSkill } from './skills'
 import { apercu as apercuImport, ajouterSource, importer, lireAdresse, listeSources, rechercher, retirerSource } from './enligne'
 import * as ia from './ia'
-import {
-  apercuArborescence,
-  apercuDeploiement,
-  appliquerArborescence,
-  appliquerDeploiement,
-  annulerInstallation,
-  desinstallerSkills,
-  historique,
-  ouvrirDossierProjet,
-  retirerArborescenceProjet
-} from './deploiement'
+import { apercuArborescence, apercuDeploiement, appliquerArborescence, appliquerDeploiement, annulerInstallation, desinstallerSkills, historique, ouvrirDossierProjet, retirerArborescenceProjet, choisirPortee } from './deploiement'
 import { ErreurUtilisateur, referentiels, vueSkill, tousLesSkills, type Services } from './contexte'
 import { confirmerImport, exporter, importerChoisir } from './echange'
 import {
@@ -44,11 +34,15 @@ import {
 import { bibliotheque } from './catalogue'
 import { choisirDossierInventaire, lireInventaire } from './inventaire'
 import { accorderMesure, lireMesure } from './mesure'
+import { defaireChangement, defaireTout, extensionsDisponibles, installer, listerChangements, reglerExtension, reglerSkill } from './changements'
+import { ReglagesIllisiblesError } from '../core/reglages-claude'
+import { ChangementError } from '../fs/changements'
+import { ExtensionError } from '../fs/extensions'
 
 /** Préfixe des messages destinés à la personne : le reste des erreurs ne traverse jamais l'IPC. */
 export const MARQUE_MESSAGE = 'SM|'
 
-const MESSAGES_UTILISATEUR = [ErreurUtilisateur, ProjetError, PerimetreError, DeploiementError, RetraitError, FichierIllisibleError, BlocIncompletError, VersionFutureError, CoffreError, AdresseRefuseeError, ReseauError]
+const MESSAGES_UTILISATEUR = [ErreurUtilisateur, ChangementError, ExtensionError, ReglagesIllisiblesError, ProjetError, PerimetreError, DeploiementError, RetraitError, FichierIllisibleError, BlocIncompletError, VersionFutureError, CoffreError, AdresseRefuseeError, ReseauError]
 export const estMessageUtilisateur = (e: unknown): e is Error => MESSAGES_UTILISATEUR.some((classe) => e instanceof classe)
 
 type Implementation<C extends Canal> = (s: Services, entree: Entree<C>) => Sortie<C> | Promise<Sortie<C>>
@@ -60,6 +54,13 @@ export const REGISTRE: Registre = {
   'inventaire.choisirDossier': (s) => choisirDossierInventaire(s),
   'mesure.lire': (s, e) => lireMesure(s, e),
   'mesure.accorder': (s, e) => accorderMesure(s, e.accord),
+  'changements.liste': (s) => listerChangements(s),
+  'changements.skill': (s, e) => reglerSkill(s, e),
+  'changements.extension': (s, e) => reglerExtension(s, e),
+  'changements.defaire': (s, e) => defaireChangement(s, e.id),
+  'changements.defaireTout': (s) => defaireTout(s),
+  'extensions.disponibles': (s, e) => extensionsDisponibles(s, e),
+  'extensions.installer': (s, e) => installer(s, e),
   'referentiels.get': (s) => referentiels(s),
   'reglages.get': (s) => ({ theme: s.reglages.get().theme }),
   'reglages.set': async (s, e) => {
@@ -95,6 +96,7 @@ export const REGISTRE: Registre = {
   'projets.importer.confirmer': (s, e) => confirmerImport(s, e),
   'dossier.choisir': (s) => s.dialogues.choisirDossier(),
   'dossier.ouvrir': (s, e) => ouvrirDossierProjet(s, e),
+  'deploiement.portee': (s, e) => choisirPortee(s, e),
   'deploiement.apercu': (s, e) => apercuDeploiement(s, e),
   'deploiement.appliquer': (s, e) => appliquerDeploiement(s, e),
   'deploiement.desinstaller': (s, e) => desinstallerSkills(s, e),

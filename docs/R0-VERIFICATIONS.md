@@ -2,7 +2,7 @@
 
 Date : 14 décembre 2026. Poste : Windows 11, Claude Code **2.1.330** (commande installée) et **2.1.345** (embarquée dans l'application Claude).
 
-Reproduire : `npm run essai:claude -- [chemin\vers\claude.exe]`. Tout se passe dans un dossier temporaire (`CLAUDE_CONFIG_DIR`, profil et `AppData` remplacés), avec un serveur, un plugin et un paquet fabriqués sur place. Rien n'est téléchargé, aucun compte n'est connecté, aucun jeton n'est dépensé. Résultat à cette date : **40 sur 40** avec les deux versions (R0 et [état des lieux](ETAT-DES-LIEUX.md)). Un « NON » signale un changement de comportement de Claude Code : à relancer après chaque mise à jour.
+Reproduire : `npm run essai:claude -- [chemin\vers\claude.exe]`. Tout se passe dans un dossier temporaire (`CLAUDE_CONFIG_DIR`, profil et `AppData` remplacés), avec un serveur, un plugin et un paquet fabriqués sur place. Rien n'est téléchargé, aucun compte n'est connecté, aucun jeton n'est dépensé. Résultat à cette date : **40 sur 40** avec les deux versions (R0 et [état des lieux](ETAT-DES-LIEUX.md)), puis **50 sur 50** avec la 2.1.330 après l'ajout des [changements](CHANGEMENTS.md). Un « NON » signale un changement de comportement de Claude Code : à relancer après chaque mise à jour.
 
 ## Élément par élément
 
@@ -12,7 +12,7 @@ Reproduire : `npm run essai:claude -- [chemin\vers\claude.exe]`. Tout se passe d
 | Mise en sommeil d'un serveur dans un projet | liste `disabledMcpServers` de `.claude.json` (aucune commande) | `mcp list` annonce « Disabled for this project » | retirer l'entrée | oui |
 | Plugin | `plugin marketplace add` puis `plugin install` | `plugin list --json`, `plugin details` | `plugin uninstall` puis `marketplace remove` | oui, place de marché locale |
 | Skill | écriture du fichier | liste chargée au démarrage | suppression du fichier | oui |
-| Mise en sommeil d'un skill | `skillOverrides` à `off` | absent de la liste chargée | retirer la clé | oui |
+| Mise en sommeil d'un skill | `skillOverrides`, clé = **nom du dossier** du skill | absent de la demande envoyée au modèle | rétablir la valeur d'avant | oui |
 | Outil par `npm` | `npm install -g` | la commande existe | `npm uninstall -g` | oui, dans un préfixe jetable |
 | Outil par `winget` | | | | **non** (installerait un logiciel : à autoriser, R5) |
 | Garde-fou (règle de refus) | | | | **non** (demande une session connectée, R3) |

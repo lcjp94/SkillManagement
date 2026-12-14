@@ -4,7 +4,8 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import type { PluginBrut, Releve } from '../core/inventaire'
-import { dossierApplicationClaude, envClaude, trouverClaude, type ClaudeCodeTrouve, type Poste } from './claude-code'
+import { dossierApplicationClaude, trouverClaude, type ClaudeCodeTrouve, type Poste } from './claude-code'
+import { listerInstallees } from './extensions'
 import { trouverExecutable, type Lancer } from './processus'
 
 const TAILLE_MAX_CONFIG = 50_000_000
@@ -38,9 +39,6 @@ const entrees = async (dossier: string): Promise<{ nom: string; dossier: boolean
   }
 }
 
-const ListeClaude = z.array(
-  z.object({ id: z.string(), version: z.string().optional(), scope: z.string(), enabled: z.boolean(), installPath: z.string().optional(), projectPath: z.string().optional() })
-)
 const FichierInstalles = z.object({
   plugins: z.record(z.string(), z.array(z.object({ scope: z.string(), version: z.string().optional(), installPath: z.string().optional(), projectPath: z.string().optional() })))
 })
@@ -182,9 +180,7 @@ async function relever_plugins(
 ): Promise<Releve['plugins']> {
   for (const claude of claudeCode) {
     try {
-      const r = await lancer(claude.chemin, ['plugin', 'list', '--json'], { timeoutMs: 30_000, cwd: dossier ?? poste.accueil, env: envClaude() })
-      if (r.code !== 0) continue
-      const liste = ListeClaude.parse(JSON.parse(r.stdout))
+      const liste = await listerInstallees(claude.chemin, lancer, dossier ?? poste.accueil)
       const detaillees: PluginBrut[] = []
       for (const p of liste) detaillees.push({ id: p.id, version: p.version, scope: p.scope, enabled: p.enabled, projectPath: p.projectPath, ...(await apports(p.installPath)) })
       return { source: 'complete', entrees: detaillees }

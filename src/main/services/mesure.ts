@@ -2,13 +2,14 @@
 import { join } from 'node:path'
 import type { MesureVue, PeriodeMesure } from '@shared/contrat'
 import type { Historique } from '@shared/schemas/mesure'
-import { LIGNES_CONSEILLEES } from '../core/inventaire'
+import { assembler, LIGNES_CONSEILLEES } from '../core/inventaire'
+import { lireSkillMd } from '../core/skillmd'
 import { cleProjet, conseiller, debutPeriode, lireQuotas, resumer, sansTrace, type Matiere } from '../core/mesure'
 import { dossierApplicationClaude } from '../fs/claude-code'
 import { lireJournaux } from '../fs/journaux'
 import { lireTexte } from '../fs/lecture'
 import type { Services } from './contexte'
-import { lireInventaire } from './inventaire'
+import { releverDossier } from './inventaire'
 
 const enCours = new WeakMap<Services, Promise<{ historique: Historique; illisibles: number }>>()
 
@@ -72,10 +73,13 @@ export async function lireMesure(s: Services, { periode, projet }: { periode: Pe
   let dormants: ReturnType<typeof sansTrace> = []
   if (projet === undefined && resume.totaux.requetes > 0) {
     // Skills et connexions se lisent dans les fichiers : inutile de lancer Claude Code pour cet écran
-    const inventaire = await lireInventaire(s, 'aucun', { programmes: false })
+    const releve = await releverDossier(s, 'aucun', { programmes: false })
+    const inventaire = assembler(releve)
+    const dossiers = new Map(releve.skills.map((k) => [lireSkillMd(k.texte).name ?? k.nomDossier, k.nomDossier]))
     dormants = sansTrace(
       [
-        ...inventaire.skills.filter((k) => k.sommeil !== 'eteint').map((k) => ({ genre: 'skill' as const, nom: k.nom })),
+        // Un skill en sommeil ne coûte déjà plus rien : le proposer à nouveau n'aurait pas de sens
+        ...inventaire.skills.filter((k) => k.sommeil === 'actif' || k.sommeil === 'nom-seul').map((k) => ({ genre: 'skill' as const, nom: k.nom, autreNom: dossiers.get(k.nom) })),
         ...inventaire.connexions.filter((c) => c.etat === 'active').map((c) => ({ genre: 'connexion' as const, nom: c.nom }))
       ],
       historique,

@@ -4,6 +4,7 @@
 // et l'adresse de l'API est un port fermé : aucun jeton ne peut être dépensé. Windows uniquement.
 import { execFile, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
@@ -33,9 +34,9 @@ Object.assign(env, {
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
 })
 
-function lancer(programme, args, { entree, cwd = projet, delai = 90_000 } = {}) {
+function lancer(programme, args, { entree, cwd = projet, delai = 90_000, envPlus = {} } = {}) {
   return new Promise((fin) => {
-    const enfant = execFile(programme, args, { env, cwd, timeout: delai, windowsHide: true }, (erreur, sortie, erreurs) =>
+    const enfant = execFile(programme, args, { env: { ...env, ...envPlus }, cwd, timeout: delai, windowsHide: true }, (erreur, sortie, erreurs) =>
       fin({ code: erreur ? (erreur.code ?? 1) : 0, sortie: `${sortie}${erreurs}`.trim() })
     )
     enfant.stdin?.end(entree ?? '')
@@ -304,6 +305,90 @@ try {
   const vus = vue.extensions.map((e) => `${e.nom}@${e.marche} ${e.active}`).sort()
   noter('Inventaire', 'mêmes plugins que « claude plugin list »', JSON.stringify(attendus) === JSON.stringify(vus), `officiel : ${attendus.join(' | ')}\napplication : ${vus.join(' | ')}`)
   noter('Inventaire', 'le skill personnel est relevé', vue.skills.some((s) => s.nom === `${MARQUE}-skill` && s.portee === 'partout'))
+
+  // --- Changements faits par l'application (R3) : après « tout défaire », retrouve-t-on l'état de départ ? ----------
+  await cc('plugin', 'uninstall', id, '--scope', 'user', '-y')
+  const { creerStoreChangements } = await import('../src/main/store/changements-store.ts')
+  const changements = await import('../src/main/fs/changements.ts')
+  const { listerDisponibles } = await import('../src/main/fs/extensions.ts')
+  const { environnementReel } = await import('../src/main/fs/perimetre.ts')
+  const donnees = join(racine, 'donnees-application')
+  await mkdir(donnees, { recursive: true })
+  const journal = creerStoreChangements(donnees)
+  await journal.load()
+  let numero = 0
+  const contexte = {
+    poste: { ...posteReel(maison, env), accueil: projet },
+    env: environnementReel(maison, donnees),
+    lancer: (_f, args, options) => lancerReel(claude, args, { ...options, env }),
+    journal,
+    maintenant: () => new Date(),
+    nouvelId: () => `essai-${++numero}`
+  }
+  const disponibles = await listerDisponibles(claude, contexte.lancer, projet)
+  noter('Changements', 'la liste des extensions proposées est lue', disponibles.some((p) => p.pluginId === id), disponibles.map((p) => p.pluginId).join(', '))
+
+  // Ce que Claude Code propose réellement au modèle : sa demande est interceptée par un faux service sur ce poste,
+  // qui répond par une erreur. Rien ne part vers Anthropic ; la « clé » est factice.
+  const recues = []
+  const faux = createServer((requete, reponse) => {
+    let corps = ''
+    requete.on('data', (d) => (corps += d))
+    requete.on('end', () => {
+      if (requete.url.startsWith('/v1/messages') && !requete.url.includes('count_tokens')) recues.push(corps)
+      reponse.writeHead(400, { 'content-type': 'application/json' })
+      reponse.end('{"type":"error","error":{"type":"invalid_request_error","message":"essai"}}')
+    })
+  })
+  await new Promise((fin) => faux.listen(0, '127.0.0.1', fin))
+  const propose = async () => {
+    recues.length = 0
+    const envPlus = { ANTHROPIC_BASE_URL: `http://127.0.0.1:${faux.address().port}`, ANTHROPIC_API_KEY: 'essai-cle-factice' }
+    await lancer(claude, ['-p', 'essai', '--max-turns', '1'], { envPlus, delai: 60_000 })
+    return recues.join('\n')
+  }
+
+  // Un skill dont le nom déclaré diffère du nom de son dossier : lequel Claude Code emploie-t-il ?
+  await ecrire(join(config, 'skills', `${MARQUE}-dossier`, 'SKILL.md'), `---\nname: ${MARQUE}-declare\ndescription: "Essai du nom."\n---\n\nEssai.\n`)
+  await ecrire(join(config, 'skills', `${MARQUE}-skill`, 'SKILL.md'), `---\nname: ${MARQUE}-skill\ndescription: "Skill d’essai."\n---\n\nEssai.\n`)
+  let demande = await propose()
+  noter('Changements', 'la demande envoyée au modèle est lisible, avec la liste des skills', demande.includes(`${MARQUE}-skill`), `${recues.length} demande(s) interceptée(s)`)
+  const extrait = [...demande.matchAll(/.{0,40}sm-essai-(dossier|declare).{0,40}/g)].map((m) => m[0]).slice(0, 3).join(' | ')
+  noter('Changements', 'un skill y est désigné par le nom de son dossier', demande.includes(`- ${MARQUE}-dossier (${MARQUE}-declare)`), extrait)
+
+  const configAvant = await empreintes()
+  const reglage = (nature, nom, portee, valeur) => changements.reglerValeur(contexte, { nature, nom, portee, dossier: projet, valeur })
+  await reglage('skill', `${MARQUE}-skill`, 'partout', 'user-invocable-only')
+  await reglage('skill', `${MARQUE}-dossier`, 'ici', 'off')
+  demande = await propose()
+  noter('Changements', 'un skill en sommeil « à la demande » n’est plus proposé au modèle', demande !== '' && !demande.includes(`${MARQUE}-skill`))
+  noter('Changements', 'un skill éteint par le nom de son dossier n’est plus proposé', demande !== '' && !demande.includes(`${MARQUE}-dossier`))
+
+  await changements.installerExtension(contexte, claude, { id, portee: 'partout', dossier: null })
+  const liste2 = async () => JSON.parse((await cc('plugin', 'list', '--json')).sortie)
+  await reglage('extension-etat', id, 'ici', false)
+  let pl = (await liste2()).find((p) => p.id === id)
+  noter('Changements', 'une extension installée partout se désactive dans un seul dossier', pl?.enabled === false, JSON.stringify(pl))
+  await changements.installerExtension(contexte, claude, { id, portee: 'equipe', dossier: projet })
+  noter('Changements', 'la même extension s’installe aussi pour l’équipe', (await liste2()).some((p) => p.id === id && p.scope === 'project'))
+
+  for (const c of journal.get().changements.map((c) => c.id).reverse()) {
+    if (changements.actif(journal.get().changements.find((x) => x.id === c))) await changements.defaire(contexte, claude, c)
+  }
+  noter('Changements', 'tous les changements sont notés défaits', journal.get().changements.every((c) => c.etat === 'defait'), journal.get().changements.map((c) => `${c.nature} ${c.portee} ${c.etat}`).join(', '))
+  noter('Changements', 'aucune extension ne reste installée', !(await liste2()).some((p) => p.id === id))
+  const configApres = await empreintes()
+  // Claude Code tient ses propres registres et son cache : on compare les fichiers de réglages, ceux que l'application touche
+  const reglagesSuivis = (e) => Object.fromEntries(Object.entries(e).filter(([f]) => /(^|[\\/])settings(\.local)?\.json$/.test(f)))
+  const ecarts = [...new Set([...Object.keys(reglagesSuivis(configAvant)), ...Object.keys(reglagesSuivis(configApres))])].filter((f) => configAvant[f] !== configApres[f])
+  noter(
+    'Changements',
+    'les fichiers de réglages sont revenus à l’identique, octet pour octet',
+    ecarts.length === 0,
+    ecarts.map((f) => `${f} : ${Buffer.from(configAvant[f] ?? '', 'base64').toString()} => ${Buffer.from(configApres[f] ?? '', 'base64').toString()}`).join('\n')
+  )
+
+  faux.close()
 
   // Rien ne doit avoir touché la vraie configuration
   for (const f of [join(homedir(), '.claude.json'), join(homedir(), '.claude', 'settings.json')]) {

@@ -347,14 +347,21 @@ function Contenu({ v, projet }: { v: MesureDonnees; projet: string }) {
               ) : v.dormants.length === 0 ? (
                 <p>Rien : tout ce qui est suivi a laissé une trace.</p>
               ) : (
-                <ul className="flex flex-col divide-y divide-separateur">
-                  {v.dormants.map((d) => (
-                    <li key={`${d.genre}-${d.nom}`} className="flex justify-between gap-3 py-1.5">
-                      <Donnee>{d.nom}</Donnee>
-                      <span className="text-sm text-doux">{d.genre === 'skill' ? 'skill' : 'connexion'}</span>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="flex flex-col divide-y divide-separateur">
+                    {v.dormants.map((d) => (
+                      <li key={`${d.genre}-${d.nom}`} className="flex justify-between gap-3 py-1.5">
+                        <Donnee>{d.nom}</Donnee>
+                        <span className="text-sm text-doux">{d.genre === 'skill' ? 'skill' : 'connexion'}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {v.dormants.some((d) => d.genre === 'skill') && (
+                    <a className="btn btn-petit self-start" href={lien.etat}>
+                      Mettre des skills en sommeil
+                    </a>
+                  )}
+                </>
               )}
             </section>
           </div>

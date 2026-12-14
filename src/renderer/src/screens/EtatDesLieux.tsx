@@ -1,8 +1,10 @@
-// État des lieux : ce qui est installé pour Claude Code et l'application Claude. Cet écran ne modifie rien.
+// État des lieux : ce qui est installé pour Claude Code et l'application Claude. Il ne lit que ; les seuls changements
+// sont ceux que la personne demande (sommeil, extensions), et ils se défont.
 import { useId, useState, type ReactNode } from 'react'
 import type { DossierInventaire, InventaireVue } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
-import { Alerte, Btn, Champ, Chargement, Donnee, Pastille, dateCourte, pluriel } from '../ui'
+import { Alerte, Btn, Champ, Chargement, Donnee, Pastille, dateCourte, pluriel, useNotifs } from '../ui'
+import { AjouterExtension, DialogueOu, JournalChangements, PRISE_EN_COMPTE, type Ou } from './Changements'
 
 type Portee = InventaireVue['skills'][number]['portee']
 
@@ -50,8 +52,59 @@ function phrase(a: InventaireVue['attention'][number]): ReactNode {
   }
 }
 
+type Skill = InventaireVue['skills'][number]
+type Extension = InventaireVue['extensions'][number]
+type Demande = { genre: 'skill'; skill: Skill } | { genre: 'extension'; extension: Extension }
+
+/** Les gestes « sommeil » et « désactiver », avec la question « où ? » quand les deux réponses ont un sens. */
+function useGestes(dossier: DossierInventaire, onChange: () => void) {
+  const { toast } = useNotifs()
+  const [occupe, setOccupe] = useState<string | null>(null)
+  const [aSituer, setASituer] = useState<Demande | null>(null)
+
+  const agir = async (cle: string, action: () => Promise<{ message: string | null }>) => {
+    setOccupe(cle)
+    try {
+      const { message } = await action()
+      toast(message ?? `C’est fait. ${PRISE_EN_COMPTE}`)
+    } catch (e) {
+      toast(messageErreur(e))
+    } finally {
+      setOccupe(null)
+      onChange()
+    }
+  }
+
+  const endormir = (skill: Skill, ou: Ou) => void agir(`skill-${skill.nom}`, () => appeler('changements.skill', { dossier, nom: skill.nom, action: 'sommeil', ou }))
+  const desactiver = (x: Extension, ou: Ou) => void agir(`ext-${x.nom}@${x.marche}`, () => appeler('changements.extension', { dossier, id: `${x.nom}@${x.marche}`, action: 'desactiver', ou }))
+  // « Partout ou ici ? » ne se demande que pour un élément commun à tous les projets, un dossier étant examiné
+  const situer = (d: Demande) => {
+    const commun = (d.genre === 'skill' ? d.skill.portee : d.extension.portee) === 'partout'
+    if (commun && dossier !== 'aucun') return setASituer(d)
+    const ou: Ou = commun ? 'partout' : 'ici'
+    if (d.genre === 'skill') endormir(d.skill, ou)
+    else desactiver(d.extension, ou)
+  }
+
+  return {
+    occupe,
+    aSituer,
+    fermer: () => setASituer(null),
+    repondre: (ou: Ou) => {
+      const d = aSituer
+      setASituer(null)
+      if (d?.genre === 'skill') endormir(d.skill, ou)
+      else if (d) desactiver(d.extension, ou)
+    },
+    endormir: (skill: Skill) => situer({ genre: 'skill', skill }),
+    reveiller: (skill: Skill) => void agir(`skill-${skill.nom}`, () => appeler('changements.skill', { dossier, nom: skill.nom, action: 'reveil', ou: 'partout' })),
+    desactiver: (extension: Extension) => situer({ genre: 'extension', extension }),
+    reactiver: (x: Extension) => void agir(`ext-${x.nom}@${x.marche}`, () => appeler('changements.extension', { dossier, id: `${x.nom}@${x.marche}`, action: 'activer', ou: 'partout' }))
+  }
+}
+
 /** Une rubrique repliable : dépliée tant que la liste reste courte. */
-function Rubrique({ titre, nombre, aide, children }: { titre: string; nombre: number; aide: string; children: ReactNode }) {
+function Rubrique({ titre, nombre, aide, pied, children }: { titre: string; nombre: number; aide: string; pied?: ReactNode; children: ReactNode }) {
   const id = useId()
   return (
     <section aria-labelledby={id} className="carte flex flex-col gap-2">
@@ -67,6 +120,7 @@ function Rubrique({ titre, nombre, aide, children }: { titre: string; nombre: nu
           <ul className="mt-2 flex flex-col divide-y divide-separateur">{children}</ul>
         </details>
       )}
+      {pied}
     </section>
   )
 }
@@ -83,7 +137,8 @@ function Ligne({ nom, detail, children }: { nom: ReactNode; detail?: ReactNode; 
   )
 }
 
-function Releve({ v }: { v: InventaireVue }) {
+function Releve({ v, dossier, onChange }: { v: InventaireVue; dossier: DossierInventaire; onChange: () => void }) {
+  const gestes = useGestes(dossier, onChange)
   const origines = { commande: 'en terminal', application: 'dans l’application Claude' }
   return (
     <div className="flex flex-col gap-4">
@@ -130,13 +185,23 @@ function Releve({ v }: { v: InventaireVue }) {
         )}
       </section>
 
-      <Rubrique titre="Skills" nombre={v.skills.length} aide="Des savoir-faire que l’assistant charge quand il en a besoin. Ceux qu’apporte une extension sont comptés avec elle.">
+      <Rubrique titre="Skills" nombre={v.skills.length} aide="Des savoir-faire que l’assistant charge quand il en a besoin. En sommeil, un skill ne lui est plus proposé, mais vous pouvez toujours le lancer. Ceux qu’apporte une extension sont comptés avec elle.">
         {v.skills.map((s) => (
           <Ligne key={`${s.portee}-${s.nom}`} nom={<Donnee>{s.nom}</Donnee>} detail={s.description && <Donnee>{s.description}</Donnee>}>
             <Pastille>{PORTEES[s.portee]}</Pastille>
             {s.pose && <Pastille ton="info">Installé par SkillManagement</Pastille>}
             {s.masque && <Pastille ton="attention">Remplacé par un autre</Pastille>}
             {SOMMEILS[s.sommeil] && <Pastille>{SOMMEILS[s.sommeil]}</Pastille>}
+            {s.portee !== 'compte' && s.sommeil === 'actif' && (
+              <Btn petit occupe={gestes.occupe === `skill-${s.nom}`} onClick={() => gestes.endormir(s)} aria-label={`Mettre en sommeil : ${s.nom}`}>
+                Mettre en sommeil
+              </Btn>
+            )}
+            {s.portee !== 'compte' && s.sommeilRegle && (
+              <Btn petit occupe={gestes.occupe === `skill-${s.nom}`} onClick={() => gestes.reveiller(s)} aria-label={`Réveiller : ${s.nom}`}>
+                Réveiller
+              </Btn>
+            )}
           </Ligne>
         ))}
       </Rubrique>
@@ -145,6 +210,7 @@ function Releve({ v }: { v: InventaireVue }) {
         titre="Extensions"
         nombre={v.extensions.length}
         aide={`Des ensembles prêts à l’emploi : skills, connexions et automatismes.${v.extensionsPartielles ? ' Liste partielle : les extensions de votre compte claude.ai n’ont pas pu être lues.' : ''}`}
+        pied={v.claudeCode.length > 0 && <AjouterExtension dossier={dossier} onChange={onChange} />}
       >
         {v.extensions.map((e) => (
           <Ligne
@@ -154,6 +220,16 @@ function Releve({ v }: { v: InventaireVue }) {
           >
             <Pastille>{PORTEES[e.portee]}</Pastille>
             <Pastille ton={e.active ? 'ok' : 'neutre'}>{e.active ? 'Activée' : 'Désactivée'}</Pastille>
+            {e.portee !== 'compte' && e.marche !== 'builtin' && (
+              <Btn
+                petit
+                occupe={gestes.occupe === `ext-${e.nom}@${e.marche}`}
+                onClick={() => (e.active ? gestes.desactiver(e) : gestes.reactiver(e))}
+                aria-label={`${e.active ? 'Désactiver' : 'Réactiver'} : ${e.nom}`}
+              >
+                {e.active ? 'Désactiver' : 'Réactiver'}
+              </Btn>
+            )}
           </Ligne>
         ))}
       </Rubrique>
@@ -221,6 +297,14 @@ function Releve({ v }: { v: InventaireVue }) {
           ))}
         </Rubrique>
       )}
+
+      <DialogueOu
+        key={gestes.aSituer ? 'ouvert' : 'ferme'}
+        titre={gestes.aSituer === null ? null : gestes.aSituer.genre === 'skill' ? 'Mettre en sommeil' : 'Désactiver l’extension'}
+        verbe={gestes.aSituer?.genre === 'extension' ? 'Désactiver' : 'Mettre en sommeil'}
+        onChoisir={gestes.repondre}
+        onFermer={gestes.fermer}
+      />
     </div>
   )
 }
@@ -231,6 +315,11 @@ export function EtatDesLieux() {
   const [erreurChoix, setErreurChoix] = useState<string | null>(null)
   const projets = useDonnees('projets.liste', {})
   const releve = useDonnees('inventaire.lire', { dossier })
+  const changements = useDonnees('changements.liste')
+  const relire = () => {
+    releve.recharger()
+    changements.recharger()
+  }
 
   const avecDossier = (projets.donnees ?? []).filter((c) => c.projet.dossiers['claude-code'])
   const valeur = typeof dossier === 'string' ? dossier : dossier.projetId
@@ -252,7 +341,7 @@ export function EtatDesLieux() {
     <div className="flex flex-col gap-5">
       <header>
         <h1>État des lieux</h1>
-        <p className="text-doux">Ce qui est installé pour votre assistant. Cet écran lit seulement : il ne modifie rien et ne démarre rien d’autre.</p>
+        <p className="text-doux">Ce qui est installé pour votre assistant. Rien ne change sans votre demande, et ce que l’application change ici peut être défait.</p>
       </header>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -275,7 +364,7 @@ export function EtatDesLieux() {
           )}
         </Champ>
         <Btn onClick={() => void choisirDossier()}>Choisir un dossier…</Btn>
-        <Btn ton="discret" onClick={releve.recharger}>
+        <Btn ton="discret" onClick={relire}>
           Relire
         </Btn>
       </div>
@@ -303,7 +392,9 @@ export function EtatDesLieux() {
         )}
       </p>
 
-      {releve.chargement ? <Chargement texte="Lecture en cours…" /> : releve.donnees && !releve.erreur && <Releve v={releve.donnees} />}
+      {changements.donnees && <JournalChangements liste={changements.donnees} onChange={relire} />}
+
+      {releve.chargement ? <Chargement texte="Lecture en cours…" /> : releve.donnees && !releve.erreur && <Releve v={releve.donnees} dossier={dossier} onChange={relire} />}
     </div>
   )
 }

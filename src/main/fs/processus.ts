@@ -4,7 +4,7 @@ import { constants } from 'node:fs'
 import { access } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
 
-export type Lancer = (fichier: string, args: string[], options: { timeoutMs: number; cwd?: string; env?: NodeJS.ProcessEnv }) => Promise<{ code: number; stdout: string }>
+export type Lancer = (fichier: string, args: string[], options: { timeoutMs: number; cwd?: string; env?: NodeJS.ProcessEnv; tailleMax?: number }) => Promise<{ code: number; stdout: string }>
 
 /** Environnement transmis à un programme : rien qui ressemble à une clé, et aucune variable de service. */
 export function environnementPropre(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
@@ -16,12 +16,12 @@ export function environnementPropre(env: NodeJS.ProcessEnv = process.env): NodeJ
   return propre
 }
 
-export const lancerReel: Lancer = (fichier, args, { timeoutMs, cwd, env }) =>
+export const lancerReel: Lancer = (fichier, args, { timeoutMs, cwd, env, tailleMax = 2_000_000 }) =>
   new Promise((resolve, reject) => {
     execFile(
       fichier,
       args,
-      { timeout: timeoutMs, maxBuffer: 2_000_000, windowsHide: true, shell: false, cwd, env: environnementPropre(env) },
+      { timeout: timeoutMs, maxBuffer: tailleMax, windowsHide: true, shell: false, cwd, env: environnementPropre(env) },
       (erreur, stdout) => {
         if (!erreur) return resolve({ code: 0, stdout })
         const code = (erreur as NodeJS.ErrnoException & { code?: number | string }).code

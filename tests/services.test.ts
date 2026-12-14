@@ -255,6 +255,53 @@ describe('installer un projet de bout en bout', () => {
     expect(Object.keys(await instantane(b.projet)).filter((c) => !c.startsWith('.claude'))).toEqual(Object.keys(avant))
   })
 
+  it('« pour tous vos projets » : écrit dans le dossier personnel, et « tous » ne retire que les skills du projet', async () => {
+    const id = await projetPret()
+    await ecrireFichier(b.home, '.claude/skills/a-moi/SKILL.md', 'à moi')
+    const avant = await instantane(b.home)
+    await appel('deploiement.appliquer', demande(id, { racine: b.projet }))
+    await appel('deploiement.portee', { projetId: id, assistant: 'claude-code', partout: true })
+    // L'installation faite dans le dossier ne s'annule pas depuis « tous vos projets »
+    expect((await appel('projets.fiche', { id })).deploiements[0]!.derniere).toBeNull()
+    expect(await message(appel('deploiement.annuler', { projetId: id, assistant: 'claude-code' }))).toMatch(/aucune installation à annuler/)
+    await appel('deploiement.portee', { projetId: id, assistant: 'claude-code', partout: false })
+    await appel('deploiement.annuler', { projetId: id, assistant: 'claude-code' })
+    await appel('deploiement.portee', { projetId: id, assistant: 'claude-code', partout: true })
+    let d = (await appel('projets.fiche', { id })).deploiements[0]!
+    expect(d).toMatchObject({ partout: true, peutPartout: true, dossier: b.home, installes: [] })
+    await appel('deploiement.appliquer', demande(id))
+    expect(await readdir(b.projet)).toEqual([])
+    d = (await appel('projets.fiche', { id })).deploiements[0]!
+    expect(d.installes.length).toBeGreaterThan(1)
+    expect((await premier()).etat).toEqual({ type: 'a-jour', nombre: 0 })
+
+    // Un second projet pose un autre skill pour tous les projets : il n'est pas emporté par le premier
+    const [garde] = d.installes.map((i) => i.slug)
+    const autre = (await appel('catalogue.liste')).find((k) => !d.installes.some((i) => i.slug === k.slug) && k.analyse === 'clean')!.slug
+    const second = (await appel('projets.dupliquer', { id })).id
+    await appel('projets.skills', { id: second, retenir: [autre], ecarter: [] })
+    await appel('deploiement.portee', { projetId: second, assistant: 'claude-code', partout: true })
+    await appel('deploiement.appliquer', demande(second))
+
+    await appel('deploiement.desinstaller', { projetId: id, assistant: 'claude-code', slugs: 'tous' })
+    const restants = await readdir(join(b.home, '.claude', 'skills'))
+    expect(restants.sort()).toEqual(['a-moi', autre].sort())
+    expect(restants).not.toContain(garde)
+    await appel('deploiement.desinstaller', { projetId: second, assistant: 'claude-code', slugs: 'tous' })
+    expect(await instantane(b.home)).toEqual(avant)
+
+    // Revenir au dossier retrouve celui choisi avant
+    await appel('deploiement.portee', { projetId: id, assistant: 'claude-code', partout: false })
+    expect((await appel('projets.fiche', { id })).deploiements[0]).toMatchObject({ partout: false, dossier: b.projet })
+  })
+
+  it('« pour tous vos projets » est refusé quand l’assistant n’a pas cet emplacement', async () => {
+    const id = await projetPret()
+    expect(await message(appel('deploiement.portee', { projetId: id, assistant: 'cursor', partout: true }))).toMatch(/ne permet pas/)
+    b.s.poste = { ...b.s.poste, dossierClaude: join(b.base, 'ailleurs') }
+    expect(await message(appel('deploiement.portee', { projetId: id, assistant: 'claude-code', partout: true }))).toMatch(/ne permet pas/)
+  })
+
   it('annule la dernière installation, et refuse si une plus récente existe dans le dossier', async () => {
     const id = await projetPret()
     await appel('deploiement.appliquer', demande(id, { racine: b.projet }))

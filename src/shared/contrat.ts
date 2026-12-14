@@ -2,6 +2,7 @@
 // L'interface n'envoie jamais de chemin à ouvrir ni de contenu à écrire : elle désigne des projets, des assistants
 // et des skills par leur identifiant, et le processus principal retrouve le reste.
 import { z } from 'zod'
+import { PorteeReglageSchema } from './schemas/changements'
 import { AssistantIdSchema, LevelIdSchema, SlugSchema } from './schemas/catalog'
 import { ProfileSchema, ProjectSchema } from './schemas/state'
 
@@ -107,6 +108,9 @@ export const DeploiementVueSchema = z.object({
   libelle: z.string(),
   description: z.string(),
   dossier: z.string().nullable(),
+  /** Installation pour tous les projets (et non dans un dossier) : possible, et choisie. */
+  peutPartout: z.boolean(),
+  partout: z.boolean(),
   installes: z.array(z.object({ slug: SlugSchema, etat: z.enum(['installe', 'modifie']) })),
   aInstaller: z.array(SlugSchema),
   /** Texte du bouton d'installation : « Installer 3 nouveaux skills », « Tout est déjà installé »… */
@@ -363,7 +367,16 @@ export const InventaireVueSchema = z.object({
   dossier: z.string().nullable(),
   claudeCode: z.array(z.object({ origine: z.enum(['commande', 'application']), version: z.string().nullable() })),
   skills: z.array(
-    z.object({ nom: z.string(), description: z.string(), portee: PorteeSchema, sommeil: z.enum(['actif', 'nom-seul', 'sur-demande', 'eteint']), pose: z.boolean(), masque: z.boolean() })
+    z.object({
+      nom: z.string(),
+      description: z.string(),
+      portee: PorteeSchema,
+      sommeil: z.enum(['actif', 'nom-seul', 'sur-demande', 'eteint']),
+      /** Le sommeil vient d'un réglage (on peut le lever), pas du skill lui-même. */
+      sommeilRegle: z.boolean(),
+      pose: z.boolean(),
+      masque: z.boolean()
+    })
   ),
   extensions: z.array(z.object({ nom: z.string(), marche: z.string(), version: z.string(), portee: PorteeSchema, active: z.boolean(), skills: z.number(), connexions: z.number() })),
   extensionsPartielles: z.boolean(),
@@ -424,6 +437,38 @@ export type MesureDonnees = z.infer<typeof MesureDonneesSchema>
 export const MesureVueSchema = z.discriminatedUnion('accord', [z.object({ accord: z.literal(false) }), MesureDonneesSchema.extend({ accord: z.literal(true) })])
 export type MesureVue = z.infer<typeof MesureVueSchema>
 
+// --- Changements dans la configuration de Claude Code -------------------------------------------------
+
+/** « partout » : tous les projets ; « ici » : le dossier examiné, pour vous seul. */
+const OuSchema = z.enum(['partout', 'ici'])
+const Message = z.object({ message: z.string().nullable() })
+
+export const ChangementVueSchema = z.object({
+  id: z.string(),
+  le: z.string(),
+  nature: z.enum(['skill', 'extension-etat', 'extension-installee']),
+  nom: z.string(),
+  portee: PorteeReglageSchema,
+  dossier: z.string().nullable(),
+  etat: z.enum(['en-cours', 'fait', 'defait', 'laisse']),
+  apres: z.union([z.string(), z.boolean(), z.null()])
+})
+export type ChangementVue = z.infer<typeof ChangementVueSchema>
+
+export const BilanSchema = z.object({ defaits: z.number(), laisses: z.array(z.object({ nom: z.string(), raison: z.string() })) })
+export type Bilan = z.infer<typeof BilanSchema>
+
+export const ExtensionProposeeSchema = z.object({
+  id: z.string(),
+  nom: z.string(),
+  description: z.string(),
+  /** Dépôt d'où vient le code. */
+  source: z.string(),
+  version: z.string(),
+  installations: z.number().nullable()
+})
+export type ExtensionProposee = z.infer<typeof ExtensionProposeeSchema>
+
 // --- Les canaux ----------------------------------------------------------------------------------
 
 export const CONTRAT = {
@@ -432,6 +477,13 @@ export const CONTRAT = {
   'inventaire.choisirDossier': { entree: Vide, sortie: z.boolean() },
   'mesure.lire': { entree: z.object({ periode: PeriodeMesureSchema, projet: z.string().max(32).optional() }), sortie: MesureVueSchema },
   'mesure.accorder': { entree: z.object({ accord: z.boolean() }), sortie: Rien },
+  'changements.liste': { entree: Vide, sortie: z.array(ChangementVueSchema) },
+  'changements.skill': { entree: z.object({ dossier: DossierInventaireSchema, nom: z.string().max(100), action: z.enum(['sommeil', 'reveil']), ou: OuSchema }), sortie: Message },
+  'changements.extension': { entree: z.object({ dossier: DossierInventaireSchema, id: z.string().max(210), action: z.enum(['activer', 'desactiver']), ou: OuSchema }), sortie: Message },
+  'changements.defaire': { entree: z.object({ id: Id }), sortie: BilanSchema },
+  'changements.defaireTout': { entree: Vide, sortie: BilanSchema },
+  'extensions.disponibles': { entree: z.object({ recherche: z.string().max(100) }), sortie: z.object({ entrees: z.array(ExtensionProposeeSchema), total: z.number() }) },
+  'extensions.installer': { entree: z.object({ dossier: DossierInventaireSchema, id: z.string().max(210), portee: PorteeReglageSchema }), sortie: Rien },
   'referentiels.get': { entree: Vide, sortie: ReferentielsSchema },
   'reglages.get': { entree: Vide, sortie: ReglagesSchema },
   'reglages.set': { entree: ReglagesSchema, sortie: ReglagesSchema },
@@ -480,6 +532,7 @@ export const CONTRAT = {
   'projets.importer.confirmer': { entree: z.object({ jeton: z.string(), confirmes: Slugs }), sortie: z.object({ id: z.string(), laisses: z.array(z.object({ slug: z.string(), raison: z.string() })) }) },
   'dossier.choisir': { entree: Vide, sortie: z.string().nullable() },
   'dossier.ouvrir': { entree: z.object({ projetId: Id, assistant: AssistantIdSchema }), sortie: Rien },
+  'deploiement.portee': { entree: z.object({ projetId: Id, assistant: AssistantIdSchema, partout: z.boolean() }), sortie: Rien },
   'deploiement.apercu': { entree: DemandeDeploiementSchema, sortie: ApercuDeploiementSchema },
   'deploiement.appliquer': { entree: DemandeDeploiementSchema, sortie: ResultatApplicationSchema },
   'deploiement.desinstaller': { entree: z.object({ projetId: Id, assistant: AssistantIdSchema, slugs: z.union([Slugs, z.literal('tous')]) }), sortie: RapportRetraitSchema },

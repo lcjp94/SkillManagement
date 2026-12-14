@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DeploiementVue, FicheProjet, RapportRetraitVue, Sortie } from '@shared/contrat'
 import { appeler, messageErreur } from '../api'
 import { useApp } from '../appContexte'
-import { Alerte, Btn, CaseCarte, Chargement, Dialogue, Donnee, Pastille, dateCourte, formaterOctets, pluriel, useNotifs } from '../ui'
+import { Alerte, Btn, CaseCarte, Champ, Chargement, Dialogue, Donnee, Pastille, dateCourte, formaterOctets, pluriel, useNotifs } from '../ui'
 
 const ACTIONS = { create: 'Créé', modify: 'Modifié', unchanged: 'Inchangé' } as const
 
@@ -77,11 +77,30 @@ function CarteAssistant({ fiche, d, onChange, ouvrirAuto }: { fiche: FicheProjet
           <Pastille ton="attention">{pluriel(d.aInstaller.length, 'skill à installer', 'skills à installer')}</Pastille>
         )}
       </div>
+      {d.peutPartout && (
+        <Champ libelle="Où installer les skills ?">
+          {(c) => (
+            <select
+              {...c}
+              className="champ max-w-md"
+              value={d.partout ? 'partout' : 'dossier'}
+              onChange={(e) => {
+                appeler('deploiement.portee', { projetId: id, assistant: d.assistant, partout: e.target.value === 'partout' }).then(onChange, (erreur: unknown) => toast(messageErreur(erreur)))
+              }}
+            >
+              <option value="dossier">Dans le dossier du projet</option>
+              <option value="partout">Pour tous vos projets</option>
+            </select>
+          )}
+        </Champ>
+      )}
       <p className="text-sm text-doux">{d.description}</p>
-      <p>
-        <span className="text-doux">Dossier : </span>
-        {d.dossier ? <Donnee>{d.dossier}</Donnee> : 'aucun pour le moment'}
-      </p>
+      {!d.partout && (
+        <p>
+          <span className="text-doux">Dossier : </span>
+          {d.dossier ? <Donnee>{d.dossier}</Donnee> : 'aucun pour le moment'}
+        </p>
+      )}
       {d.dossier && (
         <p className="text-sm" aria-live="polite">
           {pluriel(d.installes.length, 'skill installé', 'skills installés')} sur le disque
@@ -95,10 +114,12 @@ function CarteAssistant({ fiche, d, onChange, ouvrirAuto }: { fiche: FicheProjet
         </Btn>
         {d.dossier && (
           <>
-            <Btn onClick={() => changerDossier()}>
-              <FolderSearch size={16} aria-hidden="true" />
-              Changer de dossier
-            </Btn>
+            {!d.partout && (
+              <Btn onClick={() => changerDossier()}>
+                <FolderSearch size={16} aria-hidden="true" />
+                Changer de dossier
+              </Btn>
+            )}
             <Btn onClick={() => appeler('dossier.ouvrir', { projetId: id, assistant: d.assistant }).catch((e: unknown) => toast(messageErreur(e)))}>
               <FolderOpen size={16} aria-hidden="true" />
               Ouvrir le dossier
@@ -212,12 +233,16 @@ function DialogueApercu({ fiche, d, racineInitiale, onFermer, onChange }: { fich
         {!apercu && !erreur && <Chargement texte="Calcul de ce qui sera écrit…" />}
         {apercu && (
           <>
-            <p>
-              Dossier : <Donnee>{apercu.dossier}</Donnee>{' '}
-              <Btn petit ton="discret" onClick={changerDossier}>
-                Changer
-              </Btn>
-            </p>
+            {d.partout ? (
+              <Alerte>Pour tous vos projets. Un skill installé ainsi remplace, à nom égal, celui qu’un dossier contient.</Alerte>
+            ) : (
+              <p>
+                Dossier : <Donnee>{apercu.dossier}</Donnee>{' '}
+                <Btn petit ton="discret" onClick={changerDossier}>
+                  Changer
+                </Btn>
+              </p>
+            )}
             <p className="font-semibold">Rien n’est écrit tant que vous n’avez pas cliqué sur « {apercu.choix.libelle} ».</p>
             <p aria-live="polite">
               {pluriel(apercu.apercu.nombreSkills, 'skill sera écrit', 'skills seront écrits')} · espace nécessaire : {formaterOctets(apercu.apercu.octets)}.

@@ -13,6 +13,7 @@ import { creerMiseAJour } from './mises-a-jour'
 import { environnementReel } from './fs/perimetre'
 import { posteReel } from './fs/claude-code'
 import { lancerReel } from './fs/processus'
+import { creerStoreChangements } from './store/changements-store'
 import { creerStoreMesure } from './store/mesure-store'
 import { reprendreInterrompus } from './fs/retrait'
 import { isTrustedSender } from './ipc/guard'
@@ -105,9 +106,14 @@ if (!app.requestSingleInstanceLock()) {
       await reglages.load()
       const mesure = creerStoreMesure(dossierDonnees, journal)
       await mesure.load()
+      const changements = creerStoreChangements(dossierDonnees, journal)
+      await changements.load()
+      // Crochet de test, lu seulement par une application non empaquetée : ce faux dossier personnel remplace le vrai,
+      // pour la lecture comme pour l'écriture
+      const accueilDeTest = app.isPackaged ? undefined : process.env['SKILLMANAGEMENT_TEST_ACCUEIL']
       const ctx = {
         dossierDonnees,
-        env: environnementReel(homedir(), dossierDonnees),
+        env: environnementReel(accueilDeTest ?? homedir(), dossierDonnees),
         scanner: creerScanner(catalogue.scanRules),
         journal
       }
@@ -122,7 +128,6 @@ if (!app.requestSingleInstanceLock()) {
       // Crochets de test, lus seulement par une application non empaquetée
       const testBase = app.isPackaged ? undefined : process.env['SKILLMANAGEMENT_TEST_GITHUB']
       const sansOutil = !app.isPackaged && process.env['SKILLMANAGEMENT_TEST_SKILLSPECTOR'] === 'aucun'
-      const accueilDeTest = app.isPackaged ? undefined : process.env['SKILLMANAGEMENT_TEST_ACCUEIL']
       // Un faux dossier personnel remplace tout le poste : les parcours de test ne lisent jamais la vraie configuration
       const poste = accueilDeTest ? posteReel(accueilDeTest, { PATH: join(accueilDeTest, 'bin') }) : posteReel(homedir())
       const skillspector = new SkillSpector(sansOutil ? { executable: null } : {})
@@ -147,6 +152,8 @@ if (!app.requestSingleInstanceLock()) {
         lancer: lancerReel,
         dossierInventaire: { chemin: null },
         mesure,
+        changements,
+        catalogueExtensions: null,
         sources: new Sources(testBase ? { apiBase: `${testBase}/api`, rawBase: `${testBase}/raw` } : CONFIG_PAR_DEFAUT)
       }
     } catch (erreur) {
