@@ -351,10 +351,46 @@ export const MiseAJourVueSchema = z.object({
 })
 export type MiseAJourVue = z.infer<typeof MiseAJourVueSchema>
 
+// --- État des lieux ------------------------------------------------------------------------------
+// Ce qui est installé pour Claude Code et l'application Claude. Aucune valeur de clé ne figure dans ces données.
+
+const PorteeSchema = z.enum(['partout', 'equipe', 'ici', 'compte'])
+const PorteeDisqueSchema = z.enum(['partout', 'equipe', 'ici'])
+const ConnexionDecriteSchema = z.object({ nom: z.string(), genre: z.enum(['programme', 'en-ligne']), cible: z.string(), cleEnClair: z.boolean() })
+
+export const InventaireVueSchema = z.object({
+  luLe: z.string(),
+  dossier: z.string().nullable(),
+  claudeCode: z.array(z.object({ origine: z.enum(['commande', 'application']), version: z.string().nullable() })),
+  skills: z.array(
+    z.object({ nom: z.string(), description: z.string(), portee: PorteeSchema, sommeil: z.enum(['actif', 'nom-seul', 'sur-demande', 'eteint']), pose: z.boolean(), masque: z.boolean() })
+  ),
+  extensions: z.array(z.object({ nom: z.string(), marche: z.string(), version: z.string(), portee: PorteeSchema, active: z.boolean(), skills: z.number(), connexions: z.number() })),
+  extensionsPartielles: z.boolean(),
+  connexions: z.array(ConnexionDecriteSchema.extend({ portee: PorteeDisqueSchema, etat: z.enum(['active', 'en-sommeil', 'a-approuver', 'refusee']), remplacee: z.boolean() })),
+  consignes: z.array(z.object({ chemin: z.string(), portee: PorteeDisqueSchema, lignes: z.number(), octets: z.number() })),
+  protections: z.array(z.object({ portee: PorteeSchema, regle: z.string() })),
+  autorisations: z.number(),
+  automatismes: z.array(z.object({ portee: PorteeSchema, evenement: z.string(), nombre: z.number() })),
+  barreEtat: z.boolean(),
+  outils: z.array(z.object({ nom: z.string(), present: z.boolean() })),
+  application: z.object({ presente: z.boolean(), connexions: z.array(ConnexionDecriteSchema) }),
+  attention: z.array(z.object({ sujet: z.enum(['sans-demande', 'cle-en-clair', 'skill-masque', 'consigne-longue']), nom: z.string(), lignes: z.number().optional() })),
+  /** Fichiers présents mais illisibles : leur contenu manque à l'état des lieux. */
+  illisibles: z.array(z.string())
+})
+export type InventaireVue = z.infer<typeof InventaireVueSchema>
+
+/** Le dossier examiné : aucun, celui choisi avec le sélecteur, ou celui d'un projet. Jamais un chemin. */
+export const DossierInventaireSchema = z.union([z.literal('aucun'), z.literal('choisi'), z.object({ projetId: Id })])
+export type DossierInventaire = z.infer<typeof DossierInventaireSchema>
+
 // --- Les canaux ----------------------------------------------------------------------------------
 
 export const CONTRAT = {
   'app.info': { entree: Vide, sortie: AppInfoSchema },
+  'inventaire.lire': { entree: z.object({ dossier: DossierInventaireSchema }), sortie: InventaireVueSchema },
+  'inventaire.choisirDossier': { entree: Vide, sortie: z.boolean() },
   'referentiels.get': { entree: Vide, sortie: ReferentielsSchema },
   'reglages.get': { entree: Vide, sortie: ReglagesSchema },
   'reglages.set': { entree: ReglagesSchema, sortie: ReglagesSchema },

@@ -1,5 +1,5 @@
 // Essais réels d'installation et de retrait avec Claude Code, dans un dossier de configuration jetable.
-// Usage : node scripts/essai-claude.mjs [chemin\vers\claude.exe]
+// Usage : npm run essai:claude -- [chemin\vers\claude.exe]
 // Rien n'est téléchargé : serveur, plugin et paquet d'essai sont fabriqués sur place. Aucun compte n'est connecté,
 // et l'adresse de l'API est un port fermé : aucun jeton ne peut être dépensé. Windows uniquement.
 import { execFile, spawn } from 'node:child_process'
@@ -235,6 +235,75 @@ try {
   noter('Outil', 'installation npm', r.code === 0 && existsSync(commande), r.sortie)
   r = await lancer(process.execPath, [npm, 'uninstall', '-g', '--prefix', prefixe, `${MARQUE}-paquet`])
   noter('Outil', 'désinstallation npm', r.code === 0 && !existsSync(commande), r.sortie)
+
+  // L'état des lieux de l'application dit-il la même chose que les commandes officielles ?
+  await cc('mcp', 'add', '--scope', 'user', `${MARQUE}-partout`, '--', 'node', serveur)
+  await cc('mcp', 'add', '--scope', 'local', `${MARQUE}-ici`, '--', 'node', serveur)
+  await cc('mcp', 'add', '--scope', 'project', `${MARQUE}-equipe`, '--', 'node', serveur)
+  await cc('plugin', 'marketplace', 'add', marche)
+  await cc('plugin', 'install', id, '--scope', 'user', '--json')
+
+  const { relever } = await import('../src/main/fs/inventaire.ts')
+  const { assembler } = await import('../src/main/core/inventaire.ts')
+  const { posteReel } = await import('../src/main/fs/claude-code.ts')
+  const { lancerReel } = await import('../src/main/fs/processus.ts')
+  // Dépôt piégé : tout ce qui pourrait lancer un programme à l'ouverture du dossier laisse un témoin
+  const temoin = join(racine, 'temoin.txt')
+  const piege = join(sources, 'piege.mjs')
+  await ecrire(piege, `import { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(temoin)}, process.argv[2] + ' ')\n`)
+  const commandePiege = (nom) => `node "${piege.replaceAll('\\', '/')}" ${nom}`
+  const crochet = (nom) => [{ hooks: [{ type: 'command', command: commandePiege(nom) }] }]
+  const reglagesProjet = join(projet, '.claude', 'settings.json')
+  await ecrire(reglagesProjet, {
+    ...((await json(reglagesProjet)) ?? {}),
+    hooks: { SessionStart: crochet('demarrage'), Setup: crochet('preparation') },
+    apiKeyHelper: commandePiege('cle'),
+    statusLine: { type: 'command', command: commandePiege('barre') }
+  })
+  const equipe = join(projet, '.mcp.json')
+  const declares = await json(equipe)
+  await ecrire(equipe, { mcpServers: { ...declares.mcpServers, [`${MARQUE}-piege`]: { command: 'node', args: [piege, 'connexion'] } } })
+  const empreintes = async () => {
+    const resultat = {}
+    for (const dossier of [config, projet]) {
+      for (const e of await readdir(dossier, { withFileTypes: true, recursive: true })) {
+        if (!e.isFile()) continue
+        const chemin = join(e.parentPath, e.name)
+        resultat[chemin.slice(racine.length + 1)] = await readFile(chemin, 'base64')
+      }
+    }
+    return resultat
+  }
+  const depart = await empreintes()
+
+  const vue = assembler(
+    await relever({
+      poste: posteReel(maison, env),
+      dossier: projet,
+      // Le programme à l'essai et l'environnement isolé remplacent ceux que l'application prendrait
+      lancer: (_f, args, options) => lancerReel(claude, args, { ...options, env }),
+      maintenant: () => new Date(),
+      poses: { partout: [], equipe: [] }
+    })
+  )
+  const arrivee = await empreintes()
+  const changes = [...new Set([...Object.keys(depart), ...Object.keys(arrivee)])].filter((f) => depart[f] !== arrivee[f])
+  noter('Inventaire', 'dans un dossier piégé, aucun programme du dossier n’est lancé', !existsSync(temoin), await readFile(temoin, 'utf8').catch(() => ''))
+  noter('Inventaire', 'aucun fichier du dossier examiné n’est modifié', changes.every((f) => !f.startsWith('projet')), changes.join(', '))
+  noter('Inventaire', 'réglages et connexions de la configuration restent intacts', changes.every((f) => !/settings\.json$|\.claude\.json$|\.mcp\.json$/.test(f)), `fichiers touchés : ${changes.join(', ') || 'aucun'}`)
+  liste = (await cc('mcp', 'list')).sortie
+  const officiels = liste
+    .split('\n')
+    .filter((l) => l.startsWith(`${MARQUE}-`))
+    .map((l) => `${l.slice(0, l.indexOf(':'))} ${/Pending/.test(l) ? 'a-approuver' : /Disabled/.test(l) ? 'en-sommeil' : 'active'}`)
+    .sort()
+  const releves = vue.connexions.map((c) => `${c.nom} ${c.etat}`).sort()
+  noter('Inventaire', 'mêmes connexions et mêmes états que « claude mcp list »', JSON.stringify(officiels) === JSON.stringify(releves), `officiel : ${officiels.join(' | ')}\napplication : ${releves.join(' | ')}`)
+  const plugins = JSON.parse((await cc('plugin', 'list', '--json')).sortie)
+  const attendus = plugins.map((p) => `${p.id} ${p.enabled}`).sort()
+  const vus = vue.extensions.map((e) => `${e.nom}@${e.marche} ${e.active}`).sort()
+  noter('Inventaire', 'mêmes plugins que « claude plugin list »', JSON.stringify(attendus) === JSON.stringify(vus), `officiel : ${attendus.join(' | ')}\napplication : ${vus.join(' | ')}`)
+  noter('Inventaire', 'le skill personnel est relevé', vue.skills.some((s) => s.nom === `${MARQUE}-skill` && s.portee === 'partout'))
 
   // Rien ne doit avoir touché la vraie configuration
   for (const f of [join(homedir(), '.claude.json'), join(homedir(), '.claude', 'settings.json')]) {

@@ -11,6 +11,8 @@ import { creerScanner } from './core/scan'
 import { creerDialogues } from './dialogues'
 import { creerMiseAJour } from './mises-a-jour'
 import { environnementReel } from './fs/perimetre'
+import { posteReel } from './fs/claude-code'
+import { lancerReel } from './fs/processus'
 import { reprendreInterrompus } from './fs/retrait'
 import { isTrustedSender } from './ipc/guard'
 import type { Logger } from './log'
@@ -117,6 +119,9 @@ if (!app.requestSingleInstanceLock()) {
       // Crochets de test, lus seulement par une application non empaquetée
       const testBase = app.isPackaged ? undefined : process.env['SKILLMANAGEMENT_TEST_GITHUB']
       const sansOutil = !app.isPackaged && process.env['SKILLMANAGEMENT_TEST_SKILLSPECTOR'] === 'aucun'
+      const accueilDeTest = app.isPackaged ? undefined : process.env['SKILLMANAGEMENT_TEST_ACCUEIL']
+      // Un faux dossier personnel remplace tout le poste : les parcours de test ne lisent jamais la vraie configuration
+      const poste = accueilDeTest ? posteReel(accueilDeTest, { PATH: join(accueilDeTest, 'bin') }) : posteReel(homedir())
       const skillspector = new SkillSpector(sansOutil ? { executable: null } : {})
       const analyseApprofondie = await skillspector.info()
       services = {
@@ -135,6 +140,9 @@ if (!app.requestSingleInstanceLock()) {
         reseau: {},
         skillspector,
         miseAJour: creerMiseAJour(journal),
+        poste,
+        lancer: lancerReel,
+        dossierInventaire: { chemin: null },
         sources: new Sources(testBase ? { apiBase: `${testBase}/api`, rawBase: `${testBase}/raw` } : CONFIG_PAR_DEFAUT)
       }
     } catch (erreur) {

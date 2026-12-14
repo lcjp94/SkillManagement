@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { appeler } from '../src/main/services/registre'
-import { SkillSpector, environnementPropre, lireRapport, trouverExecutable, type Lancer } from '../src/main/securite/skillspector'
+import { environnementPropre, trouverExecutable, type Lancer } from '../src/main/fs/processus'
+import { SkillSpector, lireRapport } from '../src/main/securite/skillspector'
 import type { Canal, Entree } from '../src/shared/contrat'
 import { creerBancServices, type BancServices } from './helpers/services'
 
@@ -40,19 +41,19 @@ describe('recherche de l\'outil dans le PATH', () => {
 
   it('trouve skillspector.exe sous Windows', async () => {
     await writeFile(join(dossier, 'skillspector.exe'), '')
-    expect(await trouverExecutable(`C:\\inexistant;${dossier}`, 'win32')).toBe(join(dossier, 'skillspector.exe'))
+    expect(await trouverExecutable('skillspector', `C:\\inexistant;${dossier}`, 'win32')).toBe(join(dossier, 'skillspector.exe'))
   })
 
   it('ne lance pas un .cmd ou .bat : sans shell, seuls les .exe sont acceptés', async () => {
     await writeFile(join(dossier, 'skillspector.cmd'), '')
     await writeFile(join(dossier, 'skillspector.bat'), '')
-    expect(await trouverExecutable(dossier, 'win32')).toBeNull()
+    expect(await trouverExecutable('skillspector', dossier, 'win32')).toBeNull()
   })
 
   it('absent du PATH : indisponible, sans erreur', async () => {
-    expect(await trouverExecutable(dossier, 'win32')).toBeNull()
-    expect(await trouverExecutable('', 'win32')).toBeNull()
-    expect(await trouverExecutable(undefined, 'win32')).toBeNull()
+    expect(await trouverExecutable('skillspector', dossier, 'win32')).toBeNull()
+    expect(await trouverExecutable('skillspector', '', 'win32')).toBeNull()
+    expect(await trouverExecutable('skillspector', undefined, 'win32')).toBeNull()
   })
 
   it('info() dit s\'il est là et sa version', async () => {
@@ -262,7 +263,7 @@ describe('avant une installation', () => {
 })
 
 // L'outil réel est lancé seulement s'il est installé sur la machine qui exécute les tests
-const reel = await trouverExecutable(process.env['PATH'])
+const reel = await trouverExecutable('skillspector', process.env['PATH'])
 describe.runIf(reel)('outil réel installé sur cette machine', () => {
   it('juge un skill sain et un skill piégé, avec les mêmes options que l\'application', { timeout: 120_000 }, async () => {
     const outil = new SkillSpector()

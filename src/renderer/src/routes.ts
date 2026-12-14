@@ -10,6 +10,7 @@ export type Route =
   | { nom: 'nouveau-projet' }
   | { nom: 'projet'; id: string; onglet: Onglet; installer: boolean }
   | { nom: 'bibliotheque'; enLigne: string | null }
+  | { nom: 'etat' }
   | { nom: 'reglages' }
 
 export function lireRoute(hash: string): Route {
@@ -21,6 +22,8 @@ export function lireRoute(hash: string): Route {
       return { nom: 'demarrage' }
     case 'bibliotheque':
       return { nom: 'bibliotheque', enLigne: parametres.get('en-ligne') }
+    case 'etat-des-lieux':
+      return { nom: 'etat' }
     case 'reglages':
       return { nom: 'reglages' }
     case 'projets': {
@@ -42,6 +45,7 @@ export const lien = {
   bibliotheque: '#/bibliotheque',
   /** La bibliothèque, ouverte sur la recherche en ligne avec une requête déjà saisie. */
   enLigne: (requete: string): string => `#/bibliotheque?en-ligne=${encodeURIComponent(requete)}`,
+  etat: '#/etat-des-lieux',
   reglages: '#/reglages',
   demarrage: '#/demarrage',
   projet: (id: string, onglet: Onglet = 'skills', installer = false): string =>

@@ -2,7 +2,7 @@
 
 Date : 14 décembre 2026. Poste : Windows 11, Claude Code **2.1.330** (commande installée) et **2.1.345** (embarquée dans l'application Claude).
 
-Reproduire : `node scripts/essai-claude.mjs [chemin\vers\claude.exe]`. Tout se passe dans un dossier temporaire (`CLAUDE_CONFIG_DIR`, profil et `AppData` remplacés), avec un serveur, un plugin et un paquet fabriqués sur place. Rien n'est téléchargé, aucun compte n'est connecté, aucun jeton n'est dépensé. Résultat à cette date : **34 sur 34** avec les deux versions. Un « NON » signale un changement de comportement de Claude Code : à relancer après chaque mise à jour.
+Reproduire : `npm run essai:claude -- [chemin\vers\claude.exe]`. Tout se passe dans un dossier temporaire (`CLAUDE_CONFIG_DIR`, profil et `AppData` remplacés), avec un serveur, un plugin et un paquet fabriqués sur place. Rien n'est téléchargé, aucun compte n'est connecté, aucun jeton n'est dépensé. Résultat à cette date : **40 sur 40** avec les deux versions (R0 et [état des lieux](ETAT-DES-LIEUX.md)). Un « NON » signale un changement de comportement de Claude Code : à relancer après chaque mise à jour.
 
 ## Élément par élément
 
@@ -16,7 +16,7 @@ Reproduire : `node scripts/essai-claude.mjs [chemin\vers\claude.exe]`. Tout se p
 | Outil par `npm` | `npm install -g` | la commande existe | `npm uninstall -g` | oui, dans un préfixe jetable |
 | Outil par `winget` | | | | **non** (installerait un logiciel : à autoriser, R5) |
 | Garde-fou (règle de refus) | | | | **non** (demande une session connectée, R3) |
-| Barre d'état | | | | **non** (R2) |
+| Barre d'état | | | | **non** (R2) ; terminal seulement, voir plus bas |
 | Serveur pour l'application Claude (chat) | édition de la configuration | | | emplacement trouvé, **écriture non essayée** (R7) |
 
 ## Ce que les essais imposent au code
@@ -36,9 +36,12 @@ Reproduire : `node scripts/essai-claude.mjs [chemin\vers\claude.exe]`. Tout se p
 - Ordre de recherche à coder : `Claude-Data`, puis `%APPDATA%\Claude`.
 - `plan-usage-history.json` contient un historique des quotas (39 relevés sur 29,5 jours ; champs `t`, `org`, `u.fh`, `u.sd`, `u.xu`). Format **non documenté** ; lire `fh` comme « 5 heures » et `sd` comme « 7 jours » est une **hypothèse** à confirmer en R2.
 
+## Barre d’état
+
+Elle **ne s’affiche pas** dans l’onglet Code de l’application de bureau (constaté par le porteur du projet, 14 décembre 2026), qui a son propre panneau « Environnement / Contexte ». La mesure en direct par la barre d’état ne vaut donc que pour le terminal ; pour l’application, R2 doit partir des journaux.
+
 ## Toujours non vérifié
 
-- Barre d'état dans l'application de bureau (onglet Code) : la documentation n'en dit rien.
 - Budget de contexte de la liste des skills (1 % de la fenêtre, 1 536 caractères par description) : lu dans un résumé, non mesuré.
 - Partage des serveurs de `claude_desktop_config.json` avec l'onglet Code : lu dans un résumé, non essayé.
 - Place de marché hébergée en ligne, serveur distant avec connexion par compte, paquet `npx` téléchargé.

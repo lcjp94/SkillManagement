@@ -3,12 +3,11 @@
 //
 // Options relues dans « skillspector scan --help » (version 2.12.0) : `--format json`, `--output`, `--no-llm`.
 // `--no-llm` est TOUJOURS passé : sans lui, SkillSpector enverrait le contenu du skill à un service d'IA distant.
-import { execFile } from 'node:child_process'
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { constants } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { join } from 'node:path'
 import { z } from 'zod'
+import { lancerReel, trouverExecutable, type Lancer } from '../fs/processus'
 
 export type Recommandation = 'SAFE' | 'CAUTION' | 'DO_NOT_INSTALL'
 
@@ -24,51 +23,6 @@ export interface ResultatApprofondi {
   statut: 'clean' | 'warning' | 'danger'
   score: number
   problemes: ProblemeApprofondi[]
-}
-
-export type Lancer = (fichier: string, args: string[], options: { timeoutMs: number }) => Promise<{ code: number; stdout: string }>
-
-const lancerReel: Lancer = (fichier, args, { timeoutMs }) =>
-  new Promise((resolve, reject) => {
-    execFile(
-      fichier,
-      args,
-      { timeout: timeoutMs, maxBuffer: 1_000_000, windowsHide: true, shell: false, env: environnementPropre() },
-      (erreur, stdout) => {
-        if (!erreur) return resolve({ code: 0, stdout })
-        const code = (erreur as NodeJS.ErrnoException & { code?: number | string }).code
-        // Code de sortie non nul : SkillSpector sort avec 1 quand il recommande de ne pas installer
-        if (typeof code === 'number') return resolve({ code, stdout })
-        reject(erreur)
-      }
-    )
-  })
-
-/** Environnement transmis à l'outil : rien qui ressemble à une clé, et aucune de ses propres variables de service. */
-export function environnementPropre(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const propre: NodeJS.ProcessEnv = {}
-  for (const [nom, valeur] of Object.entries(env)) {
-    if (/KEY|TOKEN|SECRET|PASS(WORD|WD)?|MOT_?DE_?PASSE|CREDENTIAL|_CLE$/i.test(nom) || /^SKILLSPECTOR_/i.test(nom) || /^(OPENAI|ANTHROPIC|AZURE|AWS|GOOGLE|NVIDIA)_/i.test(nom)) continue
-    propre[nom] = valeur
-  }
-  return propre
-}
-
-/** Cherche l'exécutable dans le PATH, sans passer par un shell. Sous Windows, seuls les .exe sont lancés directement. */
-export async function trouverExecutable(pathEnv: string | undefined, plateforme: NodeJS.Platform = process.platform): Promise<string | null> {
-  const noms = plateforme === 'win32' ? ['skillspector.exe'] : ['skillspector']
-  for (const dossier of (pathEnv ?? '').split(delimiter).filter(Boolean)) {
-    for (const nom of noms) {
-      const chemin = join(dossier, nom)
-      try {
-        await access(chemin, plateforme === 'win32' ? constants.F_OK : constants.X_OK)
-        return chemin
-      } catch {
-        // pas ici
-      }
-    }
-  }
-  return null
 }
 
 const RapportSchema = z.object({
@@ -135,7 +89,7 @@ export class SkillSpector {
   constructor(private readonly options: OptionsSkillSpector = {}) {}
 
   private async executable(): Promise<string | null> {
-    if (this.exe === undefined) this.exe = this.options.executable !== undefined ? this.options.executable : await trouverExecutable(this.options.pathEnv ?? process.env['PATH'])
+    if (this.exe === undefined) this.exe = this.options.executable !== undefined ? this.options.executable : await trouverExecutable('skillspector', this.options.pathEnv ?? process.env['PATH'])
     return this.exe
   }
 

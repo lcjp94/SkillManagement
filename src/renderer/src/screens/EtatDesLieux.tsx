@@ -1,0 +1,309 @@
+// État des lieux : ce qui est installé pour Claude Code et l'application Claude. Cet écran ne modifie rien.
+import { useId, useState, type ReactNode } from 'react'
+import type { DossierInventaire, InventaireVue } from '@shared/contrat'
+import { appeler, messageErreur, useDonnees } from '../api'
+import { Alerte, Btn, Champ, Chargement, Donnee, Pastille, dateCourte, pluriel } from '../ui'
+
+type Portee = InventaireVue['skills'][number]['portee']
+
+const PORTEES: Record<Portee, string> = { partout: 'Tous vos projets', equipe: 'Ce dossier, partagé', ici: 'Ce dossier, vous seul', compte: 'Votre compte claude.ai' }
+const SOMMEILS: Record<InventaireVue['skills'][number]['sommeil'], string | null> = {
+  actif: null,
+  'nom-seul': 'En retrait : seul son nom est lu',
+  'sur-demande': 'Seulement à votre demande',
+  eteint: 'Désactivé'
+}
+const ETATS: Record<InventaireVue['connexions'][number]['etat'], { libelle: string; ton: 'ok' | 'attention' | 'neutre' }> = {
+  active: { libelle: 'Activée', ton: 'ok' },
+  'en-sommeil': { libelle: 'En sommeil dans ce dossier', ton: 'neutre' },
+  'a-approuver': { libelle: 'En attente de votre accord', ton: 'attention' },
+  refusee: { libelle: 'Refusée', ton: 'neutre' }
+}
+const OUTILS: Record<string, string> = {
+  git: 'Suivi des versions',
+  gh: 'GitHub',
+  node: 'Exécution de programmes JavaScript',
+  npm: 'Installation de programmes JavaScript',
+  python: 'Exécution de programmes Python',
+  uv: 'Installation de programmes Python',
+  winget: 'Installation de logiciels Windows',
+  netlify: 'Mise en ligne de sites',
+  docker: 'Conteneurs',
+  skillspector: 'Analyse approfondie de skills'
+}
+
+function phrase(a: InventaireVue['attention'][number]): ReactNode {
+  const nom = <Donnee>{a.nom}</Donnee>
+  switch (a.sujet) {
+    case 'sans-demande':
+      return 'Votre assistant agit sans vous demander la permission. Gardez les demandes tant que vous découvrez l’outil.'
+    case 'cle-en-clair':
+      return <>La connexion « {nom} » contient une clé écrite en clair dans un fichier de votre ordinateur.</>
+    case 'skill-masque':
+      return <>Deux skills s’appellent « {nom} » : celui de tous vos projets remplace celui de ce dossier.</>
+    case 'consigne-longue':
+      return (
+        <>
+          « {nom} » compte {a.lignes} lignes. Au-delà de 200, l’assistant suit moins bien les consignes et chaque échange pèse plus lourd.
+        </>
+      )
+  }
+}
+
+/** Une rubrique repliable : dépliée tant que la liste reste courte. */
+function Rubrique({ titre, nombre, aide, children }: { titre: string; nombre: number; aide: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="carte flex flex-col gap-2">
+      <h2 id={id}>
+        {titre} <span className="text-doux">({nombre})</span>
+      </h2>
+      <p className="text-sm text-doux">{aide}</p>
+      {nombre === 0 ? (
+        <p>Rien à signaler ici.</p>
+      ) : (
+        <details open={nombre <= 8}>
+          <summary className="cursor-pointer font-semibold">Voir la liste</summary>
+          <ul className="mt-2 flex flex-col divide-y divide-separateur">{children}</ul>
+        </details>
+      )}
+    </section>
+  )
+}
+
+function Ligne({ nom, detail, children }: { nom: ReactNode; detail?: ReactNode; children?: ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
+      <span className="min-w-0 flex-1">
+        <span className="font-semibold break-words">{nom}</span>
+        {detail && <span className="block text-sm break-words text-doux">{detail}</span>}
+      </span>
+      <span className="flex flex-wrap gap-1.5">{children}</span>
+    </li>
+  )
+}
+
+function Releve({ v }: { v: InventaireVue }) {
+  const origines = { commande: 'en terminal', application: 'dans l’application Claude' }
+  return (
+    <div className="flex flex-col gap-4">
+      {v.claudeCode.length === 0 ? (
+        <Alerte ton="attention">Claude Code n’a pas été trouvé sur cet ordinateur.</Alerte>
+      ) : (
+        <p>
+          Claude Code :{' '}
+          {v.claudeCode.map((c, i) => (
+            <span key={c.origine}>
+              {i > 0 && ' et '}
+              version <Donnee>{c.version ?? 'inconnue'}</Donnee> {origines[c.origine]}
+            </span>
+          ))}
+          .
+        </p>
+      )}
+
+      {v.illisibles.length > 0 && (
+        <Alerte ton="attention">
+          <p className="font-semibold">Certains fichiers n’ont pas pu être lus : leur contenu manque ci-dessous.</p>
+          <ul>
+            {v.illisibles.map((f) => (
+              <li key={f}>
+                <Donnee>{f}</Donnee>
+              </li>
+            ))}
+          </ul>
+        </Alerte>
+      )}
+
+      <section aria-labelledby="titre-attention" className="carte flex flex-col gap-2">
+        <h2 id="titre-attention">Points d’attention</h2>
+        {v.attention.length === 0 ? (
+          <p>Aucun dans ce que l’application a pu lire.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {v.attention.map((a, i) => (
+              <li key={i}>
+                <Alerte ton="attention">{phrase(a)}</Alerte>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <Rubrique titre="Skills" nombre={v.skills.length} aide="Des savoir-faire que l’assistant charge quand il en a besoin. Ceux qu’apporte une extension sont comptés avec elle.">
+        {v.skills.map((s) => (
+          <Ligne key={`${s.portee}-${s.nom}`} nom={<Donnee>{s.nom}</Donnee>} detail={s.description && <Donnee>{s.description}</Donnee>}>
+            <Pastille>{PORTEES[s.portee]}</Pastille>
+            {s.pose && <Pastille ton="info">Installé par SkillManagement</Pastille>}
+            {s.masque && <Pastille ton="attention">Remplacé par un autre</Pastille>}
+            {SOMMEILS[s.sommeil] && <Pastille>{SOMMEILS[s.sommeil]}</Pastille>}
+          </Ligne>
+        ))}
+      </Rubrique>
+
+      <Rubrique
+        titre="Extensions"
+        nombre={v.extensions.length}
+        aide={`Des ensembles prêts à l’emploi : skills, connexions et automatismes.${v.extensionsPartielles ? ' Liste partielle : les extensions de votre compte claude.ai n’ont pas pu être lues.' : ''}`}
+      >
+        {v.extensions.map((e) => (
+          <Ligne
+            key={`${e.nom}@${e.marche}`}
+            nom={<Donnee>{e.nom}</Donnee>}
+            detail={[e.marche === 'builtin' ? 'Fournie avec Claude Code' : null, e.skills > 0 ? pluriel(e.skills, 'skill', 'skills') : null, e.connexions > 0 ? pluriel(e.connexions, 'connexion', 'connexions') : null].filter(Boolean).join(', ')}
+          >
+            <Pastille>{PORTEES[e.portee]}</Pastille>
+            <Pastille ton={e.active ? 'ok' : 'neutre'}>{e.active ? 'Activée' : 'Désactivée'}</Pastille>
+          </Ligne>
+        ))}
+      </Rubrique>
+
+      <Rubrique titre="Connexions à des services" nombre={v.connexions.length} aide="Elles permettent à l’assistant d’agir dans d’autres outils. Celles apportées par une extension sont comptées avec elle ; celles de votre compte claude.ai n’apparaissent pas ici.">
+        {v.connexions.map((c) => (
+          <Ligne
+            key={`${c.portee}-${c.nom}`}
+            nom={<Donnee>{c.nom}</Donnee>}
+            detail={
+              <>
+                {c.genre === 'en-ligne' ? 'Service en ligne : ' : 'Programme de l’ordinateur : '}
+                <Donnee>{c.cible}</Donnee>
+              </>
+            }
+          >
+            <Pastille>{PORTEES[c.portee]}</Pastille>
+            {c.remplacee ? <Pastille>Remplacée dans ce dossier</Pastille> : <Pastille ton={ETATS[c.etat].ton}>{ETATS[c.etat].libelle}</Pastille>}
+          </Ligne>
+        ))}
+      </Rubrique>
+
+      <Rubrique titre="Consignes" nombre={v.consignes.length} aide="Des textes que l’assistant relit à chaque session.">
+        {v.consignes.map((c) => (
+          <Ligne key={`${c.portee}-${c.chemin}`} nom={<Donnee>{c.chemin}</Donnee>} detail={pluriel(c.lignes, 'ligne', 'lignes')}>
+            <Pastille>{PORTEES[c.portee]}</Pastille>
+          </Ligne>
+        ))}
+      </Rubrique>
+
+      <Rubrique titre="Protections" nombre={v.protections.length} aide={`Ce que l’assistant n’a pas le droit de faire. Actions autorisées d’avance : ${v.autorisations}.`}>
+        {v.protections.map((p, i) => (
+          <Ligne key={i} nom={<Donnee>{p.regle}</Donnee>}>
+            <Pastille>{PORTEES[p.portee]}</Pastille>
+          </Ligne>
+        ))}
+      </Rubrique>
+
+      <Rubrique
+        titre="Automatismes"
+        nombre={v.automatismes.reduce((n, a) => n + a.nombre, 0)}
+        aide={`Des programmes lancés tout seuls à certains moments. Ceux qu’apporte une extension ne sont pas détaillés ici.${v.barreEtat ? ' Une barre d’état personnalisée est aussi réglée (visible en terminal seulement).' : ''}`}
+      >
+        {v.automatismes.map((a) => (
+          <Ligne key={`${a.portee}-${a.evenement}`} nom={<Donnee>{a.evenement}</Donnee>} detail={pluriel(a.nombre, 'programme', 'programmes')}>
+            <Pastille>{PORTEES[a.portee]}</Pastille>
+          </Ligne>
+        ))}
+      </Rubrique>
+
+      <Rubrique titre="Outils de l’ordinateur" nombre={v.outils.filter((o) => o.present).length} aide="Ceux que l’application sait reconnaître, parmi les plus courants avec un assistant.">
+        {v.outils
+          .filter((o) => o.present)
+          .map((o) => (
+            <Ligne key={o.nom} nom={<Donnee>{o.nom}</Donnee>} detail={OUTILS[o.nom]} />
+          ))}
+      </Rubrique>
+
+      {v.application.presente && (
+        <Rubrique titre="Application Claude (discussion)" nombre={v.application.connexions.length} aide="Les connexions réglées pour la discussion dans l’application Claude.">
+          {v.application.connexions.map((c) => (
+            <Ligne key={c.nom} nom={<Donnee>{c.nom}</Donnee>} detail={<Donnee>{c.cible}</Donnee>}>
+              {c.cleEnClair && <Pastille ton="attention">Clé écrite en clair</Pastille>}
+            </Ligne>
+          ))}
+        </Rubrique>
+      )}
+    </div>
+  )
+}
+
+export function EtatDesLieux() {
+  const [dossier, setDossier] = useState<DossierInventaire>('aucun')
+  const [choisi, setChoisi] = useState(false)
+  const [erreurChoix, setErreurChoix] = useState<string | null>(null)
+  const projets = useDonnees('projets.liste', {})
+  const releve = useDonnees('inventaire.lire', { dossier })
+
+  const avecDossier = (projets.donnees ?? []).filter((c) => c.projet.dossiers['claude-code'])
+  const valeur = typeof dossier === 'string' ? dossier : dossier.projetId
+
+  const choisirDossier = async () => {
+    setErreurChoix(null)
+    try {
+      if (!(await appeler('inventaire.choisirDossier'))) return
+      setChoisi(true)
+      setDossier('choisi')
+      // Le même choix « dossier choisi » peut désigner un autre dossier : on relit dans tous les cas
+      releve.recharger()
+    } catch (e) {
+      setErreurChoix(messageErreur(e))
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <header>
+        <h1>État des lieux</h1>
+        <p className="text-doux">Ce qui est installé pour votre assistant. Cet écran lit seulement : il ne modifie rien et ne démarre rien d’autre.</p>
+      </header>
+
+      <div className="flex flex-wrap items-end gap-3">
+        <Champ libelle="Dossier examiné">
+          {(c) => (
+            <select
+              {...c}
+              className="champ min-w-72"
+              value={valeur}
+              onChange={(e) => setDossier(e.target.value === 'aucun' || e.target.value === 'choisi' ? e.target.value : { projetId: e.target.value })}
+            >
+              <option value="aucun">Aucun : seulement ce qui vaut pour tous vos projets</option>
+              {choisi && <option value="choisi">Le dossier que vous avez choisi</option>}
+              {avecDossier.map((p) => (
+                <option key={p.projet.id} value={p.projet.id}>
+                  {p.projet.nom}
+                </option>
+              ))}
+            </select>
+          )}
+        </Champ>
+        <Btn onClick={() => void choisirDossier()}>Choisir un dossier…</Btn>
+        <Btn ton="discret" onClick={releve.recharger}>
+          Relire
+        </Btn>
+      </div>
+
+      {(erreurChoix ?? releve.erreur) && (
+        <Alerte ton="erreur" annonce>
+          {erreurChoix ?? releve.erreur}
+        </Alerte>
+      )}
+
+      <p role="status" className="text-sm text-doux">
+        {releve.donnees && !releve.chargement ? (
+          <>
+            Relevé du {dateCourte(releve.donnees.luLe)}
+            {releve.donnees.dossier && (
+              <>
+                {' '}
+                pour <Donnee>{releve.donnees.dossier}</Donnee>
+              </>
+            )}
+            .
+          </>
+        ) : (
+          ''
+        )}
+      </p>
+
+      {releve.chargement ? <Chargement texte="Lecture en cours…" /> : releve.donnees && !releve.erreur && <Releve v={releve.donnees} />}
+    </div>
+  )
+}

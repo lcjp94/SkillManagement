@@ -61,7 +61,7 @@ L'assistant est **guidé et sans IA** : questions à choix, moteur explicable (e
 | Outil en ligne de commande (`gh`…) | poste | `winget` ou `npm` | même voie | **jamais retiré s'il était déjà là** ; la connexion au compte reste faite par la personne |
 | Consigne (`CLAUDE.md`, `.claude/rules`) | partout, projet, local | blocs balisés (existant) | retrait du bloc | |
 | Garde-fou (règle de refus, ex. lire `.env`) | partout, projet, local | ajout dans les réglages | retrait de la seule règle ajoutée | règles de **refus** uniquement, jamais d'autorisation |
-| Barre d'état (mesure en direct) | partout | ajout, **en conservant celle qui existe** | restauration de l'ancienne | terminal ; comportement dans l'application de bureau à vérifier |
+| Barre d'état (mesure en direct) | partout | ajout, **en conservant celle qui existe** | restauration de l'ancienne | terminal seulement : elle ne s'affiche pas dans l'application de bureau (constaté) |
 
 **Registre d'installation** (évolution des manifestes actuels) : pour chaque élément, l'état d'avant, l'action, la vérification et l'action inverse. Trois règles : ce qui existait avant n'est pas « à nous » ; ce qui a été modifié à la main est conservé et signalé ; un fichier de réglages partagé avec d'autres outils n'est jamais remplacé, seules nos clés sont ajoutées ou retirées.
 
@@ -123,7 +123,7 @@ Durées en jours de travail : estimations, à recaler après R2.
 | Jalon | Contenu | Critère de sortie | Jours |
 |---|---|---|---|
 | R0 · Vérifications | Les points du § 12 ; essais réels d'installation et de retrait dans un dossier de configuration jetable | Tableau « élément → installer, vérifier, retirer » prouvé | 3 à 5 |
-| R1 · État des lieux | Inventaire en lecture seule | Correspond à `claude mcp list` et `claude plugin list` | 4 à 6 |
+| R1 · État des lieux (**fait**, voir `ETAT-DES-LIEUX.md`) | Inventaire en lecture seule | Correspond à `claude mcp list` et `claude plugin list` | 4 à 6 |
 | R2 · Tableau de bord | Lecture des journaux, historique, écran | Totaux recoupés avec `ccusage` et `/usage` | 6 à 9 |
 | R3 · Socle d'installation | Registre, retour arrière, skills partout/projet, sommeil, plugins | Aller-retour : état initial retrouvé | 7 à 10 |
 | R4 · Serveurs MCP | Trois portées, connexion, retrait complet | Idem, avec vérification « le serveur répond » | 6 à 9 |

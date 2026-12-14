@@ -1,0 +1,93 @@
+// Où se trouvent Claude Code et l'application Claude sur ce poste. Constats : docs/R0-VERIFICATIONS.md.
+import { readdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { existe } from './lecture'
+import { trouverExecutable, type Lancer } from './processus'
+
+export interface Poste {
+  accueil: string
+  /** Réglages, skills et plugins de Claude Code (~/.claude, ou CLAUDE_CONFIG_DIR). */
+  dossierClaude: string
+  /** ~/.claude.json : connexions « partout » et « ce dossier, vous seul ». */
+  fichierClaude: string
+  appData: string
+  localAppData: string
+  path: string
+}
+
+export function posteReel(accueil: string, env: NodeJS.ProcessEnv = process.env): Poste {
+  const config = env['CLAUDE_CONFIG_DIR']
+  return {
+    accueil,
+    dossierClaude: config || join(accueil, '.claude'),
+    fichierClaude: config ? join(config, '.claude.json') : join(accueil, '.claude.json'),
+    appData: env['APPDATA'] || join(accueil, 'AppData', 'Roaming'),
+    localAppData: env['LOCALAPPDATA'] || join(accueil, 'AppData', 'Local'),
+    path: env['PATH'] || env['Path'] || ''
+  }
+}
+
+const sousDossiers = async (dossier: string): Promise<string[]> => {
+  try {
+    return (await readdir(dossier, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Dossier de données de l'application Claude, ou null. Installée en paquet Windows, elle les range sous
+ * « Claude-Data » et non sous %APPDATA%, contrairement à sa documentation : les deux sont essayés, dans cet ordre.
+ */
+export async function dossierApplicationClaude(poste: Poste): Promise<string | null> {
+  const deplaces = join(poste.localAppData, 'Claude-Data')
+  const candidats = [...(await sousDossiers(deplaces)).map((n) => join(deplaces, n)), join(poste.appData, 'Claude')]
+  for (const dossier of candidats) {
+    if ((await existe(join(dossier, 'claude_desktop_config.json'))) || (await existe(join(dossier, 'claude-code')))) return dossier
+  }
+  return null
+}
+
+export interface ClaudeCodeTrouve {
+  /** « commande » : installé pour le terminal ; « application » : embarqué dans l'application Claude. */
+  origine: 'commande' | 'application'
+  chemin: string
+  version: string | null
+}
+
+const VERSION = /(\d+\.\d+\.\d+)/
+const parVersion = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true })
+
+async function embarque(dossierApp: string): Promise<ClaudeCodeTrouve | null> {
+  const base = join(dossierApp, 'claude-code')
+  for (const version of (await sousDossiers(base)).filter((n) => VERSION.test(n)).sort(parVersion).reverse()) {
+    for (const dossier of [join(base, version), ...(await sousDossiers(join(base, version))).map((n) => join(base, version, n))]) {
+      const chemin = join(dossier, 'claude.exe')
+      if (await existe(chemin)) return { origine: 'application', chemin, version: VERSION.exec(version)![1]! }
+    }
+  }
+  return null
+}
+
+/** Les Claude Code présents : la commande d'abord. Les deux peuvent coexister avec des versions différentes. */
+export async function trouverClaude(poste: Poste, lancer: Lancer): Promise<ClaudeCodeTrouve[]> {
+  const trouves: ClaudeCodeTrouve[] = []
+  const commande = await trouverExecutable('claude', poste.path, 'win32', ['.exe'])
+  if (commande) {
+    let version: string | null = null
+    try {
+      const r = await lancer(commande, ['--version'], { timeoutMs: 15_000, env: envClaude() })
+      version = VERSION.exec(r.stdout)?.[1] ?? null
+    } catch {
+      version = null
+    }
+    trouves.push({ origine: 'commande', chemin: commande, version })
+  }
+  const app = await dossierApplicationClaude(poste)
+  const integre = app ? await embarque(app) : null
+  if (integre) trouves.push(integre)
+  return trouves
+}
+
+/** Lire ne doit ni mettre Claude Code à jour ni envoyer de mesures. */
+export const envClaude = (): NodeJS.ProcessEnv => ({ ...process.env, DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' })

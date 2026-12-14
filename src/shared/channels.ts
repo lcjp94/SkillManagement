@@ -3,6 +3,8 @@
 // Un test vérifie que cette liste est exactement celle de CONTRAT (src/shared/contrat.ts).
 export const CANAUX = [
   'app.info',
+  'inventaire.lire',
+  'inventaire.choisirDossier',
   'referentiels.get',
   'reglages.get',
   'reglages.set',

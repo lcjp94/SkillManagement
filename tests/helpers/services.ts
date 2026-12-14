@@ -2,7 +2,9 @@
 import { join } from 'node:path'
 import { CoffreCles, type Chiffrement } from '../../src/main/ai/coffre'
 import { Redactions } from '../../src/main/ai/redactions'
-import { SkillSpector, type Lancer } from '../../src/main/securite/skillspector'
+import { posteReel } from '../../src/main/fs/claude-code'
+import type { Lancer } from '../../src/main/fs/processus'
+import { SkillSpector } from '../../src/main/securite/skillspector'
 import { Sources, type ConfigSources } from '../../src/main/sources/github'
 import { getCatalogue } from '../../src/shared/data'
 import { ReglagesStockesSchema, type ReglagesStockes } from '../../src/shared/schemas/reglages'
@@ -30,6 +32,8 @@ export interface OptionsBanc {
   sources?: Partial<ConfigSources>
   chiffrement?: Chiffrement
   miseAJour?: Services['miseAJour']
+  /** Faux lanceur de Claude Code ; sans lui, aucun programme n'est exécuté. */
+  lancer?: Lancer
 }
 
 export async function creerBancServices(options: OptionsBanc = {}): Promise<BancServices> {
@@ -74,6 +78,9 @@ export async function creerBancServices(options: OptionsBanc = {}): Promise<Banc
     reseau: { resolveur: async (hote) => (hote === 'localhost' ? ['127.0.0.1'] : ['93.184.216.34']) },
     skillspector,
     miseAJour: options.miseAJour ?? { etat: () => ({ statut: 'inactive' }), verifier: async () => ({ statut: 'inactive' }), telecharger: async () => undefined, installer: async () => undefined },
+    poste: posteReel(banc.home, { PATH: join(banc.home, 'bin') }),
+    lancer: options.lancer ?? (async () => ({ code: 1, stdout: '' })),
+    dossierInventaire: { chemin: null },
     sources: new Sources({ apiBase: 'http://localhost:1/api', rawBase: 'http://localhost:1/raw', ...options.sources })
   }
   return { ...banc, s, ecrans }

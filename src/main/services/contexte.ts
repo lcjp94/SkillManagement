@@ -5,7 +5,9 @@ import { DISPOSITIONS } from '../core/layouts'
 import { LIBELLE_OBJECTIF } from '../core/onboarding'
 import type { ResultatScan, StatutScan } from '../core/scan'
 import { GABARITS } from '../core/tree'
+import type { Poste } from '../fs/claude-code'
 import type { ContexteDisque } from '../fs/contexte'
+import type { Lancer } from '../fs/processus'
 import type { JsonStore } from '../store/json-store'
 import type { Catalogue } from '@shared/data'
 import type { Referentiels, SkillVue, AppInfo, MiseAJourVue } from '@shared/contrat'
@@ -58,6 +60,11 @@ export interface Services {
   skillspector: SkillSpector
   sources: Sources
   miseAJour: MiseAJour
+  /** Où Claude Code et l'application Claude rangent leurs fichiers (remplacé dans les tests). */
+  poste: Poste
+  lancer: Lancer
+  /** Dossier choisi pour l'état des lieux ; gardé ici pour que l'interface n'envoie jamais de chemin. */
+  dossierInventaire: { chemin: string | null }
 }
 
 export const identifiant = (): string => randomUUID()

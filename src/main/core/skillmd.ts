@@ -8,6 +8,8 @@ export interface SkillLu {
   description: string | null
   /** Corps du skill, sans l'en-tête. */
   corps: string
+  /** Présent et vrai quand l'assistant ne le lance jamais de lui-même (« disable-model-invocation »). */
+  surDemande?: boolean
 }
 
 const ENTETE_MAX = 8_000
@@ -29,7 +31,8 @@ export function lireSkillMd(texte: string): SkillLu {
     const valeur = (meta as Record<string, unknown> | null)?.[cle]
     return typeof valeur === 'string' && valeur.trim() !== '' ? valeur.replace(/\s+/g, ' ').trim() : null
   }
-  return { name: lire('name'), description: lire('description'), corps }
+  const surDemande = (meta as Record<string, unknown> | null)?.['disable-model-invocation'] === true
+  return { name: lire('name'), description: lire('description'), corps, ...(surDemande ? { surDemande } : {}) }
 }
 
 /** Identifiant utilisable comme nom de dossier : minuscules, chiffres, tirets, 64 caractères au plus. */

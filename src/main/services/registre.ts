@@ -42,6 +42,7 @@ import {
   terminerOnboarding
 } from './projets'
 import { bibliotheque } from './catalogue'
+import { choisirDossierInventaire, lireInventaire } from './inventaire'
 
 /** Préfixe des messages destinés à la personne : le reste des erreurs ne traverse jamais l'IPC. */
 export const MARQUE_MESSAGE = 'SM|'
@@ -54,6 +55,8 @@ type Registre = { [C in Canal]: Implementation<C> }
 
 export const REGISTRE: Registre = {
   'app.info': (s) => s.info,
+  'inventaire.lire': (s, e) => lireInventaire(s, e.dossier),
+  'inventaire.choisirDossier': (s) => choisirDossierInventaire(s),
   'referentiels.get': (s) => referentiels(s),
   'reglages.get': (s) => ({ theme: s.reglages.get().theme }),
   'reglages.set': async (s, e) => {
