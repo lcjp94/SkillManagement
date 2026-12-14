@@ -1,0 +1,251 @@
+// Essais réels d'installation et de retrait avec Claude Code, dans un dossier de configuration jetable.
+// Usage : node scripts/essai-claude.mjs [chemin\vers\claude.exe]
+// Rien n'est téléchargé : serveur, plugin et paquet d'essai sont fabriqués sur place. Aucun compte n'est connecté,
+// et l'adresse de l'API est un port fermé : aucun jeton ne peut être dépensé. Windows uniquement.
+import { execFile, spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
+import { delimiter, dirname, join } from 'node:path'
+import { createInterface } from 'node:readline'
+
+const MARQUE = 'sm-essai'
+const claude = process.argv[2] ?? (process.env.PATH ?? '').split(delimiter).map((d) => join(d, 'claude.exe')).find(existsSync)
+if (!claude) throw new Error('claude.exe introuvable : indiquez son chemin en argument.')
+
+// Le nom du dossier ne contient pas la marque : Claude Code enregistre les chemins, la recherche de restes serait faussée
+const racine = await mkdtemp(join(tmpdir(), 'jetable-'))
+const config = join(racine, 'config')
+const projet = join(racine, 'projet')
+const maison = join(racine, 'maison')
+
+// Environnement isolé : aucune variable CLAUDE_* ou ANTHROPIC_* de la session en cours n'est transmise
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC)/i.test(k)))
+Object.assign(env, {
+  CLAUDE_CONFIG_DIR: config,
+  USERPROFILE: maison,
+  HOME: maison,
+  APPDATA: join(maison, 'AppData', 'Roaming'),
+  LOCALAPPDATA: join(maison, 'AppData', 'Local'),
+  npm_config_cache: join(racine, 'cache-npm'),
+  ANTHROPIC_BASE_URL: 'http://127.0.0.1:9',
+  DISABLE_AUTOUPDATER: '1',
+  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+})
+
+function lancer(programme, args, { entree, cwd = projet, delai = 90_000 } = {}) {
+  return new Promise((fin) => {
+    const enfant = execFile(programme, args, { env, cwd, timeout: delai, windowsHide: true }, (erreur, sortie, erreurs) =>
+      fin({ code: erreur ? (erreur.code ?? 1) : 0, sortie: `${sortie}${erreurs}`.trim() })
+    )
+    enfant.stdin?.end(entree ?? '')
+  })
+}
+const cc = (...args) => lancer(claude, args)
+
+const resultats = []
+function noter(sujet, question, reussi, detail = '') {
+  resultats.push({ sujet, question, reussi })
+  console.log(`${reussi ? 'OUI ' : 'NON '} [${sujet}] ${question}${detail ? `\n      ${detail.replaceAll(racine, '<essai>').replaceAll('\n', '\n      ')}` : ''}`)
+}
+
+async function json(chemin) {
+  try {
+    return JSON.parse(await readFile(chemin, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+/** Fichiers du dossier d'essai dont le contenu cite ce texte. */
+async function citant(texte, dossier = racine) {
+  const trouves = []
+  for (const e of await readdir(dossier, { withFileTypes: true, recursive: true })) {
+    if (!e.isFile()) continue
+    const chemin = join(e.parentPath, e.name)
+    if (chemin.includes(`${join(racine, 'sources')}`) || chemin.includes('cache-npm')) continue
+    if ((await readFile(chemin, 'utf8').catch(() => '')).includes(texte)) trouves.push(chemin.slice(racine.length + 1))
+  }
+  return trouves
+}
+
+async function ecrire(chemin, contenu) {
+  await mkdir(dirname(chemin), { recursive: true })
+  await writeFile(chemin, typeof contenu === 'string' ? contenu : JSON.stringify(contenu, null, 2))
+}
+
+// --- Matériel d'essai -------------------------------------------------------------------------------------------------
+
+// Un serveur MCP minimal : il répond à la prise de contact et annonce un outil
+const SERVEUR = `#!/usr/bin/env node
+import { createInterface } from 'node:readline'
+createInterface({ input: process.stdin }).on('line', (ligne) => {
+  const m = JSON.parse(ligne)
+  if (m.id === undefined) return
+  const result =
+    m.method === 'initialize'
+      ? { protocolVersion: m.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: '${MARQUE}', version: '1.0.0' } }
+      : m.method === 'tools/list'
+        ? { tools: [{ name: 'bonjour', description: 'Essai', inputSchema: { type: 'object' } }] }
+        : {}
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }) + '\\n')
+})
+`
+const sources = join(racine, 'sources')
+const serveur = join(sources, 'serveur.mjs')
+const paquet = join(sources, 'paquet')
+const marche = join(sources, 'marche')
+await ecrire(serveur, SERVEUR)
+await ecrire(join(paquet, 'package.json'), { name: `${MARQUE}-paquet`, version: '1.0.0', bin: { [`${MARQUE}-paquet`]: 'serveur.mjs' } })
+await ecrire(join(paquet, 'serveur.mjs'), SERVEUR)
+await ecrire(join(marche, '.claude-plugin', 'marketplace.json'), {
+  name: `${MARQUE}-marche`,
+  owner: { name: 'essai' },
+  plugins: [{ name: `${MARQUE}-plugin`, source: `./${MARQUE}-plugin`, description: 'Plugin d’essai' }]
+})
+await ecrire(join(marche, `${MARQUE}-plugin`, '.claude-plugin', 'plugin.json'), { name: `${MARQUE}-plugin`, version: '1.0.0', description: 'Plugin d’essai' })
+await ecrire(join(marche, `${MARQUE}-plugin`, 'skills', 'saluer', 'SKILL.md'), '---\nname: saluer\ndescription: "Dire bonjour, pour un essai."\n---\n\nDites bonjour.\n')
+for (const d of [config, projet, maison]) await mkdir(d, { recursive: true })
+
+// --- Essais -----------------------------------------------------------------------------------------------------------
+
+try {
+  console.log(`claude : ${(await cc('--version')).sortie}`)
+
+  // Serveurs MCP, les trois portées
+  const registre = join(config, '.claude.json')
+  for (const [portee, nom] of [['user', `${MARQUE}-partout`], ['local', `${MARQUE}-ici`], ['project', `${MARQUE}-equipe`]]) {
+    const r = await cc('mcp', 'add', '--scope', portee, nom, '--', 'node', serveur)
+    noter('MCP', `ajout en portée ${portee}`, r.code === 0, `écrit dans : ${(await citant(nom)).join(', ')}`)
+  }
+  let liste = (await cc('mcp', 'list')).sortie
+  noter('MCP', 'la liste prouve que le serveur « ce projet » répond', new RegExp(`${MARQUE}-ici.*Connected`).test(liste), liste)
+  // Selon la version, un serveur « partout » n'est pas démarré tant que la personne n'a pas approuvé le dossier
+  const partout = liste.split('\n').find((l) => l.startsWith(`${MARQUE}-partout`)) ?? ''
+  noter('MCP', 'le serveur « partout » est soit vérifié, soit annoncé non vérifié', /Connected|Not checked \(folder not trusted/.test(partout), partout)
+  noter('MCP', 'le serveur d’équipe attend une approbation', new RegExp(`${MARQUE}-equipe.*Pending`).test(liste))
+
+  const avecVariable = { type: 'stdio', command: 'node', args: [serveur], env: { CLE: '${SM_ESSAI_CLE}' } }
+  let r = await lancer(claude, ['mcp', 'add-json', '--scope', 'user', `${MARQUE}-json`, '-'], { entree: JSON.stringify(avecVariable) })
+  noter('MCP', 'ajout par l’entrée standard, sans secret en argument', r.code === 0, r.sortie)
+  noter('MCP', 'la référence de variable est conservée telle quelle', (await readFile(registre, 'utf8').catch(() => '')).includes('${SM_ESSAI_CLE}'))
+
+  r = await cc('mcp', 'add', '--scope', 'user', `${MARQUE}-partout`, '--', 'node', serveur)
+  noter('MCP', 'un nom déjà pris est refusé (rien n’est écrasé)', r.code !== 0, r.sortie)
+
+  // Faut-il « cmd /c » devant npx sous Windows ? Paquet local, sans réseau
+  await cc('mcp', 'add', '--scope', 'local', `${MARQUE}-npx`, '--', 'npx', '-y', '--offline', paquet)
+  await cc('mcp', 'add', '--scope', 'local', `${MARQUE}-cmd`, '--', 'cmd', '/c', 'npx', '-y', '--offline', paquet)
+  liste = (await cc('mcp', 'list')).sortie
+  noter('npx', 'fonctionne sans cmd /c', new RegExp(`${MARQUE}-npx.*Connected`).test(liste), liste.split('\n').filter((l) => /-npx|-cmd/.test(l)).join('\n'))
+  noter('npx', 'fonctionne avec cmd /c', new RegExp(`${MARQUE}-cmd.*Connected`).test(liste))
+
+  // Mise en sommeil pour un seul projet : aucune commande ne le fait, on écrit la liste que le menu /mcp écrit
+  const origine = await readFile(registre, 'utf8')
+  const modifie = JSON.parse(origine)
+  const cle = Object.keys(modifie.projects ?? {}).find((c) => c.replaceAll('\\', '/').endsWith('/projet'))
+  if (cle) modifie.projects[cle].disabledMcpServers = [`${MARQUE}-partout`]
+  await ecrire(registre, modifie)
+  liste = (await cc('mcp', 'list')).sortie
+  const ligne = liste.split('\n').find((l) => l.startsWith(`${MARQUE}-partout`)) ?? '(absent de la liste)'
+  noter('MCP', 'un serveur « partout » peut être mis en sommeil dans un seul projet', cle !== undefined && !/Connected/.test(ligne), ligne)
+  await writeFile(registre, origine)
+
+  for (const [nom, portee] of [['partout', 'user'], ['ici', 'local'], ['equipe', 'project'], ['json', 'user'], ['npx', 'local'], ['cmd', 'local']])
+    await cc('mcp', 'remove', `${MARQUE}-${nom}`, '--scope', portee)
+  const restes = (await citant(`${MARQUE}-`, config)).concat(await citant(`${MARQUE}-`, projet))
+  noter('MCP', 'après retrait, aucun serveur d’essai ne subsiste dans la configuration', restes.length === 0, restes.join(', '))
+  noter('MCP', 'le retrait laisse un .mcp.json vide dans le projet', existsSync(join(projet, '.mcp.json')), JSON.stringify(await json(join(projet, '.mcp.json'))))
+
+  // Plugins
+  const reglages = join(config, 'settings.json')
+  const avant = await json(reglages)
+  r = await cc('plugin', 'marketplace', 'add', marche)
+  noter('Plugin', 'ajout d’une place de marché locale', r.code === 0, r.sortie)
+  const id = `${MARQUE}-plugin@${MARQUE}-marche`
+  r = await cc('plugin', 'install', id, '--scope', 'user', '--json')
+  noter('Plugin', 'installation pour tous les projets', r.code === 0, r.sortie.split('\n').at(-1))
+  r = await cc('plugin', 'list', '--json')
+  noter('Plugin', 'la liste JSON le montre, avec portée et état', r.sortie.includes(id), r.sortie)
+  r = await cc('plugin', 'details', `${MARQUE}-plugin`)
+  noter('Plugin', 'le coût en contexte est estimé', /token/i.test(r.sortie), r.sortie)
+
+  // Ce que Claude Code charge réellement au démarrage, lu sans compte connecté
+  await ecrire(join(config, 'skills', `${MARQUE}-skill`, 'SKILL.md'), `---\nname: ${MARQUE}-skill\ndescription: "Skill d’essai."\n---\n\nEssai.\n`)
+  const demarrage = () =>
+    new Promise((fin) => {
+      const enfant = spawn(claude, ['-p', 'essai', '--output-format', 'stream-json', '--verbose', '--max-turns', '1'], { env, cwd: projet, windowsHide: true })
+      const minuteur = setTimeout(() => enfant.kill(), 60_000)
+      let trouve = null
+      enfant.stdin.end()
+      createInterface({ input: enfant.stdout }).on('line', (ligne) => {
+        let m
+        try {
+          m = JSON.parse(ligne)
+        } catch {
+          return
+        }
+        if (m.type === 'system' && m.subtype === 'init') {
+          trouve = m
+          enfant.kill()
+        }
+      })
+      enfant.on('close', () => {
+        clearTimeout(minuteur)
+        fin(trouve)
+      })
+    })
+  let init = await demarrage()
+  noter('Démarrage', 'la liste de ce qui est chargé est lisible sans compte ni jeton', init !== null)
+  if (init) {
+    noter('Skill', 'le skill personnel est chargé', (init.skills ?? []).includes(`${MARQUE}-skill`))
+    noter('Plugin', 'le skill du plugin est chargé', JSON.stringify(init.skills ?? []).includes('saluer'), JSON.stringify(init.plugins?.map((p) => p.name)))
+    const garde = (await json(reglages)) ?? {}
+    await ecrire(reglages, { ...garde, skillOverrides: { [`${MARQUE}-skill`]: 'off' } })
+    init = await demarrage()
+    noter('Skill', 'mis en sommeil (skillOverrides « off »), il n’est plus chargé', init !== null && !(init.skills ?? []).includes(`${MARQUE}-skill`))
+    await ecrire(reglages, garde)
+  }
+
+  r = await cc('plugin', 'disable', id, '--scope', 'user', '--json')
+  noter('Plugin', 'désactivation sans désinstaller', r.code === 0, r.sortie.split('\n').at(-1))
+  r = await cc('plugin', 'uninstall', id, '--scope', 'user', '--json', '-y')
+  noter('Plugin', 'désinstallation', r.code === 0, r.sortie.split('\n').at(-1))
+  r = await cc('plugin', 'marketplace', 'remove', `${MARQUE}-marche`)
+  noter('Plugin', 'retrait de la place de marché', r.code === 0, r.sortie)
+  const apres = await json(reglages)
+  noter('Plugin', 'le retrait laisse deux clés vides dans les réglages', JSON.stringify(apres) === '{"enabledPlugins":{},"extraKnownMarketplaces":{}}', `avant : ${JSON.stringify(avant)}\naprès : ${JSON.stringify(apres)}`)
+  const caches = (await readdir(join(config, 'plugins'), { recursive: true }).catch(() => [])).filter((f) => f.includes(MARQUE))
+  noter('Plugin', 'des fichiers restent en cache, marqués orphelins', caches.some((f) => f.endsWith('.orphaned_at')), caches.slice(-2).join(', '))
+
+  r = await cc('plugin', 'install', id, '--scope', 'project', '--json')
+  noter('Plugin', 'installation refusée une fois la place de marché retirée', r.code !== 0, r.sortie.split('\n').at(-1))
+  await cc('plugin', 'marketplace', 'add', marche)
+  r = await cc('plugin', 'install', id, '--scope', 'project', '--json')
+  noter('Plugin', 'installation pour un seul projet', r.code === 0, `écrit dans : ${(await citant(id, projet)).join(', ')}`)
+  await cc('plugin', 'uninstall', id, '--scope', 'project', '--json', '-y')
+  await cc('plugin', 'marketplace', 'remove', `${MARQUE}-marche`)
+  noter('Plugin', 'le retrait laisse des réglages vides dans le projet', existsSync(join(projet, '.claude', 'settings.json')), JSON.stringify(await json(join(projet, '.claude', 'settings.json'))))
+
+  // Outil en ligne de commande par npm, dans un préfixe jetable
+  const npm = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')
+  const prefixe = join(racine, 'prefixe')
+  const commande = join(prefixe, `${MARQUE}-paquet.cmd`)
+  r = await lancer(process.execPath, [npm, 'install', '-g', '--offline', '--install-links', '--prefix', prefixe, paquet])
+  noter('Outil', 'installation npm', r.code === 0 && existsSync(commande), r.sortie)
+  r = await lancer(process.execPath, [npm, 'uninstall', '-g', '--prefix', prefixe, `${MARQUE}-paquet`])
+  noter('Outil', 'désinstallation npm', r.code === 0 && !existsSync(commande), r.sortie)
+
+  // Rien ne doit avoir touché la vraie configuration
+  for (const f of [join(homedir(), '.claude.json'), join(homedir(), '.claude', 'settings.json')]) {
+    const contenu = await readFile(f, 'utf8').catch(() => '')
+    noter('Isolement', `${f.slice(homedir().length + 1)} réel intact`, !contenu.includes(`${MARQUE}-`))
+  }
+} finally {
+  await rm(racine, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
+}
+
+const reussis = resultats.filter((r) => r.reussi).length
+console.log(`\n${reussis} OUI sur ${resultats.length}`)
+// Un NON signale un comportement différent de celui sur lequel l'application compte
+process.exitCode = reussis === resultats.length ? 0 : 1

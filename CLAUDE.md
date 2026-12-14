@@ -10,6 +10,13 @@ Version du dossier : 26 octobre 2026. Auteur : session Claude Code précédente,
 
 ## 1. Mission
 
+> **Décision du 14 décembre 2026 (porteur du projet) : refonte en assistant de configuration pour Claude et Claude Code.** Voir `docs/PLAN-REFONTE.md` (cible, jalons R0 à R8) et `docs/R0-VERIFICATIONS.md` (ce qui est prouvé). En cas de divergence avec la suite de ce fichier, **le plan de refonte prévaut**. Ce qui change :
+> - l'application gère des **éléments** (skill, plugin, serveur MCP, outil en ligne de commande, consigne, garde-fou), et plus seulement des skills ; elle installe et retire tout ce qu'elle pose, sans toucher à ce qui existait avant ;
+> - la **mesure de consommation** est autorisée pour Claude Code, à partir de ce qu'il enregistre sur le poste, avec l'accord de la personne ; chaque chiffre vient d'une mesure réelle, avec sa source et sa date, sinon « indisponible » (jamais zéro) ; la discussion dans l'application Claude n'est pas mesurée ;
+> - l'assistant est **guidé, sans IA** ;
+> - les autres assistants (Copilot, Cursor…) restent pris en charge pour les skills, sans nouveau développement ;
+> - premiers jalons en lecture seule : état des lieux, puis tableau de bord.
+
 Construire **SkillManagement** : une application de bureau **autonome, mono-utilisateur, universelle (Windows, macOS, Linux)** qui sert à **gérer des skills** d'assistants IA, organisés **par projet**.
 
 Une personne (développeuse ou non : juriste, enseignant, RH, marketeur…) :
@@ -20,7 +27,7 @@ Une personne (développeuse ou non : juriste, enseignant, RH, marketeur…) :
 5. **retrouve, modifie, duplique et réapplique** ce projet plus tard, ailleurs ou pour un autre assistant ;
 6. peut **retirer** tout ou partie de ce qui a été installé, sans jamais perdre un fichier qui ne vient pas de l'application.
 
-**Hors périmètre** : mesure d'usage des skills (impossible : l'application ne voit pas ce que fait l'assistant), comptes et connexion, synchronisation en ligne, version web, Docker, discussion avec une IA, application mobile, magasins d'applications.
+**Hors périmètre** : comptes et connexion, synchronisation en ligne, version web, Docker, discussion avec une IA, application mobile, magasins d'applications.
 
 Le public n'est pas technique : **aucun JSON à éditer, aucun terminal, aucun fichier de configuration à ouvrir.** Toute l'interface est **en français**.
 
@@ -354,7 +361,7 @@ Créer · modifier (changer les besoins **propose** des ajouts/retraits, **jamai
 
 ### 13.5 Exigences d'interface
 
-- Aucune alerte sans donnée réelle. Alertes autorisées : skills sélectionnés mais non installés, mise à jour disponible, skill dangereux. **Interdit** : « skills inutilisés », « skills jamais utilisés », tout compteur d'usage. (Retour de test : l'alerte « 210 skills sélectionnés mais jamais utilisés » était fausse, le suivi d'usage n'existant pas.)
+- Aucune alerte sans donnée réelle. Alertes autorisées : skills sélectionnés mais non installés, mise à jour disponible, skill dangereux. **Interdit** : tout chiffre ou alerte d'usage qui ne vient pas d'une mesure réelle (décision du 14 décembre 2026, § 1). (Retour de test : l'alerte « 210 skills sélectionnés mais jamais utilisés » était fausse, le suivi d'usage n'existant pas.)
 - Les écrans se **rechargent** à l'arrivée et au retour de focus de la fenêtre (retour de test : tableau de bord périmé après une sélection). Debouncer ces rechargements.
 - Toute sélection de skill mène à un bouton d'installation explicite (retour de test : « pas de possibilité de les installer »).
 - Accessibilité WCAG 2.1 AA : contrastes 4,5:1 (texte) et 3:1 (bordures de champs), un seul `h1` par écran, `<label>` sur chaque champ, focus visible, usage au clavier seul, zone `aria-live` plutôt que déplacement de focus à chaque étape, réglage « réduire les animations » respecté.
