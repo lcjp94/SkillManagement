@@ -113,7 +113,7 @@ Conservé : périmètre sûr, écriture atomique, verrou, manifestes, analyse, l
 Ajouté : `core/elements/` (un module par type, même forme : détecter, préparer, installer, vérifier, retirer), `services/inventaire`, `services/mesure`, écrans « État des lieux », « Assistant », « Tableau de bord ».
 
 À évaluer avant d'écrire :
-- `ccusage` 20.1.3 (MIT) calcule déjà jetons et coûts depuis les journaux. C'est désormais un **programme compilé par plateforme** : à comparer à une petite lecture maison. Vérifier qu'il fonctionne hors ligne.
+- `ccusage` 20.1.3 (MIT) calcule déjà jetons et coûts depuis les journaux. C'est désormais un **programme compilé par plateforme** : à comparer à une petite lecture maison. Vérifier qu'il fonctionne hors ligne. **Tranché** : la lecture maison est gardée ; `ccusage`, lancé hors ligne, donne les mêmes totaux.
 - `jsonc-parser` 3.3.1 (MIT) pour modifier une seule clé d'un fichier de réglages sans toucher au reste.
 
 ## 10. Jalons
@@ -124,7 +124,7 @@ Durées en jours de travail : estimations, à recaler après R2.
 |---|---|---|---|
 | R0 · Vérifications | Les points du § 12 ; essais réels d'installation et de retrait dans un dossier de configuration jetable | Tableau « élément → installer, vérifier, retirer » prouvé | 3 à 5 |
 | R1 · État des lieux (**fait**, voir `ETAT-DES-LIEUX.md`) | Inventaire en lecture seule | Correspond à `claude mcp list` et `claude plugin list` | 4 à 6 |
-| R2 · Tableau de bord (**fait**, sauf recoupement `ccusage`, voir `TABLEAU-DE-BORD.md`) | Lecture des journaux, historique, écran | Totaux recoupés avec `ccusage` et `/usage` | 6 à 9 |
+| R2 · Tableau de bord (**fait**, voir `TABLEAU-DE-BORD.md`) | Lecture des journaux, historique, écran | Totaux recoupés avec `ccusage` et `/usage` | 6 à 9 |
 | R3 · Socle d'installation (**fait**, sauf garde-fous, voir `CHANGEMENTS.md`) | Registre, retour arrière, skills partout/projet, sommeil, plugins | Aller-retour : état initial retrouvé | 7 à 10 |
 | R4 · Serveurs MCP (**fait**, voir `CONNEXIONS.md`) | Trois portées, connexion, retrait complet | Idem, avec vérification « le serveur répond » | 6 à 9 |
 | R5 · Outils et prérequis (**fait**, voir `OUTILS.md`) | `winget`, `npm`, détection du déjà présent | Rien de préexistant n'est retiré | 5 à 7 |

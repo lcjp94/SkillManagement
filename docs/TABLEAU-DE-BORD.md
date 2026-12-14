@@ -27,6 +27,7 @@ Date : 14 décembre 2026. Écran « Tableau de bord » : ce que Claude Code a co
 ## Vérifié
 
 - `npm run verifier:mesure`, sur les journaux du poste de développement, contre les totaux que Claude Code écrit lui-même (337 sessions comparables) : par session, médiane **100,0 %**, 10ᵉ centile 99,6 %.
+- Recoupement avec `ccusage` 20.1.3, le 14 décembre 2026, sur les mêmes journaux jusqu'à la veille (`claude daily --json --offline`, 21 889 requêtes, 70 jours) : les quatre totaux (nouveaux, relus, mis en cache, produits) sont **identiques au jeton près**, et chaque jour aussi. Les coûts n'ont pas été comparés.
 - Quota « 7 jours » : sa remise à zéro dans le relevé concorde avec l'heure officielle (vendredi 8 h UTC). « 5 heures » : cohérent, non confronté directement.
 - Tests unitaires (dédoublonnage, périodes, accord, effacement, purge) et parcours de l'application compilée sur de faux journaux : aucun texte à l'écran ni dans l'historique, accessibilité.
 - Sur 1,3 Go de journaux : première lecture 4 à 11 s, changement de période 0,4 s.
@@ -38,4 +39,4 @@ Date : 14 décembre 2026. Écran « Tableau de bord » : ce que Claude Code a co
 - La discussion dans l'application Claude n'est pas mesurée.
 - Ce qu'apportent les extensions n'entre pas dans « Ce qui dort ».
 - Le remplissage du contexte (dernier échange) concorde avec l'application à 2 % près ; la fenêtre maximale n'étant pas connue, aucun pourcentage n'est affiché.
-- `/usage` ne donne pas de totaux de jetons par période : il ne sert de référence que pour les quotas. Le recoupement avec `ccusage` reste à faire.
+- `/usage` ne donne pas de totaux de jetons par période : il ne sert de référence que pour les quotas.
