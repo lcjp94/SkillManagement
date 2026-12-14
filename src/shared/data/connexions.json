@@ -1,0 +1,109 @@
+{
+  "verifieLe": "2026-12-14",
+  "entrees": [
+    {
+      "id": "microsoft-learn",
+      "nom": "Microsoft Learn",
+      "editeur": "Microsoft",
+      "description": "Chercher dans la documentation officielle de Microsoft.",
+      "type": "en-ligne",
+      "url": "https://learn.microsoft.com/api/mcp",
+      "compte": false,
+      "documentation": "https://learn.microsoft.com/en-us/training/support/mcp"
+    },
+    {
+      "id": "context7",
+      "nom": "Context7",
+      "editeur": "Upstash",
+      "description": "Donner à l’assistant la documentation à jour des bibliothèques de code.",
+      "type": "en-ligne",
+      "url": "https://mcp.context7.com/mcp",
+      "compte": false,
+      "remarque": "Sans compte, le nombre de demandes est limité.",
+      "documentation": "https://github.com/upstash/context7"
+    },
+    {
+      "id": "notion",
+      "nom": "Notion",
+      "editeur": "Notion",
+      "description": "Lire et écrire dans vos pages et bases Notion.",
+      "type": "en-ligne",
+      "url": "https://mcp.notion.com/mcp",
+      "compte": true,
+      "documentation": "https://developers.notion.com/docs/get-started-with-mcp"
+    },
+    {
+      "id": "linear",
+      "nom": "Linear",
+      "editeur": "Linear",
+      "description": "Consulter et mettre à jour les tâches de vos projets Linear.",
+      "type": "en-ligne",
+      "url": "https://mcp.linear.app/mcp",
+      "compte": true,
+      "documentation": "https://linear.app/docs/mcp"
+    },
+    {
+      "id": "atlassian",
+      "nom": "Jira et Confluence",
+      "editeur": "Atlassian",
+      "description": "Travailler avec vos tickets Jira et vos pages Confluence.",
+      "type": "en-ligne",
+      "url": "https://mcp.atlassian.com/v2/mcp",
+      "compte": true,
+      "documentation": "https://support.atlassian.com/atlassian-rovo-mcp-server/docs/getting-started-with-the-atlassian-remote-mcp-server/"
+    },
+    {
+      "id": "figma",
+      "nom": "Figma",
+      "editeur": "Figma",
+      "description": "Lire vos maquettes Figma pour les transformer en pages.",
+      "type": "en-ligne",
+      "url": "https://mcp.figma.com/mcp",
+      "compte": true,
+      "documentation": "https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/"
+    },
+    {
+      "id": "sentry",
+      "nom": "Sentry",
+      "editeur": "Sentry",
+      "description": "Examiner les erreurs remontées par vos applications.",
+      "type": "en-ligne",
+      "url": "https://mcp.sentry.dev/mcp",
+      "compte": true,
+      "documentation": "https://mcp.sentry.dev/"
+    },
+    {
+      "id": "vercel",
+      "nom": "Vercel",
+      "editeur": "Vercel",
+      "description": "Suivre les sites mis en ligne avec Vercel.",
+      "type": "en-ligne",
+      "url": "https://mcp.vercel.com",
+      "compte": true,
+      "documentation": "https://vercel.com/docs/mcp/vercel-mcp"
+    },
+    {
+      "id": "supabase",
+      "nom": "Supabase",
+      "editeur": "Supabase",
+      "description": "Consulter vos bases de données Supabase, en lecture seule.",
+      "type": "en-ligne",
+      "url": "https://mcp.supabase.com/mcp?read_only=true",
+      "compte": true,
+      "remarque": "L’assistant voit le contenu de vos bases : évitez celles qui contiennent des données réelles de personnes.",
+      "documentation": "https://supabase.com/docs/guides/getting-started/mcp"
+    },
+    {
+      "id": "playwright",
+      "nom": "Playwright",
+      "editeur": "Microsoft",
+      "description": "Piloter un navigateur pour essayer un site comme le ferait une personne.",
+      "type": "programme",
+      "paquet": "@playwright/mcp",
+      "version": "0.0.87",
+      "compte": false,
+      "remarque": "Demande Node.js 20 ou plus récent. Le programme est téléchargé depuis internet à sa première utilisation.",
+      "documentation": "https://github.com/microsoft/playwright-mcp"
+    }
+  ]
+}

@@ -11,13 +11,16 @@ export const PRISE_EN_COMPTE = 'C’est pris en compte à la prochaine session d
 export type Ou = 'partout' | 'ici'
 
 function intitule(c: ChangementVue): string {
+  if (c.nature === 'connexion') return 'Connexion ajoutée'
   if (c.nature === 'extension-installee') return 'Extension installée'
   if (c.nature === 'extension-etat') return c.apres === false ? 'Extension désactivée' : 'Extension réactivée'
   return c.apres === null || c.apres === 'on' ? 'Skill réveillé' : 'Skill mis en sommeil'
 }
 
 const LIEUX = { partout: 'Tous vos projets', ici: 'Ce dossier, pour vous seul', equipe: 'Ce dossier, partagé' } as const
-const nomCourt = (c: ChangementVue): string => (c.nature === 'skill' ? c.nom : c.nom.split('@')[0]!)
+const nomCourt = (c: ChangementVue): string => (c.nature === 'extension-installee' || c.nature === 'extension-etat' ? c.nom.split('@')[0]! : c.nom)
+/** Ce qui a été ajouté se retire ; un réglage se défait. */
+const ajout = (c: ChangementVue): boolean => c.nature === 'extension-installee' || c.nature === 'connexion'
 
 function LigneChangement({ c, onDefaire, occupe }: { c: ChangementVue; onDefaire?: () => void; occupe: boolean }) {
   return (
@@ -40,9 +43,9 @@ function LigneChangement({ c, onDefaire, occupe }: { c: ChangementVue; onDefaire
       {c.etat === 'en-cours' && <Pastille ton="attention">Interrompu : à vérifier</Pastille>}
       {c.etat === 'laisse' && <Pastille>Modifié depuis : laissé tel quel</Pastille>}
       {onDefaire && (
-        <Btn petit onClick={onDefaire} occupe={occupe} aria-label={`${c.nature === 'extension-installee' ? 'Retirer' : 'Défaire'} : ${intitule(c)} ${nomCourt(c)}`}>
+        <Btn petit onClick={onDefaire} occupe={occupe} aria-label={`${ajout(c) ? 'Retirer' : 'Défaire'} : ${intitule(c)} ${nomCourt(c)}`}>
           <Undo2 size={15} aria-hidden="true" />
-          {c.nature === 'extension-installee' ? 'Retirer' : 'Défaire'}
+          {ajout(c) ? 'Retirer' : 'Défaire'}
         </Btn>
       )}
     </li>
@@ -133,7 +136,7 @@ export function JournalChangements({ liste, onChange }: { liste: ChangementVue[]
         }
       >
         <p>
-          {pluriel(enPlace.length, 'changement sera défait', 'changements seront défaits')}, du plus récent au plus ancien. Les extensions installées depuis cet écran seront retirées. Ce que
+          {pluriel(enPlace.length, 'changement sera défait', 'changements seront défaits')}, du plus récent au plus ancien. Les extensions et connexions ajoutées depuis cet écran seront retirées. Ce que
           vous avez modifié vous-même entre-temps est laissé tel quel.
         </p>
       </Dialogue>

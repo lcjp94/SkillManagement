@@ -9,8 +9,9 @@ import type { Changement, Changements, PorteeReglage } from '@shared/schemas/cha
 import { analyser, formeDe, lireValeur, mettreEnForme, poser, type CleReglage, type ValeurReglage } from '../core/reglages-claude'
 import type { JsonStore } from '../store/json-store'
 import { ecrireAtomique } from './atomic'
-import type { Poste } from './claude-code'
-import { ExtensionError, installerParClaude, listerInstallees, retirerParClaude, type Installee, type ScopeClaude } from './extensions'
+import { racineProjet, type Poste } from './claude-code'
+import { adresseDe, ajouterParClaude, ConnexionError, deconnecterParClaude, duProjet, empreinte, lireDeclarees, retirerParClaude, type Declarees } from './connexions'
+import { ExtensionError, installerParClaude, listerInstallees, retirerParClaude as retirerExtension, type Installee, type ScopeClaude } from './extensions'
 import { existe, lireTexte } from './lecture'
 import { memeChemin, resoudreDansRacine, verifierRacine, type Environnement } from './perimetre'
 import type { Lancer } from './processus'
@@ -31,7 +32,8 @@ export interface ContexteChangements {
   nouvelId: () => string
 }
 
-export const CLE_DE: Record<Changement['nature'], CleReglage> = { skill: 'skillOverrides', 'extension-etat': 'enabledPlugins', 'extension-installee': 'enabledPlugins' }
+export type NatureReglage = Exclude<Changement['nature'], 'connexion'>
+export const CLE_DE: Record<NatureReglage, CleReglage> = { skill: 'skillOverrides', 'extension-etat': 'enabledPlugins', 'extension-installee': 'enabledPlugins' }
 export const SCOPE_DE: Record<PorteeReglage, ScopeClaude> = { partout: 'user', equipe: 'project', ici: 'local' }
 
 /** Un seul changement à la fois : chacun relit, écrit et note, sans se croiser avec un autre. */
@@ -72,7 +74,7 @@ async function remettre(f: FichierReglages, e: Changement, attendu: ValeurReglag
   const texte = await lireTexte(f.chemin)
   if (texte === null) return e.avant === null ? 'fait' : 'laisse'
   const objet = analyser(texte)
-  const cle = CLE_DE[e.nature]
+  const cle = CLE_DE[e.nature as NatureReglage]
   const courant = lireValeur(objet, cle, e.nom)
   if (courant !== e.avant && !attendu.includes(courant)) return 'laisse'
   const suivant = poser(objet, cle, e.nom, e.avant, { retirerListeVide: e.listeCreee })
@@ -204,14 +206,121 @@ export function installerExtension(c: ContexteChangements, claude: string, d: { 
   })
 }
 
+const objetDe = (e: Changement): string => (e.nature === 'connexion' ? 'connexion' : CLE_DE[e.nature])
+
+// --- Connexions à des services ------------------------------------------------------------------------------
+
+const fichierEquipe = (c: ContexteChangements, dossier: string) => resoudreDansRacine(dossier, '.mcp.json', c.env, 'fichier')
+
+/** L'entrée de cette connexion, à l'endroit visé ; undefined si elle n'y est pas. */
+function entreeDe(d: Declarees, portee: PorteeReglage, nom: string, cle: string | undefined): unknown {
+  const serveurs = portee === 'partout' ? d.partout : portee === 'equipe' ? d.equipe : duProjet(d, cle ?? '')
+  return Object.hasOwn(serveurs, nom) ? serveurs[nom] : undefined
+}
+
+export interface DemandeConnexion {
+  nom: string
+  /** Sans aucune clé : seules des adresses et des programmes vérifiés arrivent ici. */
+  configuration: object
+  portee: PorteeReglage
+  dossier: string | null
+}
+
+export function installerConnexion(c: ContexteChangements, claude: string, d: DemandeConnexion): Promise<Changement> {
+  return verrou.runExclusive(async () => {
+    const cwd = await cwdDe(c, d.portee, d.dossier)
+    const dossier = d.portee === 'partout' ? null : cwd
+    const racine = dossier === null ? undefined : await racineProjet(dossier)
+    const avant = await lireDeclarees(c.poste, d.dossier === null ? null : await verifierRacine(d.dossier, c.env))
+    const visibles = [avant.partout, avant.equipe, d.dossier === null ? {} : duProjet(avant, await racineProjet(d.dossier))]
+    if (visibles.some((s) => Object.hasOwn(s, d.nom))) throw new ChangementError('Une connexion du même nom existe déjà : rien n’a été modifié.')
+
+    const texte = d.portee === 'equipe' ? await lireTexte(await fichierEquipe(c, cwd)) : null
+    const entree: Changement = {
+      id: c.nouvelId(),
+      le: c.maintenant().toISOString(),
+      etat: 'en-cours',
+      nature: 'connexion',
+      nom: d.nom,
+      portee: d.portee,
+      dossier,
+      avant: null,
+      apres: empreinte(d.configuration),
+      fichierCree: d.portee === 'equipe' && texte === null,
+      listeCreee: d.portee === 'equipe' && !Object.hasOwn(analyser(texte), 'mcpServers'),
+      dossierCree: false,
+      forme: formeDe(texte),
+      cle: d.portee === 'ici' ? racine : undefined,
+      dependances: []
+    }
+    await noter(c, entree)
+
+    /** Ce qui est réellement écrit, et sous quel nom de dossier Claude Code l'a noté. */
+    const relire = async (): Promise<{ lue: unknown; cle: string | undefined }> => {
+      const apres = await lireDeclarees(c.poste, dossier)
+      const cle = d.portee === 'ici' ? (Object.keys(apres.parProjet).find((k) => Object.hasOwn(apres.parProjet[k]!, d.nom) && !Object.hasOwn(avant.parProjet[k] ?? {}, d.nom)) ?? racine) : undefined
+      return { lue: entreeDe(apres, d.portee, d.nom, cle), cle }
+    }
+    let lu: Awaited<ReturnType<typeof relire>>
+    try {
+      await ajouterParClaude(claude, c.lancer, d.nom, d.configuration, SCOPE_DE[d.portee], cwd)
+      lu = await relire()
+      if (lu.lue === undefined) throw new ConnexionError('Claude Code annonce une réussite, mais la connexion n’apparaît pas dans ses réglages.')
+    } catch (erreur) {
+      // Ajoutée malgré l'erreur : l'entrée reste, pour pouvoir la retirer. Sinon, elle n'a pas lieu d'être
+      const reste = await relire().catch(() => null)
+      if (reste !== null && reste.lue === undefined) await oublier(c, entree.id)
+      else if (reste !== null) await marquer(c, entree.id, { apres: empreinte(reste.lue), cle: reste.cle })
+      throw erreur
+    }
+    const fait = { etat: 'fait' as const, apres: empreinte(lu.lue), cle: lu.cle }
+    await marquer(c, entree.id, fait)
+    return { ...entree, ...fait }
+  })
+}
+
+/** Claude Code laisse une liste vide après un retrait : elle disparaît, avec le fichier, si nous les avions créés. */
+async function nettoyerEquipe(c: ContexteChangements, e: Changement, dossier: string): Promise<void> {
+  const chemin = await fichierEquipe(c, dossier)
+  const texte = await lireTexte(chemin)
+  if (texte === null) return
+  const objet = analyser(texte)
+  const serveurs = objet['mcpServers']
+  if (e.listeCreee && serveurs !== null && typeof serveurs === 'object' && Object.keys(serveurs).length === 0) delete objet['mcpServers']
+  if (e.fichierCree && Object.keys(objet).length === 0) return unlink(chemin)
+  const nouveau = mettreEnForme(objet, e.fichierCree ? formeDe(texte) : e.forme)
+  if (nouveau !== texte) await ecrire(chemin, nouveau)
+}
+
+async function retirerConnexion(c: ContexteChangements, claude: string, e: Changement): Promise<'fait' | 'laisse'> {
+  const cwd = await cwdDe(c, e.portee, e.dossier)
+  const lire = () => lireDeclarees(c.poste, e.dossier === null ? null : cwd)
+  const avant = await lire()
+  const entree = entreeDe(avant, e.portee, e.nom, e.cle)
+  if (entree !== undefined) {
+    if (empreinte(entree) !== e.apres) return 'laisse'
+    // La connexion au compte est rangée par nom et adresse : elle est gardée si une autre connexion s'en sert
+    const adresse = adresseDe(entree)
+    const autres = [avant.partout, avant.equipe, ...Object.values(avant.parProjet)].map((s) => s[e.nom]).filter((x) => x !== undefined && adresseDe(x) === adresse)
+    if (adresse !== null && autres.length <= 1) await deconnecterParClaude(claude, c.lancer, e.nom, cwd)
+    await retirerParClaude(claude, c.lancer, e.nom, SCOPE_DE[e.portee], cwd)
+    if (entreeDe(await lire(), e.portee, e.nom, e.cle) !== undefined) throw new ConnexionError('La connexion est toujours là après la demande de retrait.')
+  }
+  if (e.portee === 'equipe') await nettoyerEquipe(c, e, cwd)
+  return 'fait'
+}
+
 const memeReglage = (a: Changement, b: Changement): boolean =>
-  CLE_DE[a.nature] === CLE_DE[b.nature] && a.nom === b.nom && a.portee === b.portee && (a.dossier === null ? b.dossier === null : b.dossier !== null && memeChemin(a.dossier, b.dossier))
+  objetDe(a) === objetDe(b) && a.nom === b.nom && a.portee === b.portee && (a.dossier === null ? b.dossier === null : b.dossier !== null && memeChemin(a.dossier, b.dossier))
 
 export const actif = (e: Changement): boolean => e.etat === 'fait' || e.etat === 'en-cours'
 
 async function defaireUn(c: ContexteChangements, claude: string | null, e: Changement): Promise<'fait' | 'laisse'> {
   let resultat: 'fait' | 'laisse'
-  if (e.nature !== 'extension-installee') {
+  if (e.nature === 'connexion') {
+    if (claude === null) throw new ChangementError('Claude Code est introuvable : la connexion ne peut pas être retirée pour le moment.')
+    resultat = await retirerConnexion(c, claude, e)
+  } else if (e.nature !== 'extension-installee') {
     const f = await fichierReglages(c, e.portee, e.dossier)
     resultat = await remettre(f, e, [e.apres])
   } else {
@@ -219,7 +328,7 @@ async function defaireUn(c: ContexteChangements, claude: string | null, e: Chang
     const cwd = await cwdDe(c, e.portee, e.dossier)
     const scope = SCOPE_DE[e.portee]
     for (const id of [e.nom, ...e.dependances]) {
-      if (presente(await listerInstallees(claude, c.lancer, cwd), id, scope, cwd)) await retirerParClaude(claude, c.lancer, id, scope, cwd)
+      if (presente(await listerInstallees(claude, c.lancer, cwd), id, scope, cwd)) await retirerExtension(claude, c.lancer, id, scope, cwd)
       if (presente(await listerInstallees(claude, c.lancer, cwd), id, scope, cwd)) throw new ExtensionError('L’extension est toujours là après la demande de retrait.')
     }
     // Claude Code laisse une liste vide derrière lui : elle disparaît si elle n'existait pas avant

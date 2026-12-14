@@ -446,7 +446,7 @@ const Message = z.object({ message: z.string().nullable() })
 export const ChangementVueSchema = z.object({
   id: z.string(),
   le: z.string(),
-  nature: z.enum(['skill', 'extension-etat', 'extension-installee']),
+  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion']),
   nom: z.string(),
   portee: PorteeReglageSchema,
   dossier: z.string().nullable(),
@@ -469,6 +469,26 @@ export const ExtensionProposeeSchema = z.object({
 })
 export type ExtensionProposee = z.infer<typeof ExtensionProposeeSchema>
 
+// --- Connexions à des services --------------------------------------------------------------------
+
+export const EtatVerificationSchema = z.enum(['repond', 'compte-a-connecter', 'en-panne', 'a-approuver', 'non-verifie'])
+export type EtatVerification = z.infer<typeof EtatVerificationSchema>
+
+export const ConnexionProposeeSchema = z.object({
+  id: z.string(),
+  nom: z.string(),
+  editeur: z.string(),
+  description: z.string(),
+  /** Hôte du service, ou programme et version exacte. */
+  destination: z.string(),
+  enLigne: z.boolean(),
+  compte: z.boolean(),
+  remarque: z.string().nullable(),
+  documentation: z.string(),
+  dejaLa: z.boolean()
+})
+export type ConnexionProposee = z.infer<typeof ConnexionProposeeSchema>
+
 // --- Les canaux ----------------------------------------------------------------------------------
 
 export const CONTRAT = {
@@ -484,6 +504,17 @@ export const CONTRAT = {
   'changements.defaireTout': { entree: Vide, sortie: BilanSchema },
   'extensions.disponibles': { entree: z.object({ recherche: z.string().max(100) }), sortie: z.object({ entrees: z.array(ExtensionProposeeSchema), total: z.number() }) },
   'extensions.installer': { entree: z.object({ dossier: DossierInventaireSchema, id: z.string().max(210), portee: PorteeReglageSchema }), sortie: Rien },
+  'connexions.proposees': { entree: z.object({ dossier: DossierInventaireSchema }), sortie: z.object({ verifieLe: z.string(), entrees: z.array(ConnexionProposeeSchema) }) },
+  'connexions.ajouter': {
+    entree: z.object({
+      dossier: DossierInventaireSchema,
+      portee: PorteeReglageSchema,
+      // Une fiche de la liste, ou l'adresse d'un service en ligne : jamais un programme à lancer
+      choix: z.union([z.strictObject({ id: z.string().max(60) }), z.strictObject({ nom: z.string().max(60), adresse: z.string().max(500) })])
+    }),
+    sortie: z.object({ nom: z.string() })
+  },
+  'connexions.verifier': { entree: z.object({ dossier: DossierInventaireSchema, nom: z.string().max(100), portee: PorteeReglageSchema }), sortie: z.object({ etat: EtatVerificationSchema }) },
   'referentiels.get': { entree: Vide, sortie: ReferentielsSchema },
   'reglages.get': { entree: Vide, sortie: ReglagesSchema },
   'reglages.set': { entree: ReglagesSchema, sortie: ReglagesSchema },

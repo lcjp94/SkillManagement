@@ -21,6 +21,8 @@ export interface PluginBrut {
 export interface Releve {
   luLe: string
   dossier: string | null
+  /** Sous quel nom Claude Code note ce dossier (racine du dépôt Git) ; absent : le dossier lui-même. */
+  racineProjet?: string | null
   claudeCode: { origine: 'commande' | 'application'; version: string | null }[]
   reglages: { partout?: unknown; equipe?: unknown; ici?: unknown }
   claudeJson?: unknown
@@ -131,7 +133,7 @@ export function assembler(r: Releve): InventaireVue {
   const couches: [PorteeVue, Reglages][] = [['partout', partout], ['equipe', equipe], ['ici', ici]]
   // Le plus précis l'emporte : « vous seul » puis « partagé » puis « partout »
   const sommeils = { ...partout.sommeils, ...equipe.sommeils, ...ici.sommeils }
-  const projet = entreeProjet(r.claudeJson, r.dossier)
+  const projet = entreeProjet(r.claudeJson, r.racineProjet ?? r.dossier)
 
   const personnels = new Set<string>()
   const skills = r.skills.map((s) => {

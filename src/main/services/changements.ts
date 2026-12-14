@@ -19,7 +19,7 @@ export const MARCHE_PROPOSEE = 'claude-plugins-official'
 const DUREE_CATALOGUE = 10 * 60_000
 const EN_SOMMEIL = 'user-invocable-only'
 
-const contexte = (s: Services): ContexteChangements => ({
+export const contexteChangements = (s: Services): ContexteChangements => ({
   poste: s.poste,
   env: s.ctx.env,
   lancer: s.lancer,
@@ -30,9 +30,9 @@ const contexte = (s: Services): ContexteChangements => ({
 
 const claudeDe = async (s: Services): Promise<string | null> => (await trouverClaude(s.poste, s.lancer))[0]?.chemin ?? null
 
-async function claudeRequis(s: Services): Promise<string> {
+export async function claudeRequis(s: Services): Promise<string> {
   const claude = await claudeDe(s)
-  if (claude === null) throw new ErreurUtilisateur('Claude Code n’a pas été trouvé sur cet ordinateur : les extensions ne peuvent pas être gérées.')
+  if (claude === null) throw new ErreurUtilisateur('Claude Code n’a pas été trouvé sur cet ordinateur : cette action passe par lui.')
   return claude
 }
 
@@ -47,7 +47,7 @@ async function couches(s: Services, nature: DemandeReglage['nature'], nom: strin
   const portees: PorteeReglage[] = dossier === null ? ['partout'] : ['ici', 'equipe', 'partout']
   const resultat: Couche[] = []
   for (const portee of portees) {
-    const f = await fichierReglages(contexte(s), portee, dossier)
+    const f = await fichierReglages(contexteChangements(s), portee, dossier)
     resultat.push({ portee, valeur: lireValeur(analyser(await lireTexte(f.chemin)), CLE_DE[nature], nom) })
   }
   return resultat
@@ -80,7 +80,7 @@ export async function reglerSkill(s: Services, e: Entree<'changements.skill'>): 
   const lu = lireSkillMd(trouve.texte)
   const nom = trouve.nomDossier
 
-  const c = contexte(s)
+  const c = contexteChangements(s)
   let etats = await couches(s, 'skill', nom, dossier)
   if (e.action === 'sommeil') {
     if (enRetrait(effective(etats))) return { message: 'Ce skill est déjà en retrait.' }
@@ -113,7 +113,7 @@ export async function reglerExtension(s: Services, e: Entree<'changements.extens
   const vue = assembler(releve).extensions.find((x) => `${x.nom}@${x.marche}` === e.id)
   if (!vue || vue.portee === 'compte' || vue.marche === 'builtin') throw new ErreurUtilisateur('Cette extension ne se règle pas depuis l’application.')
 
-  const c = contexte(s)
+  const c = contexteChangements(s)
   let etats = await couches(s, 'extension-etat', e.id, dossier)
   if (e.action === 'desactiver') {
     if (!vue.active) return { message: 'Cette extension est déjà désactivée.' }
@@ -184,7 +184,7 @@ export async function installer(s: Services, e: Entree<'extensions.installer'>):
   if (!(await catalogue(s)).some((p) => p.pluginId === e.id)) throw new ErreurUtilisateur('Cette extension n’est pas proposée par l’application.')
   const dossier = await dossierDemande(s, e.dossier)
   if (e.portee !== 'partout' && dossier === null) throw new ErreurUtilisateur('Choisissez d’abord le dossier concerné.')
-  await installerExtension(contexte(s), await claudeRequis(s), { id: e.id, portee: e.portee, dossier })
+  await installerExtension(contexteChangements(s), await claudeRequis(s), { id: e.id, portee: e.portee, dossier })
   s.catalogueExtensions = null
 }
 
@@ -199,8 +199,10 @@ export function listerChangements(s: Services): ChangementVue[] {
 
 export async function defaireChangement(s: Services, id: string): Promise<Bilan> {
   const cible = s.changements.get().changements.find((x) => x.id === id)
-  const claude = cible?.nature === 'extension-installee' || s.changements.get().changements.some((x) => x.nature === 'extension-installee' && x.nom === cible?.nom) ? await claudeDe(s) : null
-  const resultat = await defaire(contexte(s), claude, id)
+  // Retirer une extension ou une connexion passe par Claude Code ; remettre un réglage, non
+  const parClaude = cible?.nature === 'connexion' || s.changements.get().changements.some((x) => x.nature === 'extension-installee' && x.nom === cible?.nom)
+  const claude = parClaude ? await claudeDe(s) : null
+  const resultat = await defaire(contexteChangements(s), claude, id)
   s.catalogueExtensions = null
   return resultat === 'fait' ? { defaits: 1, laisses: [] } : { defaits: 0, laisses: [{ nom: cible!.nom, raison: 'Modifié depuis par vous ou par Claude Code : laissé tel quel.' }] }
 }
@@ -214,7 +216,7 @@ export async function defaireTout(s: Services): Promise<Bilan> {
     const courant = s.changements.get().changements.find((x) => x.id === id)
     if (!courant || !actif(courant)) continue
     try {
-      if ((await defaire(contexte(s), claude, id)) === 'fait') bilan.defaits++
+      if ((await defaire(contexteChangements(s), claude, id)) === 'fait') bilan.defaits++
       else bilan.laisses.push({ nom: courant.nom, raison: 'Modifié depuis par vous ou par Claude Code : laissé tel quel.' })
     } catch (erreur) {
       s.ctx.journal?.warn('changement non défait', { type: erreur instanceof Error ? erreur.name : 'inconnu' })

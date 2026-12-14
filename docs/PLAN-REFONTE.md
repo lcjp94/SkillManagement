@@ -126,7 +126,7 @@ Durées en jours de travail : estimations, à recaler après R2.
 | R1 · État des lieux (**fait**, voir `ETAT-DES-LIEUX.md`) | Inventaire en lecture seule | Correspond à `claude mcp list` et `claude plugin list` | 4 à 6 |
 | R2 · Tableau de bord (**fait**, sauf recoupement `ccusage`, voir `TABLEAU-DE-BORD.md`) | Lecture des journaux, historique, écran | Totaux recoupés avec `ccusage` et `/usage` | 6 à 9 |
 | R3 · Socle d'installation (**fait**, sauf garde-fous, voir `CHANGEMENTS.md`) | Registre, retour arrière, skills partout/projet, sommeil, plugins | Aller-retour : état initial retrouvé | 7 à 10 |
-| R4 · Serveurs MCP | Trois portées, connexion, retrait complet | Idem, avec vérification « le serveur répond » | 6 à 9 |
+| R4 · Serveurs MCP (**fait**, voir `CONNEXIONS.md`) | Trois portées, connexion, retrait complet | Idem, avec vérification « le serveur répond » | 6 à 9 |
 | R5 · Outils et prérequis | `winget`, `npm`, détection du déjà présent | Rien de préexistant n'est retiré | 5 à 7 |
 | R6 · Assistant | Objectif, proposition, première session, conseils | « Métier + SEO + réseaux » en moins de 10 minutes | 8 à 12 |
 | R7 · Application Claude (chat) | Serveurs locaux, ZIP de skills guidé | Retrait manuel clairement listé | 3 à 5 |

@@ -19,7 +19,7 @@ const decodeur = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
  * Contenu d'un fichier texte existant, ou null s'il est absent. Un fichier qui n'est pas de l'UTF-8 valide
  * est refusé : le réécrire (blocs ajoutés) l'abîmerait.
  */
-export async function lireTexte(chemin: string): Promise<string | null> {
+export async function lireTexte(chemin: string, max = TAILLE_MAX_LECTURE): Promise<string | null> {
   let infos
   try {
     infos = await lstat(chemin)
@@ -28,7 +28,7 @@ export async function lireTexte(chemin: string): Promise<string | null> {
     throw erreur
   }
   if (!infos.isFile()) throw new FichierIllisibleError('Un élément attendu comme fichier est autre chose (dossier ou lien) : rien n’a été écrit.')
-  if (infos.size > TAILLE_MAX_LECTURE) throw new FichierIllisibleError('Un fichier existant est trop volumineux pour être modifié sans risque.')
+  if (infos.size > max) throw new FichierIllisibleError('Un fichier existant est trop volumineux pour être modifié sans risque.')
   const octets = await readFile(chemin)
   try {
     return decodeur.decode(octets)

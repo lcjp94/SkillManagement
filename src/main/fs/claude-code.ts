@@ -1,6 +1,6 @@
 // Où se trouvent Claude Code et l'application Claude sur ce poste. Constats : docs/R0-VERIFICATIONS.md.
 import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { existe } from './lecture'
 import { trouverExecutable, type Lancer } from './processus'
 
@@ -91,3 +91,18 @@ export async function trouverClaude(poste: Poste, lancer: Lancer): Promise<Claud
 
 /** Lire ne doit ni mettre Claude Code à jour ni envoyer de mesures. */
 export const envClaude = (): NodeJS.ProcessEnv => ({ ...process.env, DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' })
+
+/** Lance une commande de Claude Code ; null s'il n'a pas répondu (délai dépassé, lancement impossible). */
+export const executerClaude = (claude: string, lancer: Lancer, args: string[], options: { cwd: string; timeoutMs: number; tailleMax?: number }) =>
+  lancer(claude, args, { ...options, env: envClaude() }).catch(() => null)
+
+/**
+ * Le dossier sous lequel Claude Code note ce qui vaut « pour vous seul ici » : la racine du dépôt Git qui contient
+ * le dossier, sinon le dossier lui-même (constaté avec Claude Code).
+ */
+export async function racineProjet(dossier: string): Promise<string> {
+  for (let courant = dossier; ; courant = dirname(courant)) {
+    if (await existe(join(courant, '.git'))) return courant
+    if (dirname(courant) === courant) return dossier
+  }
+}

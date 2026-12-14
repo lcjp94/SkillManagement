@@ -4,7 +4,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import type { PluginBrut, Releve } from '../core/inventaire'
-import { dossierApplicationClaude, trouverClaude, type ClaudeCodeTrouve, type Poste } from './claude-code'
+import { dossierApplicationClaude, racineProjet, trouverClaude, type ClaudeCodeTrouve, type Poste } from './claude-code'
 import { listerInstallees } from './extensions'
 import { trouverExecutable, type Lancer } from './processus'
 
@@ -133,6 +133,7 @@ export async function relever({ poste, dossier, lancer, maintenant, poses, progr
   return {
     luLe: maintenant().toISOString(),
     dossier,
+    racineProjet: dossier === null ? null : await racineProjet(dossier),
     claudeCode: claudeCode.map(({ origine, version }) => ({ origine, version })),
     reglages,
     claudeJson,

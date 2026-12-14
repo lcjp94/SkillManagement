@@ -1,9 +1,10 @@
 // État des lieux : ce qui est installé pour Claude Code et l'application Claude. Il ne lit que ; les seuls changements
-// sont ceux que la personne demande (sommeil, extensions), et ils se défont.
+// sont ceux que la personne demande (sommeil, extensions, connexions), et ils se défont.
 import { useId, useState, type ReactNode } from 'react'
-import type { DossierInventaire, InventaireVue } from '@shared/contrat'
+import type { ChangementVue, DossierInventaire, EtatVerification, InventaireVue } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, Champ, Chargement, Donnee, Pastille, dateCourte, pluriel, useNotifs } from '../ui'
+import { AjouterConnexion, SuiteVerification, VERIFICATIONS } from './Connexions'
 import { AjouterExtension, DialogueOu, JournalChangements, PRISE_EN_COMPTE, type Ou } from './Changements'
 
 type Portee = InventaireVue['skills'][number]['portee']
@@ -50,6 +51,85 @@ function phrase(a: InventaireVue['attention'][number]): ReactNode {
         </>
       )
   }
+}
+
+type Connexion = InventaireVue['connexions'][number]
+
+/** Chaque connexion : la vérifier à la demande, et la retirer si c'est l'application qui l'a ajoutée. */
+function RubriqueConnexions({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: DossierInventaire; ajouts: ChangementVue[]; onChange: () => void }) {
+  const { toast } = useNotifs()
+  const [occupe, setOccupe] = useState<string | null>(null)
+  const [verifiees, setVerifiees] = useState<Record<string, EtatVerification>>({})
+  const cle = (c: Connexion) => `${c.portee}-${c.nom}`
+  const ajoutDe = (c: Connexion) =>
+    ajouts.find((a) => a.nature === 'connexion' && (a.etat === 'fait' || a.etat === 'en-cours') && a.nom === c.nom && a.portee === c.portee && (c.portee === 'partout' || a.dossier === v.dossier))
+
+  const verifier = async (c: Connexion) => {
+    setOccupe(`v-${cle(c)}`)
+    try {
+      const { etat } = await appeler('connexions.verifier', { dossier, nom: c.nom, portee: c.portee })
+      setVerifiees((x) => ({ ...x, [cle(c)]: etat }))
+    } catch (e) {
+      toast(messageErreur(e))
+    } finally {
+      setOccupe(null)
+    }
+  }
+  const retirer = async (c: Connexion, id: string) => {
+    setOccupe(`r-${cle(c)}`)
+    try {
+      const bilan = await appeler('changements.defaire', { id })
+      toast(bilan.laisses[0]?.raison ?? `Connexion retirée. ${PRISE_EN_COMPTE}`)
+      setVerifiees((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== cle(c))))
+    } catch (e) {
+      toast(messageErreur(e))
+    } finally {
+      setOccupe(null)
+      onChange()
+    }
+  }
+
+  return (
+    <Rubrique
+      titre="Connexions à des services"
+      nombre={v.connexions.length}
+      aide="Elles permettent à l’assistant d’agir dans d’autres outils. « Vérifier » démarre la connexion pour voir si elle répond. Celles apportées par une extension sont comptées avec elle ; celles de votre compte claude.ai n’apparaissent pas ici."
+      pied={v.claudeCode.length > 0 && <AjouterConnexion dossier={dossier} onChange={onChange} />}
+    >
+      {v.connexions.map((c) => {
+        const ajout = ajoutDe(c)
+        const etat = verifiees[cle(c)]
+        return (
+          <Ligne
+            key={cle(c)}
+            nom={<Donnee>{c.nom}</Donnee>}
+            detail={
+              <>
+                {c.genre === 'en-ligne' ? 'Service en ligne : ' : 'Programme de l’ordinateur : '}
+                <Donnee>{c.cible}</Donnee>
+              </>
+            }
+            suite={etat && etat !== 'repond' && <SuiteVerification etat={etat} nom={c.nom} />}
+          >
+            <Pastille>{PORTEES[c.portee]}</Pastille>
+            {c.remplacee ? <Pastille>Remplacée dans ce dossier</Pastille> : <Pastille ton={ETATS[c.etat].ton}>{ETATS[c.etat].libelle}</Pastille>}
+            {etat && <Pastille ton={VERIFICATIONS[etat].ton}>{VERIFICATIONS[etat].libelle}</Pastille>}
+            {ajout && <Pastille ton="info">Ajoutée par SkillManagement</Pastille>}
+            {!c.remplacee && c.etat === 'active' && v.claudeCode.length > 0 && (
+              <Btn petit occupe={occupe === `v-${cle(c)}`} onClick={() => void verifier(c)} aria-label={`Vérifier : ${c.nom}`}>
+                Vérifier
+              </Btn>
+            )}
+            {ajout && (
+              <Btn petit occupe={occupe === `r-${cle(c)}`} onClick={() => void retirer(c, ajout.id)} aria-label={`Retirer la connexion : ${c.nom}`}>
+                Retirer
+              </Btn>
+            )}
+          </Ligne>
+        )
+      })}
+    </Rubrique>
+  )
 }
 
 type Skill = InventaireVue['skills'][number]
@@ -125,7 +205,7 @@ function Rubrique({ titre, nombre, aide, pied, children }: { titre: string; nomb
   )
 }
 
-function Ligne({ nom, detail, children }: { nom: ReactNode; detail?: ReactNode; children?: ReactNode }) {
+function Ligne({ nom, detail, suite, children }: { nom: ReactNode; detail?: ReactNode; suite?: ReactNode; children?: ReactNode }) {
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
       <span className="min-w-0 flex-1">
@@ -133,11 +213,12 @@ function Ligne({ nom, detail, children }: { nom: ReactNode; detail?: ReactNode; 
         {detail && <span className="block text-sm break-words text-doux">{detail}</span>}
       </span>
       <span className="flex flex-wrap gap-1.5">{children}</span>
+      {suite && <div className="w-full">{suite}</div>}
     </li>
   )
 }
 
-function Releve({ v, dossier, onChange }: { v: InventaireVue; dossier: DossierInventaire; onChange: () => void }) {
+function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: DossierInventaire; ajouts: ChangementVue[]; onChange: () => void }) {
   const gestes = useGestes(dossier, onChange)
   const origines = { commande: 'en terminal', application: 'dans l’application Claude' }
   return (
@@ -234,23 +315,7 @@ function Releve({ v, dossier, onChange }: { v: InventaireVue; dossier: DossierIn
         ))}
       </Rubrique>
 
-      <Rubrique titre="Connexions à des services" nombre={v.connexions.length} aide="Elles permettent à l’assistant d’agir dans d’autres outils. Celles apportées par une extension sont comptées avec elle ; celles de votre compte claude.ai n’apparaissent pas ici.">
-        {v.connexions.map((c) => (
-          <Ligne
-            key={`${c.portee}-${c.nom}`}
-            nom={<Donnee>{c.nom}</Donnee>}
-            detail={
-              <>
-                {c.genre === 'en-ligne' ? 'Service en ligne : ' : 'Programme de l’ordinateur : '}
-                <Donnee>{c.cible}</Donnee>
-              </>
-            }
-          >
-            <Pastille>{PORTEES[c.portee]}</Pastille>
-            {c.remplacee ? <Pastille>Remplacée dans ce dossier</Pastille> : <Pastille ton={ETATS[c.etat].ton}>{ETATS[c.etat].libelle}</Pastille>}
-          </Ligne>
-        ))}
-      </Rubrique>
+      <RubriqueConnexions v={v} dossier={dossier} ajouts={ajouts} onChange={onChange} />
 
       <Rubrique titre="Consignes" nombre={v.consignes.length} aide="Des textes que l’assistant relit à chaque session.">
         {v.consignes.map((c) => (
@@ -394,7 +459,7 @@ export function EtatDesLieux() {
 
       {changements.donnees && <JournalChangements liste={changements.donnees} onChange={relire} />}
 
-      {releve.chargement ? <Chargement texte="Lecture en cours…" /> : releve.donnees && !releve.erreur && <Releve v={releve.donnees} dossier={dossier} onChange={relire} />}
+      {releve.chargement ? <Chargement texte="Lecture en cours…" /> : releve.donnees && !releve.erreur && <Releve v={releve.donnees} dossier={dossier} ajouts={changements.donnees ?? []} onChange={relire} />}
     </div>
   )
 }

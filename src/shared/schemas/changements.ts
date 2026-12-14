@@ -14,13 +14,14 @@ export const ChangementSchema = z.object({
   /** « en-cours » resté : coupure au milieu. « laisse » : modifié depuis par quelqu'un d'autre, on n'y touche plus. */
   etat: z.enum(['en-cours', 'fait', 'defait', 'laisse']),
   defaitLe: z.iso.datetime().optional(),
-  nature: z.enum(['skill', 'extension-etat', 'extension-installee']),
-  /** Nom du skill, ou identifiant « nom@place-de-marché » de l'extension. */
+  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion']),
+  /** Nom du skill, de la connexion, ou identifiant « nom@place-de-marché » de l'extension. */
   nom: z.string().min(1).max(200),
   portee: PorteeReglageSchema,
   /** Null quand la portée est « partout ». Propre à cet ordinateur. */
   dossier: z.string().nullable(),
   avant: Valeur,
+  /** Connexion : empreinte de la configuration posée, jamais la configuration. */
   apres: Valeur,
   /** Ce qui n'existait pas avant : à faire disparaître en défaisant, si plus rien d'autre ne s'y trouve. */
   fichierCree: z.boolean(),
@@ -28,6 +29,8 @@ export const ChangementSchema = z.object({
   dossierCree: z.boolean(),
   /** Mise en forme d'avant : Claude Code réécrit le fichier en installant et peut changer l'ordre des rubriques. */
   forme: z.object({ retrait: z.string().max(16), crlf: z.boolean(), bom: z.boolean(), finale: z.boolean(), rubriques: z.array(z.string().max(100)).max(200) }),
+  /** Connexion « vous seul ici » : le nom sous lequel Claude Code a noté le dossier. */
+  cle: z.string().optional(),
   /** Extensions installées en même temps parce que celle demandée en dépend. */
   dependances: z.array(z.string().max(200)).default([])
 })

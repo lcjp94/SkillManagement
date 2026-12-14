@@ -2,7 +2,7 @@
 
 Date : 14 décembre 2026. Poste : Windows 11, Claude Code **2.1.330** (commande installée) et **2.1.345** (embarquée dans l'application Claude).
 
-Reproduire : `npm run essai:claude -- [chemin\vers\claude.exe]`. Tout se passe dans un dossier temporaire (`CLAUDE_CONFIG_DIR`, profil et `AppData` remplacés), avec un serveur, un plugin et un paquet fabriqués sur place. Rien n'est téléchargé, aucun compte n'est connecté, aucun jeton n'est dépensé. Résultat à cette date : **40 sur 40** avec les deux versions (R0 et [état des lieux](ETAT-DES-LIEUX.md)), puis **50 sur 50** avec la 2.1.330 après l'ajout des [changements](CHANGEMENTS.md). Un « NON » signale un changement de comportement de Claude Code : à relancer après chaque mise à jour.
+Reproduire : `npm run essai:claude -- [chemin\vers\claude.exe]`. Tout se passe dans un dossier temporaire (`CLAUDE_CONFIG_DIR`, profil et `AppData` remplacés), avec un serveur, un plugin et un paquet fabriqués sur place. Rien n'est téléchargé, aucun compte n'est connecté, aucun jeton n'est dépensé. Résultat à cette date : **40 sur 40** avec les deux versions (R0 et [état des lieux](ETAT-DES-LIEUX.md)), puis **50 sur 50** avec la 2.1.330 après l'ajout des [changements](CHANGEMENTS.md), et **63 sur 63** avec les [connexions](CONNEXIONS.md). Un « NON » signale un changement de comportement de Claude Code : à relancer après chaque mise à jour.
 
 ## Élément par élément
 

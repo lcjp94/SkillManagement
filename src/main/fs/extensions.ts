@@ -1,7 +1,7 @@
 // Les extensions (plugins) par la commande officielle « claude plugin ». Jamais « -y » à l'installation : une
 // extension qui demande à exécuter une commande pour s'installer est donc refusée au lieu d'être acceptée d'office.
 import { z } from 'zod'
-import { envClaude } from './claude-code'
+import { executerClaude } from './claude-code'
 import type { Lancer } from './processus'
 
 export type ScopeClaude = 'user' | 'project' | 'local'
@@ -42,12 +42,8 @@ export type Disponible = z.infer<typeof DisponibleSchema>
 const TAILLE_MAX_CATALOGUE = 30_000_000
 
 async function commande(claude: string, lancer: Lancer, args: string[], cwd: string, timeoutMs: number, tailleMax?: number): Promise<string> {
-  let r
-  try {
-    r = await lancer(claude, ['plugin', ...args], { timeoutMs, cwd, env: envClaude(), tailleMax })
-  } catch {
-    throw new ExtensionError('Claude Code n’a pas répondu à temps. Vérifiez votre connexion à internet, puis réessayez.')
-  }
+  const r = await executerClaude(claude, lancer, ['plugin', ...args], { timeoutMs, cwd, tailleMax })
+  if (r === null) throw new ExtensionError('Claude Code n’a pas répondu à temps. Vérifiez votre connexion à internet, puis réessayez.')
   if (r.code !== 0) throw new ExtensionError('Claude Code a refusé cette action. Lancez Claude Code et ouvrez « /plugin » pour lire la raison.')
   return r.stdout
 }
