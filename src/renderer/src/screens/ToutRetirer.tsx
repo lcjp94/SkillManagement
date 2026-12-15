@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { FicheProjet, Sortie } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, Chargement, Dialogue, Donnee, pluriel } from '../ui'
+import { t } from '../i18n'
 
 type Bilan = Sortie<'assistant.retirer'>
 
@@ -55,20 +56,20 @@ export function DialogueToutRetirer({ fiche, ouvert, onFermer, onRetire }: { fic
   return (
     <Dialogue
       ouvert={ouvert}
-      titre="Tout retirer ?"
+      titre={t('Tout retirer ?')}
       onFermer={fermer}
       pied={
         bilan ? (
           <Btn ton="primaire" onClick={fermer}>
-            Terminé
+            {t('Terminé')}
           </Btn>
         ) : (
           <>
             <Btn onClick={fermer} disabled={occupe}>
-              Annuler
+              {t('Annuler')}
             </Btn>
             <Btn ton="danger" onClick={() => void retirer()} occupe={occupe} disabled={etat.donnees === null || rien}>
-              Retirer
+              {t('Retirer')}
             </Btn>
           </>
         )
@@ -77,29 +78,29 @@ export function DialogueToutRetirer({ fiche, ouvert, onFermer, onRetire }: { fic
       <div className="flex flex-col gap-3">
         {bilan ? (
           <div role="status" className="flex flex-col gap-3">
-            {bilan.retires.length === 0 && bilan.conserves.length === 0 && <p>Il n’y avait rien à retirer.</p>}
-            <Liste titre="Retiré" entrees={bilan.retires} />
-            <Liste titre="Conservé" entrees={bilan.conserves.map((c) => `${c.nom} : ${c.raison}`)} />
-            <Liste titre="À faire à la main" entrees={bilan.aFaire} />
+            {bilan.retires.length === 0 && bilan.conserves.length === 0 && <p>{t('Il n’y avait rien à retirer.')}</p>}
+            <Liste titre={t('Retiré')} entrees={bilan.retires} />
+            <Liste titre={t('Conservé')} entrees={bilan.conserves.map((c) => `${c.nom} : ${c.raison}`)} />
+            <Liste titre={t('À faire à la main')} entrees={bilan.aFaire} />
           </div>
         ) : !etat.donnees ? (
-          etat.erreur ? <Alerte ton="erreur">{etat.erreur}</Alerte> : <Chargement texte="Lecture de ce qui a été posé…" />
+          etat.erreur ? <Alerte ton="erreur">{etat.erreur}</Alerte> : <Chargement texte={t('Lecture de ce qui a été posé…')} />
         ) : rien ? (
-          <p>L’application n’a rien posé qui soit encore en place pour ce projet.</p>
+          <p>{t('L’application n’a rien posé qui soit encore en place pour ce projet.')}</p>
         ) : (
           <>
-            <p>Ce que SkillManagement a posé pour ce projet va être retiré :</p>
+            <p>{t('Ce que SkillManagement a posé pour ce projet va être retiré :')}</p>
             <ul className="list-disc pl-5">
-              {skills > 0 && <li>{pluriel(skills, 'skill installé', 'skills installés')}</li>}
-              {arborescence && <li>les dossiers créés et restés vides</li>}
+              {skills > 0 && <li>{pluriel(skills, t('skill installé'), t('skills installés'))}</li>}
+              {arborescence && <li>{t('les dossiers créés et restés vides')}</li>}
               {ajouts.map((e) => (
                 <li key={`${e.genre}:${e.id}`}>
-                  {e.genre === 'outil' ? 'désinstallation de ' : 'connexion '}
+                  {e.genre === 'outil' ? t('désinstallation de ') : 'connexion '}
                   <Donnee>{e.nom}</Donnee>
                 </li>
               ))}
             </ul>
-            <p className="text-sm text-doux">Ce que vous avez modifié, ou ce dont un autre projet se sert, est conservé et signalé. Windows peut vous demander une autorisation.</p>
+            <p className="text-sm text-doux">{t('Ce que vous avez modifié, ou ce dont un autre projet se sert, est conservé et signalé. Windows peut vous demander une autorisation.')}</p>
           </>
         )}
         {erreur && (

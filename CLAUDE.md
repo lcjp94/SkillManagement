@@ -15,7 +15,8 @@ Version du dossier : 26 octobre 2026. Auteur : session Claude Code précédente,
 > - la **mesure de consommation** est autorisée pour Claude Code, à partir de ce qu'il enregistre sur le poste, avec l'accord de la personne ; chaque chiffre vient d'une mesure réelle, avec sa source et sa date, sinon « indisponible » (jamais zéro) ; la discussion dans l'application Claude n'est pas mesurée ;
 > - l'assistant est **guidé, sans IA** ;
 > - les autres assistants (Copilot, Cursor…) restent pris en charge pour les skills, sans nouveau développement ;
-> - premiers jalons en lecture seule : état des lieux, puis tableau de bord.
+> - premiers jalons en lecture seule : état des lieux, puis tableau de bord ;
+> - **langues (15 décembre 2026)** : l'interface existe en français (langue d'origine, règles du § 13.5 inchangées) et en anglais ; voir `docs/LANGUES.md`. Tout nouveau texte visible s'écrit en français avec `t(...)` et s'ajoute à `src/shared/data/en.json` (un test l'exige).
 
 Construire **SkillManagement** : une application de bureau **autonome, mono-utilisateur, universelle (Windows, macOS, Linux)** qui sert à **gérer des skills** d'assistants IA, organisés **par projet**.
 

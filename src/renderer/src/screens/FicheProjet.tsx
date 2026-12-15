@@ -12,14 +12,15 @@ import { OngletDeploiements } from './OngletDeploiements'
 import { OngletHistorique } from './OngletHistorique'
 import { DialogueSuggestions, OngletSkills } from './OngletSkills'
 import { DialogueToutRetirer } from './ToutRetirer'
+import { t } from '../i18n'
 
 const bascule = <T,>(liste: T[], valeur: T, coche: boolean): T[] => (coche ? [...liste.filter((v) => v !== valeur), valeur] : liste.filter((v) => v !== valeur))
 
 function EtatPastille({ fiche }: { fiche: FicheProjet }) {
   const { etat } = fiche
-  if (etat.type === 'jamais') return <Pastille>Jamais appliqué</Pastille>
-  if (etat.type === 'a-jour') return <Pastille ton="ok">À jour</Pastille>
-  return <Pastille ton="attention">{etat.nombre} à installer</Pastille>
+  if (etat.type === 'jamais') return <Pastille>{t('Jamais appliqué')}</Pastille>
+  if (etat.type === 'a-jour') return <Pastille ton="ok">{t('À jour')}</Pastille>
+  return <Pastille ton="attention">{t('{0} à installer', etat.nombre)}</Pastille>
 }
 
 function DialogueModifier({ fiche, ouvert, onFermer, onModifie }: { fiche: FicheProjet; ouvert: boolean; onFermer: () => void; onModifie: (besoinsChanges: boolean) => void }) {
@@ -50,38 +51,38 @@ function DialogueModifier({ fiche, ouvert, onFermer, onModifie }: { fiche: Fiche
   return (
     <Dialogue
       ouvert={ouvert}
-      titre="Modifier le projet"
+      titre={t('Modifier le projet')}
       onFermer={onFermer}
       pied={
         <>
-          <Btn onClick={onFermer}>Annuler</Btn>
+          <Btn onClick={onFermer}>{t('Annuler')}</Btn>
           <Btn ton="primaire" onClick={enregistrer} occupe={occupe}>
-            Enregistrer
+            {t('Enregistrer')}
           </Btn>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <Champ libelle="Nom du projet">{(c) => <input {...c} className="champ" value={nom} maxLength={80} onChange={(e) => setNom(e.target.value)} />}</Champ>
-        <Champ libelle="Description">{(c) => <textarea {...c} className="champ min-h-20" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} />}</Champ>
+        <Champ libelle={t('Nom du projet')}>{(c) => <input {...c} className="champ" value={nom} maxLength={80} onChange={(e) => setNom(e.target.value)} />}</Champ>
+        <Champ libelle={t('Description')}>{(c) => <textarea {...c} className="champ min-h-20" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} />}</Champ>
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 font-semibold">Besoins</legend>
+          <legend className="mb-1 font-semibold">{t('Besoins')}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {ref.besoins.map((b) => (
               <CaseCarte key={b.id} type="checkbox" checked={besoins.includes(b.id)} onChange={(c) => setBesoins(bascule(besoins, b.id, c))} titre={b.libelle} />
             ))}
           </div>
         </fieldset>
-        <Champ libelle="Autre besoin">{(c) => <input {...c} className="champ" value={autre} maxLength={300} onChange={(e) => setAutre(e.target.value)} />}</Champ>
+        <Champ libelle={t('Autre besoin')}>{(c) => <input {...c} className="champ" value={autre} maxLength={300} onChange={(e) => setAutre(e.target.value)} />}</Champ>
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 font-semibold">Assistants</legend>
+          <legend className="mb-1 font-semibold">{t('Assistants')}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {ref.assistants.map((a) => (
               <CaseCarte key={a.id} type="checkbox" checked={assistants.includes(a.id)} onChange={(c) => setAssistants(bascule(assistants, a.id, c))} titre={a.libelle} />
             ))}
           </div>
         </fieldset>
-        <p className="text-sm text-doux">Changer les besoins vous propose des ajouts et des retraits de skills ; rien n’est appliqué sans votre accord.</p>
+        <p className="text-sm text-doux">{t('Changer les besoins vous propose des ajouts et des retraits de skills ; rien n’est appliqué sans votre accord.')}</p>
         {erreur && (
           <Alerte ton="erreur" annonce>
             {erreur}
@@ -105,7 +106,7 @@ function DialogueSupprimer({ fiche, ouvert, onFermer }: { fiche: FicheProjet; ou
       const bilan = desinstaller ? await appeler('assistant.retirer', { projetId: fiche.projet.id }) : null
       await appeler('projets.supprimer', { id: fiche.projet.id })
       const gardes = bilan?.conserves.length ?? 0
-      toast(!bilan ? 'Projet supprimé.' : gardes > 0 ? `Projet supprimé. ${pluriel(gardes, 'élément conservé', 'éléments conservés')} sur votre ordinateur.` : 'Projet supprimé, et ce qui avait été posé est retiré.')
+      toast(!bilan ? t('Projet supprimé.') : gardes > 0 ? t('Projet supprimé. {0} sur votre ordinateur.', pluriel(gardes, t('élément conservé'), t('éléments conservés'))) : t('Projet supprimé, et ce qui avait été posé est retiré.'))
       aller(lien.projets)
     } catch (e) {
       toast(messageErreur(e))
@@ -116,25 +117,25 @@ function DialogueSupprimer({ fiche, ouvert, onFermer }: { fiche: FicheProjet; ou
   return (
     <Dialogue
       ouvert={ouvert}
-      titre="Supprimer ce projet ?"
+      titre={t('Supprimer ce projet ?')}
       onFermer={onFermer}
       pied={
         <>
-          <Btn onClick={onFermer}>Annuler</Btn>
+          <Btn onClick={onFermer}>{t('Annuler')}</Btn>
           {poses && (
             <Btn ton="danger" onClick={() => supprimer(true)} occupe={occupe}>
-              Désinstaller puis supprimer
+              {t('Désinstaller puis supprimer')}
             </Btn>
           )}
           <Btn ton="danger" onClick={() => supprimer(false)} occupe={occupe}>
-            {poses ? 'Supprimer seulement le projet' : 'Supprimer'}
+            {poses ? t('Supprimer seulement le projet') : t('Supprimer')}
           </Btn>
         </>
       }
     >
       <p>
-        « <Donnee>{fiche.projet.nom}</Donnee> » sera supprimé de la liste.{' '}
-        {poses ? 'Ce qui a été installé pour lui reste sur votre ordinateur, sauf si vous choisissez de le désinstaller.' : 'Aucun fichier n’est supprimé de votre disque.'}
+        « <Donnee>{fiche.projet.nom}</Donnee>{' '}{t('» sera supprimé de la liste.')}{' '}
+        {poses ? t('Ce qui a été installé pour lui reste sur votre ordinateur, sauf si vous choisissez de le désinstaller.') : t('Aucun fichier n’est supprimé de votre disque.')}
       </p>
     </Dialogue>
   )
@@ -152,8 +153,8 @@ export function FicheProjetEcran({ id, onglet, installer }: { id: string; onglet
   if (erreur && !fiche) {
     return (
       <div className="flex flex-col gap-4">
-        <a href={lien.projets}>← Projets</a>
-        <h1>Projet introuvable</h1>
+        <a href={lien.projets}>{t('← Projets')}</a>
+        <h1>{t('Projet introuvable')}</h1>
         <Alerte ton="erreur" annonce>
           {erreur}
         </Alerte>
@@ -171,7 +172,7 @@ export function FicheProjetEcran({ id, onglet, installer }: { id: string; onglet
   const dupliquer = async () => {
     try {
       const { id: copie } = await appeler('projets.dupliquer', { id: projet.id })
-      toast('Projet dupliqué.')
+      toast(t('Projet dupliqué.'))
       aller(lien.projet(copie))
     } catch (e) {
       toast(messageErreur(e))
@@ -182,7 +183,7 @@ export function FicheProjetEcran({ id, onglet, installer }: { id: string; onglet
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-3">
         <a href={lien.projets} className="text-sm">
-          ← Projets
+          {t('← Projets')}
         </a>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -196,7 +197,7 @@ export function FicheProjetEcran({ id, onglet, installer }: { id: string; onglet
             )}
           </div>
           <div className="flex items-center gap-2">
-            {projet.archiveLe && <Pastille>Archivé</Pastille>}
+            {projet.archiveLe && <Pastille>{t('Archivé')}</Pastille>}
             <EtatPastille fiche={fiche} />
           </div>
         </div>
@@ -204,48 +205,48 @@ export function FicheProjetEcran({ id, onglet, installer }: { id: string; onglet
           {projet.assistants.includes('claude-code') && (
             <Btn petit onClick={() => aller(lien.miseEnPlace(projet.id))}>
               <ListChecks size={15} aria-hidden="true" />
-              Mise en place
+              {t('Mise en place')}
             </Btn>
           )}
           <Btn petit onClick={() => setRetirer(true)}>
             <Eraser size={15} aria-hidden="true" />
-            Tout retirer…
+            {t('Tout retirer…')}
           </Btn>
           <Btn petit onClick={() => setModifier(true)}>
             <Pencil size={15} aria-hidden="true" />
-            Modifier
+            {t('Modifier')}
           </Btn>
           <Btn petit onClick={dupliquer}>
             <Copy size={15} aria-hidden="true" />
-            Dupliquer
+            {t('Dupliquer')}
           </Btn>
           <Btn petit onClick={() => agir(async () => {
             const r = await appeler('projets.exporter', { id: projet.id })
-            if (!r.enregistre) throw new Error('SM|Export annulé.')
-          }, 'Projet exporté.')}>
+            if (!r.enregistre) throw new Error(t('SM|Export annulé.'))
+          }, t('Projet exporté.'))}>
             <Download size={15} aria-hidden="true" />
-            Exporter
+            {t('Exporter')}
           </Btn>
-          <Btn petit onClick={() => agir(() => appeler('projets.archiver', { id: projet.id, archiver: !projet.archiveLe }), projet.archiveLe ? 'Projet restauré.' : 'Projet archivé.')}>
+          <Btn petit onClick={() => agir(() => appeler('projets.archiver', { id: projet.id, archiver: !projet.archiveLe }), projet.archiveLe ? t('Projet restauré.') : t('Projet archivé.'))}>
             <Archive size={15} aria-hidden="true" />
-            {projet.archiveLe ? 'Restaurer' : 'Archiver'}
+            {projet.archiveLe ? t('Restaurer') : t('Archiver')}
           </Btn>
           <Btn petit onClick={() => setSupprimer(true)}>
             <Trash2 size={15} aria-hidden="true" />
-            Supprimer
+            {t('Supprimer')}
           </Btn>
         </div>
       </header>
 
       <Onglets
-        libelle="Sections du projet"
+        libelle={t('Sections du projet')}
         actif={onglet}
         onChoisir={(o) => aller(lien.projet(projet.id, o))}
         onglets={[
-          { id: 'skills', libelle: 'Skills' },
-          { id: 'arborescence', libelle: 'Arborescence' },
-          { id: 'deploiements', libelle: 'Déploiements' },
-          { id: 'historique', libelle: 'Historique' }
+          { id: 'skills', libelle: t('Skills') },
+          { id: 'arborescence', libelle: t('Arborescence') },
+          { id: 'deploiements', libelle: t('Déploiements') },
+          { id: 'historique', libelle: t('Historique') }
         ]}
       >
         {onglet === 'skills' && <OngletSkills fiche={fiche} onChange={recharger} onSuggestions={() => setSuggestions(true)} />}
@@ -265,7 +266,7 @@ export function FicheProjetEcran({ id, onglet, installer }: { id: string; onglet
           if (besoinsChanges) {
             aller(lien.projet(projet.id, 'skills'))
             setSuggestions(true)
-          } else toast('Projet modifié.')
+          } else toast(t('Projet modifié.'))
         }}
       />
       <DialogueToutRetirer fiche={fiche} ouvert={retirer} onFermer={() => setRetirer(false)} onRetire={recharger} />

@@ -4,12 +4,13 @@ import type { DeploiementVue, FicheProjet, RapportRetraitVue, Sortie } from '@sh
 import { appeler, messageErreur } from '../api'
 import { useApp } from '../appContexte'
 import { Alerte, Btn, CaseCarte, Champ, Chargement, Dialogue, Donnee, Pastille, dateCourte, formaterOctets, pluriel, useNotifs } from '../ui'
+import { t } from '../i18n'
 
-const ACTIONS = { create: 'Créé', modify: 'Modifié', unchanged: 'Inchangé' } as const
+const ACTIONS = { create: t('Créé'), modify: t('Modifié'), unchanged: t('Inchangé') } as const
 
 export function OngletDeploiements({ fiche, onChange, ouvrirAuto }: { fiche: FicheProjet; onChange: () => void; ouvrirAuto: boolean }) {
   if (fiche.deploiements.length === 0) {
-    return <Alerte ton="attention">Ce projet n’a aucun assistant. Utilisez « Modifier » pour en choisir un.</Alerte>
+    return <Alerte ton="attention">{t('Ce projet n’a aucun assistant. Utilisez « Modifier » pour en choisir un.')}</Alerte>
   }
   return (
     <div className="flex flex-col gap-4">
@@ -70,15 +71,15 @@ function CarteAssistant({ fiche, d, onChange, ouvrirAuto }: { fiche: FicheProjet
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 id={`assistant-${d.assistant}`}>{d.libelle}</h2>
         {d.dossier === null ? (
-          <Pastille>Aucun dossier choisi</Pastille>
+          <Pastille>{t('Aucun dossier choisi')}</Pastille>
         ) : d.aInstaller.length === 0 && d.installes.length > 0 ? (
-          <Pastille ton="ok">À jour</Pastille>
+          <Pastille ton="ok">{t('À jour')}</Pastille>
         ) : (
-          <Pastille ton="attention">{pluriel(d.aInstaller.length, 'skill à installer', 'skills à installer')}</Pastille>
+          <Pastille ton="attention">{pluriel(d.aInstaller.length, t('skill à installer'), t('skills à installer'))}</Pastille>
         )}
       </div>
       {d.peutPartout && (
-        <Champ libelle="Où installer les skills ?">
+        <Champ libelle={t('Où installer les skills ?')}>
           {(c) => (
             <select
               {...c}
@@ -88,8 +89,8 @@ function CarteAssistant({ fiche, d, onChange, ouvrirAuto }: { fiche: FicheProjet
                 appeler('deploiement.portee', { projetId: id, assistant: d.assistant, partout: e.target.value === 'partout' }).then(onChange, (erreur: unknown) => toast(messageErreur(erreur)))
               }}
             >
-              <option value="dossier">Dans le dossier du projet</option>
-              <option value="partout">Pour tous vos projets</option>
+              <option value="dossier">{t('Dans le dossier du projet')}</option>
+              <option value="partout">{t('Pour tous vos projets')}</option>
             </select>
           )}
         </Champ>
@@ -97,45 +98,43 @@ function CarteAssistant({ fiche, d, onChange, ouvrirAuto }: { fiche: FicheProjet
       <p className="text-sm text-doux">{d.description}</p>
       {!d.partout && (
         <p>
-          <span className="text-doux">Dossier : </span>
-          {d.dossier ? <Donnee>{d.dossier}</Donnee> : 'aucun pour le moment'}
+          <span className="text-doux">{t('Dossier :')}</span>
+          {d.dossier ? <Donnee>{d.dossier}</Donnee> : t('aucun pour le moment')}
         </p>
       )}
       {d.dossier && (
         <p className="text-sm" aria-live="polite">
-          {pluriel(d.installes.length, 'skill installé', 'skills installés')} sur le disque
-          {modifies > 0 && ` · ${pluriel(modifies, 'modifié par vous', 'modifiés par vous')}`}
-          {d.derniere && ` · dernière installation le ${dateCourte(d.derniere.creeLe)}`}
+          {t('{0} sur le disque{1}{2}', pluriel(d.installes.length, t('skill installé'), t('skills installés')), modifies > 0 && ` · ${pluriel(modifies, t('modifié par vous'), t('modifiés par vous'))}`, d.derniere && t(' · dernière installation le {0}', dateCourte(d.derniere.creeLe)))}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
         <Btn ton="primaire" onClick={demarrer} disabled={fiche.skills.every((s) => s.ecarte)}>
-          {d.dossier ? d.libelleInstaller : 'Choisir un dossier et installer'}
+          {d.dossier ? d.libelleInstaller : t('Choisir un dossier et installer')}
         </Btn>
         {d.dossier && (
           <>
             {!d.partout && (
               <Btn onClick={() => changerDossier()}>
                 <FolderSearch size={16} aria-hidden="true" />
-                Changer de dossier
+                {t('Changer de dossier')}
               </Btn>
             )}
             <Btn onClick={() => appeler('dossier.ouvrir', { projetId: id, assistant: d.assistant }).catch((e: unknown) => toast(messageErreur(e)))}>
               <FolderOpen size={16} aria-hidden="true" />
-              Ouvrir le dossier
+              {t('Ouvrir le dossier')}
             </Btn>
             <Btn onClick={() => setDesinstaller(true)} disabled={d.installes.length === 0}>
               <Trash2 size={16} aria-hidden="true" />
-              Désinstaller…
+              {t('Désinstaller…')}
             </Btn>
             <Btn onClick={() => setAnnuler(true)} disabled={!d.derniere?.annulable}>
               <Undo2 size={16} aria-hidden="true" />
-              Annuler la dernière installation
+              {t('Annuler la dernière installation')}
             </Btn>
           </>
         )}
       </div>
-      {d.derniere && !d.derniere.annulable && <p className="text-sm text-doux">Une installation plus récente existe dans ce dossier : la dernière installation ne peut plus être annulée seule.</p>}
+      {d.derniere && !d.derniere.annulable && <p className="text-sm text-doux">{t('Une installation plus récente existe dans ce dossier : la dernière installation ne peut plus être annulée seule.')}</p>}
 
       {apercu && <DialogueApercu key={apercu.racine ?? 'memorise'} fiche={fiche} d={d} racineInitiale={apercu.racine} onFermer={() => { setApercu(null); onChange() }} onChange={onChange} />}
       <DialogueDesinstaller key={String(desinstaller)} fiche={fiche} d={d} ouvert={desinstaller} onFermer={() => setDesinstaller(false)} onChange={onChange} />
@@ -191,13 +190,13 @@ function DialogueApercu({ fiche, d, racineInitiale, onFermer, onChange }: { fich
     try {
       const r = await appeler('deploiement.appliquer', { projetId: fiche.projet.id, assistant: d.assistant, racine, reinstaller, avertissementsConfirmes: avertissements, ecrasementsConfirmes: ecrasements, analyseApprofondie: approfondie })
       if (r.statut === 'applique') {
-        toast(`${pluriel(r.apercu.nombreSkills, 'skill installé', 'skills installés')} dans ${d.libelle}. Vérifié sur votre disque.`)
+        toast(t('{0} dans {1}. Vérifié sur votre disque.', pluriel(r.apercu.nombreSkills, t('skill installé'), t('skills installés')), d.libelle))
         onChange()
         onFermer()
       } else if (r.statut === 'rien-a-faire') {
-        toast('Tout était déjà installé.')
+        toast(t('Tout était déjà installé.'))
         onFermer()
-      } else setErreur('Cochez les confirmations demandées avant d’installer.')
+      } else setErreur(t('Cochez les confirmations demandées avant d’installer.'))
     } catch (e) {
       setErreur(messageErreur(e))
     } finally {
@@ -213,13 +212,13 @@ function DialogueApercu({ fiche, d, racineInitiale, onFermer, onChange }: { fich
   return (
     <Dialogue
       ouvert
-      titre={`Installer dans ${d.libelle}`}
+      titre={t('Installer dans {0}', d.libelle)}
       onFermer={onFermer}
       pied={
         <>
-          <Btn onClick={onFermer}>Annuler</Btn>
+          <Btn onClick={onFermer}>{t('Annuler')}</Btn>
           <Btn ton="primaire" onClick={installer} occupe={occupe} disabled={!apercu || aEcrire === 0 || manqueConfirmation || (apercu?.apercu.nombreSkills === 0 && apercu.apercu.dossiersACreer.length === 0)}>
-            {apercu?.choix.libelle ?? 'Installer'}
+            {apercu?.choix.libelle ?? t('Installer')}
           </Btn>
         </>
       }
@@ -230,33 +229,33 @@ function DialogueApercu({ fiche, d, racineInitiale, onFermer, onChange }: { fich
             {erreur}
           </Alerte>
         )}
-        {!apercu && !erreur && <Chargement texte="Calcul de ce qui sera écrit…" />}
+        {!apercu && !erreur && <Chargement texte={t('Calcul de ce qui sera écrit…')} />}
         {apercu && (
           <>
             {d.partout ? (
-              <Alerte>Pour tous vos projets. Un skill installé ainsi remplace, à nom égal, celui qu’un dossier contient.</Alerte>
+              <Alerte>{t('Pour tous vos projets. Un skill installé ainsi remplace, à nom égal, celui qu’un dossier contient.')}</Alerte>
             ) : (
               <p>
-                Dossier : <Donnee>{apercu.dossier}</Donnee>{' '}
+                {t('Dossier :')}{' '}<Donnee>{apercu.dossier}</Donnee>{' '}
                 <Btn petit ton="discret" onClick={changerDossier}>
-                  Changer
+                  {t('Changer')}
                 </Btn>
               </p>
             )}
-            <p className="font-semibold">Rien n’est écrit tant que vous n’avez pas cliqué sur « {apercu.choix.libelle} ».</p>
+            <p className="font-semibold">{t('Rien n’est écrit tant que vous n’avez pas cliqué sur « {0} ».', apercu.choix.libelle)}</p>
             <p aria-live="polite">
-              {pluriel(apercu.apercu.nombreSkills, 'skill sera écrit', 'skills seront écrits')} · espace nécessaire : {formaterOctets(apercu.apercu.octets)}.
+              {t('{0} · espace nécessaire : {1}.', pluriel(apercu.apercu.nombreSkills, t('skill sera écrit'), t('skills seront écrits')), formaterOctets(apercu.apercu.octets))}
             </p>
 
             {outil && (
               <div className="flex flex-col gap-1">
                 <label className="flex items-center gap-2">
                   <input type="checkbox" className="size-4" checked={approfondie} onChange={(e) => setApprofondie(e.target.checked)} />
-                  Lancer l’analyse approfondie avant d’installer (quelques secondes par skill)
+                  {t('Lancer l’analyse approfondie avant d’installer (quelques secondes par skill)')}
                 </label>
-                {apercu.approfondie.executee && apercu.approfondie.erreurs.length === 0 && <p className="text-sm text-doux">Analyse approfondie terminée : rien de plus n’a été trouvé.</p>}
+                {apercu.approfondie.executee && apercu.approfondie.erreurs.length === 0 && <p className="text-sm text-doux">{t('Analyse approfondie terminée : rien de plus n’a été trouvé.')}</p>}
                 {apercu.approfondie.erreurs.length > 0 && (
-                  <Alerte ton="attention">L’analyse approfondie n’a pas pu se terminer pour : {apercu.approfondie.erreurs.map((slug) => nom(slug)).join(', ')}. L’analyse de sécurité habituelle a bien eu lieu.</Alerte>
+                  <Alerte ton="attention">{t('L’analyse approfondie n’a pas pu se terminer pour : {0}. L’analyse de sécurité habituelle a bien eu lieu.', apercu.approfondie.erreurs.map((slug) => nom(slug)).join(', '))}</Alerte>
                 )}
               </div>
             )}
@@ -274,7 +273,7 @@ function DialogueApercu({ fiche, d, racineInitiale, onFermer, onChange }: { fich
 
             {nouveaux.length > 0 && (
               <section className="flex flex-col gap-1.5">
-                <h3 className="font-semibold">Nouveaux skills</h3>
+                <h3 className="font-semibold">{t('Nouveaux skills')}</h3>
                 <ul className="list-disc pl-5">
                   {nouveaux.map((s) => (
                     <li key={s}>
@@ -286,12 +285,12 @@ function DialogueApercu({ fiche, d, racineInitiale, onFermer, onChange }: { fich
             )}
             {apercu.choix.dejaInstalles.length > 0 && (
               <section className="flex flex-col gap-2">
-                <h3 className="font-semibold">Déjà installés</h3>
-                <p className="text-sm text-doux">Ils sont décochés : cochez un skill pour le réinstaller.</p>
+                <h3 className="font-semibold">{t('Déjà installés')}</h3>
+                <p className="text-sm text-doux">{t('Ils sont décochés : cochez un skill pour le réinstaller.')}</p>
                 <ul className="grid gap-2 sm:grid-cols-2">
                   {apercu.choix.dejaInstalles.map((s) => (
                     <li key={s}>
-                      <CaseCarte type="checkbox" checked={reinstaller.includes(s)} onChange={(c) => bascule(reinstaller, setReinstaller, s, c)} titre={<Donnee>{nom(s)}</Donnee>} description="Déjà installé" />
+                      <CaseCarte type="checkbox" checked={reinstaller.includes(s)} onChange={(c) => bascule(reinstaller, setReinstaller, s, c)} titre={<Donnee>{nom(s)}</Donnee>} description={t('Déjà installé')} />
                     </li>
                   ))}
                 </ul>
@@ -300,7 +299,7 @@ function DialogueApercu({ fiche, d, racineInitiale, onFermer, onChange }: { fich
 
             {apercu.apercu.refus.length > 0 && (
               <Alerte ton="erreur">
-                <p className="font-semibold">Ne seront pas installés :</p>
+                <p className="font-semibold">{t('Ne seront pas installés :')}</p>
                 <ul className="list-disc pl-5">
                   {apercu.apercu.refus.map((r) => (
                     <li key={r.slug}>
@@ -312,12 +311,12 @@ function DialogueApercu({ fiche, d, racineInitiale, onFermer, onChange }: { fich
             )}
             {apercu.apercu.aConfirmer.length > 0 && (
               <section className="flex flex-col gap-2">
-                <h3 className="font-semibold">Ces skills demandent votre accord</h3>
+                <h3 className="font-semibold">{t('Ces skills demandent votre accord')}</h3>
                 {apercu.apercu.aConfirmer.map((a) => (
                   <div key={a.slug}>
-                    <CaseCarte type="checkbox" checked={avertissements.includes(a.slug)} onChange={(c) => bascule(avertissements, setAvertissements, a.slug, c)} titre={<Donnee>{nom(a.slug)}</Donnee>} description="Je l’ai examiné et je veux l’installer." />
+                    <CaseCarte type="checkbox" checked={avertissements.includes(a.slug)} onChange={(c) => bascule(avertissements, setAvertissements, a.slug, c)} titre={<Donnee>{nom(a.slug)}</Donnee>} description={t('Je l’ai examiné et je veux l’installer.')} />
                     <details className="px-3 pt-1">
-                      <summary>Voir le détail</summary>
+                      <summary>{t('Voir le détail')}</summary>
                       <ul className="mt-1 list-disc pl-5 text-sm">
                         {a.problemes.map((p, i) => (
                           <li key={i}>{p.message}</li>
@@ -330,16 +329,16 @@ function DialogueApercu({ fiche, d, racineInitiale, onFermer, onChange }: { fich
             )}
             {apercu.apercu.ecrasements.length > 0 && (
               <section className="flex flex-col gap-2">
-                <h3 className="font-semibold">Fichiers que vous avez écrits ou modifiés</h3>
-                <p className="text-sm text-doux">Ils seront remplacés ; une copie est gardée et restaurée si vous désinstallez.</p>
+                <h3 className="font-semibold">{t('Fichiers que vous avez écrits ou modifiés')}</h3>
+                <p className="text-sm text-doux">{t('Ils seront remplacés ; une copie est gardée et restaurée si vous désinstallez.')}</p>
                 {apercu.apercu.ecrasements.map((k) => (
-                  <CaseCarte key={k} type="checkbox" checked={ecrasements.includes(k)} onChange={(c) => bascule(ecrasements, setEcrasements, k, c)} titre={<Donnee>{k.replace('#', ' · bloc ')}</Donnee>} description="Je confirme le remplacement." />
+                  <CaseCarte key={k} type="checkbox" checked={ecrasements.includes(k)} onChange={(c) => bascule(ecrasements, setEcrasements, k, c)} titre={<Donnee>{k.replace('#', ' · bloc ')}</Donnee>} description={t('Je confirme le remplacement.')} />
                 ))}
               </section>
             )}
 
             <details>
-              <summary>Voir le détail</summary>
+              <summary>{t('Voir le détail')}</summary>
               <div className="mt-2 flex flex-col gap-2">
                 <ul className="text-sm">
                   {apercu.apercu.lignes.map((l) => (
@@ -362,12 +361,12 @@ function RapportRetrait({ rapport }: { rapport: RapportRetraitVue }) {
   return (
     <div className="flex flex-col gap-3">
       <Alerte ton={rapport.conserves.length > 0 ? 'attention' : 'ok'} annonce>
-        {pluriel(rapport.retires.length + rapport.restaures.length, 'élément retiré ou restauré', 'éléments retirés ou restaurés')}
-        {rapport.conserves.length > 0 && ` · ${pluriel(rapport.conserves.length, 'conservé', 'conservés')}`}.
+        {pluriel(rapport.retires.length + rapport.restaures.length, t('élément retiré ou restauré'), t('éléments retirés ou restaurés'))}
+        {rapport.conserves.length > 0 && ` · ${pluriel(rapport.conserves.length, t('conservé'), t('conservés'))}`}.
       </Alerte>
       {rapport.restaures.length > 0 && (
         <section>
-          <h3 className="font-semibold">Remis dans l’état d’avant</h3>
+          <h3 className="font-semibold">{t('Remis dans l’état d’avant')}</h3>
           <ul className="list-disc pl-5 text-sm">
             {rapport.restaures.map((c) => (
               <li key={c}>
@@ -379,7 +378,7 @@ function RapportRetrait({ rapport }: { rapport: RapportRetraitVue }) {
       )}
       {rapport.conserves.length > 0 && (
         <section>
-          <h3 className="font-semibold">Conservés</h3>
+          <h3 className="font-semibold">{t('Conservés')}</h3>
           <ul className="list-disc pl-5 text-sm">
             {rapport.conserves.map((c) => (
               <li key={c.chemin}>
@@ -390,7 +389,7 @@ function RapportRetrait({ rapport }: { rapport: RapportRetraitVue }) {
         </section>
       )}
       <details>
-        <summary>Voir le détail</summary>
+        <summary>{t('Voir le détail')}</summary>
         <ul className="mt-1 list-disc pl-5 text-sm">
           {[...rapport.retires, ...rapport.dossiersRetires.map((d) => `${d}/ (dossier vide)`)].map((c) => (
             <li key={c}>
@@ -432,18 +431,18 @@ function DialogueDesinstaller({ fiche, d, ouvert, onFermer, onChange }: { fiche:
   return (
     <Dialogue
       ouvert={ouvert}
-      titre={`Désinstaller de ${d.libelle}`}
+      titre={t('Désinstaller de {0}', d.libelle)}
       onFermer={fermer}
       pied={
         rapport ? (
           <Btn ton="primaire" onClick={fermer}>
-            Terminé
+            {t('Terminé')}
           </Btn>
         ) : (
           <>
-            <Btn onClick={fermer}>Annuler</Btn>
+            <Btn onClick={fermer}>{t('Annuler')}</Btn>
             <Btn ton="danger" onClick={lancer} occupe={occupe} disabled={choisis.length === 0}>
-              Désinstaller {pluriel(choisis.length, 'skill', 'skills')}
+              {t('Désinstaller {0}', pluriel(choisis.length, 'skill', 'skills'))}
             </Btn>
           </>
         )
@@ -453,7 +452,7 @@ function DialogueDesinstaller({ fiche, d, ouvert, onFermer, onChange }: { fiche:
         <RapportRetrait rapport={rapport} />
       ) : (
         <div className="flex flex-col gap-3">
-          <p>Seuls les fichiers écrits par l’application et que vous n’avez pas modifiés sont retirés. Un fichier remplacé à l’installation est remis dans son état d’avant.</p>
+          <p>{t('Seuls les fichiers écrits par l’application et que vous n’avez pas modifiés sont retirés. Un fichier remplacé à l’installation est remis dans son état d’avant.')}</p>
           <ul className="grid gap-2 sm:grid-cols-2">
             {d.installes.map((i) => (
               <li key={i.slug}>
@@ -462,7 +461,7 @@ function DialogueDesinstaller({ fiche, d, ouvert, onFermer, onChange }: { fiche:
                   checked={choisis.includes(i.slug)}
                   onChange={(c) => setChoisis(c ? [...choisis, i.slug] : choisis.filter((s) => s !== i.slug))}
                   titre={<Donnee>{nom(i.slug)}</Donnee>}
-                  description={i.etat === 'modifie' ? 'Modifié par vous : sera conservé' : undefined}
+                  description={i.etat === 'modifie' ? t('Modifié par vous : sera conservé') : undefined}
                 />
               </li>
             ))}
@@ -503,18 +502,18 @@ function DialogueAnnuler({ projetId, d, ouvert, onFermer, onChange }: { projetId
   return (
     <Dialogue
       ouvert={ouvert}
-      titre="Annuler la dernière installation"
+      titre={t('Annuler la dernière installation')}
       onFermer={fermer}
       pied={
         rapport ? (
           <Btn ton="primaire" onClick={fermer}>
-            Terminé
+            {t('Terminé')}
           </Btn>
         ) : (
           <>
-            <Btn onClick={fermer}>Non, garder</Btn>
+            <Btn onClick={fermer}>{t('Non, garder')}</Btn>
             <Btn ton="danger" onClick={lancer} occupe={occupe}>
-              Annuler l’installation
+              {t('Annuler l’installation')}
             </Btn>
           </>
         )
@@ -525,7 +524,7 @@ function DialogueAnnuler({ projetId, d, ouvert, onFermer, onChange }: { projetId
       ) : (
         <div className="flex flex-col gap-3">
           <p>
-            Les fichiers écrits par l’installation du {d.derniere ? dateCourte(d.derniere.creeLe) : ''} seront retirés, et ceux qu’elle avait remplacés seront remis comme avant. Ce que vous avez modifié depuis est conservé.
+            {t('Les fichiers écrits par l’installation du {0} seront retirés, et ceux qu’elle avait remplacés seront remis comme avant. Ce que vous avez modifié depuis est conservé.', d.derniere ? dateCourte(d.derniere.creeLe) : '')}
           </p>
           {erreur && (
             <Alerte ton="erreur" annonce>

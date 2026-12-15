@@ -5,6 +5,7 @@ import type { ApercuImportVue, Sortie } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, Chargement, Dialogue, Donnee, Pastille, pluriel, useNotifs } from '../ui'
 import { ProblemesAnalyse } from './Analyse'
+import { t } from '../i18n'
 
 type Recherche = Sortie<'sources.rechercher'>
 interface Reference {
@@ -29,7 +30,7 @@ export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?:
   const actives = choisies ?? tous
 
   const chercher = async (texte = requete) => {
-    if (actives.length === 0) return setErreur('Cochez au moins une source.')
+    if (actives.length === 0) return setErreur(t('Cochez au moins une source.'))
     setOccupe(true)
     setErreur(null)
     try {
@@ -63,7 +64,7 @@ export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?:
       setNouveau('')
       setChoisies(null)
       sources.recharger()
-      toast('Dépôt ajouté.')
+      toast(t('Dépôt ajouté.'))
     } catch (e) {
       setErreur(messageErreur(e))
     }
@@ -81,10 +82,10 @@ export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?:
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-doux">Cherchez des skills publiés par d’autres sur GitHub. Chacun est analysé avant d’être proposé, et vous voyez sa licence avant de l’importer.</p>
+      <p className="text-doux">{t('Cherchez des skills publiés par d’autres sur GitHub. Chacun est analysé avant d’être proposé, et vous voyez sa licence avant de l’importer.')}</p>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 font-semibold">Où chercher</legend>
+        <legend className="mb-1 font-semibold">{t('Où chercher')}</legend>
         {sources.donnees && (
           <ul className="flex flex-col gap-1.5">
             {[...sources.donnees.defaut.map((d) => ({ repo: d.repo, libelle: d.libelle, perso: false })), ...sources.donnees.perso.map((r) => ({ repo: r, libelle: r, perso: true }))].map((s) => (
@@ -94,7 +95,7 @@ export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?:
                   <Donnee>{s.libelle}</Donnee>
                 </label>
                 {s.perso && (
-                  <button type="button" aria-label={`Retirer ${s.repo} de la liste`} className="rounded-full p-1 text-doux hover:text-texte" onClick={() => retirer(s.repo)}>
+                  <button type="button" aria-label={t('Retirer {0} de la liste', s.repo)} className="rounded-full p-1 text-doux hover:text-texte" onClick={() => retirer(s.repo)}>
                     <X size={14} aria-hidden="true" />
                   </button>
                 )}
@@ -104,14 +105,14 @@ export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?:
         )}
         <div className="flex max-w-xl flex-col gap-1.5">
           <label htmlFor="ajout-source" className="text-sm font-semibold">
-            Ajouter un dépôt ou un fichier
+            {t('Ajouter un dépôt ou un fichier')}
           </label>
           <div className="flex gap-2">
             <input
               id="ajout-source"
               className="champ"
               value={nouveau}
-              placeholder="propriétaire/nom ou adresse GitHub"
+              placeholder={t('propriétaire/nom ou adresse GitHub')}
               onChange={(e) => setNouveau(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -121,7 +122,7 @@ export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?:
               }}
             />
             <Btn onClick={ajouter} disabled={nouveau.trim() === ''}>
-              Ajouter
+              {t('Ajouter')}
             </Btn>
           </div>
         </div>
@@ -136,13 +137,13 @@ export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?:
       >
         <div className="flex flex-1 flex-col gap-1.5">
           <label htmlFor="recherche-en-ligne" className="font-semibold">
-            Rechercher en ligne
+            {t('Rechercher en ligne')}
           </label>
-          <input id="recherche-en-ligne" type="search" className="champ" value={requete} onChange={(e) => setRequete(e.target.value)} placeholder="Par exemple : newsletter" />
+          <input id="recherche-en-ligne" type="search" className="champ" value={requete} onChange={(e) => setRequete(e.target.value)} placeholder={t('Par exemple : newsletter')} />
         </div>
         <Btn type="submit" ton="primaire" occupe={occupe}>
           <Search size={16} aria-hidden="true" />
-          Chercher
+          {t('Chercher')}
         </Btn>
       </form>
 
@@ -151,10 +152,10 @@ export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?:
           {erreur}
         </Alerte>
       )}
-      {occupe && <Chargement texte="Recherche en cours…" />}
+      {occupe && <Chargement texte={t('Recherche en cours…')} />}
       {resultats && !occupe && (
         <section aria-live="polite" className="flex flex-col gap-3">
-          <p className="text-sm text-doux">{pluriel(resultats.total, 'skill trouvé', 'skills trouvés')}{resultats.total > resultats.resultats.length ? ` (les ${resultats.resultats.length} premiers sont affichés)` : ''}.</p>
+          <p className="text-sm text-doux">{pluriel(resultats.total, t('skill trouvé'), t('skills trouvés'))}{resultats.total > resultats.resultats.length ? t(' (les {0} premiers sont affichés)', resultats.resultats.length) : ''}.</p>
           {resultats.erreurs.map((e) => (
             <Alerte key={e.repo} ton="attention">
               <Donnee>{e.repo}</Donnee> : {e.message}
@@ -174,7 +175,7 @@ export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?:
                 </p>
                 <div>
                   <Btn petit onClick={() => setOuvert({ repo: r.repo, path: r.path })}>
-                    Voir et importer
+                    {t('Voir et importer')}
                   </Btn>
                 </div>
               </li>
@@ -225,14 +226,14 @@ function DialogueImport({ reference, onFermer, onImporte }: { reference: Referen
   return (
     <Dialogue
       ouvert
-      titre="Importer un skill"
+      titre={t('Importer un skill')}
       onFermer={onFermer}
       pied={
         <>
-          <Btn onClick={onFermer}>Fermer</Btn>
+          <Btn onClick={onFermer}>{t('Fermer')}</Btn>
           {apercu && !dejaIdentique && (
             <Btn ton="primaire" onClick={() => importer(miseAJour)} occupe={occupe} disabled={verdict === 'danger' || (verdict === 'warning' && !confirme)}>
-              {miseAJour ? 'Mettre à jour' : 'Importer'}
+              {miseAJour ? t('Mettre à jour') : t('Importer')}
             </Btn>
           )}
         </>
@@ -244,7 +245,7 @@ function DialogueImport({ reference, onFermer, onImporte }: { reference: Referen
             {erreur}
           </Alerte>
         )}
-        {!apercu && !erreur && <Chargement texte="Lecture et analyse du skill…" />}
+        {!apercu && !erreur && <Chargement texte={t('Lecture et analyse du skill…')} />}
         {apercu && (
           <>
             <div>
@@ -256,33 +257,33 @@ function DialogueImport({ reference, onFermer, onImporte }: { reference: Referen
               </p>
             </div>
             <p className="text-sm">
-              Dépôt : <Donnee>{reference.repo}</Donnee> ·{' '}
+              {t('Dépôt :')}{' '}<Donnee>{reference.repo}</Donnee> ·{' '}
               <a href={apercu.url} target="_blank" rel="noopener noreferrer">
-                Voir sur GitHub
+                {t('Voir sur GitHub')}
               </a>
             </p>
             {apercu.licence ? (
               <p className="text-sm">
-                Licence déclarée : <strong>{apercu.licence}</strong>.
+                {t('Licence déclarée :')}{' '}<strong>{apercu.licence}</strong>.
               </p>
             ) : (
-              <Alerte ton="attention">Ce dépôt ne déclare aucune licence. Vérifiez que son auteur vous autorise à utiliser ce skill avant de l’importer.</Alerte>
+              <Alerte ton="attention">{t('Ce dépôt ne déclare aucune licence. Vérifiez que son auteur vous autorise à utiliser ce skill avant de l’importer.')}</Alerte>
             )}
             <p className="flex items-center gap-2 font-semibold">
-              Analyse de sécurité : {verdict === 'clean' ? <Pastille ton="ok">Vérifié</Pastille> : verdict === 'warning' ? <Pastille ton="attention">À examiner</Pastille> : <Pastille ton="erreur">Refusé</Pastille>}
+              {t('Analyse de sécurité :')} {verdict === 'clean' ? <Pastille ton="ok">{t('Vérifié')}</Pastille> : verdict === 'warning' ? <Pastille ton="attention">{t('À examiner')}</Pastille> : <Pastille ton="erreur">{t('Refusé')}</Pastille>}
             </p>
             <ProblemesAnalyse analyse={apercu.analyse} />
             {verdict === 'warning' && (
               <label className="flex items-center gap-2">
                 <input type="checkbox" className="size-4" checked={confirme} onChange={(e) => setConfirme(e.target.checked)} />
-                J’ai lu ces points et je veux importer ce skill.
+                {t('J’ai lu ces points et je veux importer ce skill.')}
               </label>
             )}
-            {verdict === 'danger' && <Alerte ton="erreur">Ce skill contient un contenu dangereux : il ne peut pas être importé.</Alerte>}
-            {dejaIdentique && <Alerte ton="ok">Ce skill est déjà importé et à jour.</Alerte>}
-            {miseAJour && <Alerte ton="attention">Vous avez déjà importé ce skill, mais le dépôt en propose une version différente. « Mettre à jour » remplace votre copie ; les projets qui l’utilisent la gardent.</Alerte>}
+            {verdict === 'danger' && <Alerte ton="erreur">{t('Ce skill contient un contenu dangereux : il ne peut pas être importé.')}</Alerte>}
+            {dejaIdentique && <Alerte ton="ok">{t('Ce skill est déjà importé et à jour.')}</Alerte>}
+            {miseAJour && <Alerte ton="attention">{t('Vous avez déjà importé ce skill, mais le dépôt en propose une version différente. « Mettre à jour » remplace votre copie ; les projets qui l’utilisent la gardent.')}</Alerte>}
             <details>
-              <summary>Voir le texte du skill</summary>
+              <summary>{t('Voir le texte du skill')}</summary>
               <pre className="texte-brut mt-1">{apercu.extrait}</pre>
             </details>
           </>

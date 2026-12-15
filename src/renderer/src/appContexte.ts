@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { AppInfo, Referentiels } from '@shared/contrat'
 import type { Profile } from '@shared/schemas/state'
+import { t } from './i18n'
 
 export interface ContexteApp {
   ref: Referentiels
@@ -14,6 +15,6 @@ export const Contexte = createContext<ContexteApp | null>(null)
 
 export function useApp(): ContexteApp {
   const c = useContext(Contexte)
-  if (!c) throw new Error('Contexte absent')
+  if (!c) throw new Error(t('Contexte absent'))
   return c
 }

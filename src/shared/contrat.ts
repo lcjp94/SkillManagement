@@ -2,6 +2,7 @@
 // L'interface n'envoie jamais de chemin à ouvrir ni de contenu à écrire : elle désigne des projets, des assistants
 // et des skills par leur identifiant, et le processus principal retrouve le reste.
 import { z } from 'zod'
+import { CHOIX_LANGUE, type Langue } from './i18n'
 import { PorteeReglageSchema } from './schemas/changements'
 import { AssistantIdSchema, LevelIdSchema, SlugSchema } from './schemas/catalog'
 import { ProfileSchema, ProjectSchema } from './schemas/state'
@@ -322,7 +323,7 @@ export type AnalyseImportVue = z.infer<typeof AnalyseImportVueSchema>
 
 // --- Réglages ------------------------------------------------------------------------------------
 
-export const ReglagesSchema = z.object({ theme: z.enum(['auto', 'clair', 'sombre']) })
+export const ReglagesSchema = z.object({ theme: z.enum(['auto', 'clair', 'sombre']), langue: z.enum(CHOIX_LANGUE) })
 export type Reglages = z.infer<typeof ReglagesSchema>
 
 // --- IA facultative ------------------------------------------------------------------------------
@@ -646,7 +647,7 @@ export const CONTRAT = {
   },
   'referentiels.get': { entree: Vide, sortie: ReferentielsSchema },
   'reglages.get': { entree: Vide, sortie: ReglagesSchema },
-  'reglages.set': { entree: ReglagesSchema, sortie: ReglagesSchema },
+  'reglages.set': { entree: ReglagesSchema.extend({ langue: z.enum(CHOIX_LANGUE).optional() }), sortie: ReglagesSchema },
   'profil.get': { entree: Vide, sortie: ProfileSchema.nullable() },
   'profil.set': { entree: ProfileSchema, sortie: ProfileSchema },
   'onboarding.conseil': {
@@ -734,4 +735,6 @@ export type Sortie<C extends Canal> = z.output<(typeof CONTRAT)[C]['sortie']>
 // Surface exposée à l'interface par le preload : un seul point d'entrée, restreint à la liste des canaux
 export interface SkillManagementApi {
   invoke<C extends Canal>(canal: C, entree?: Entree<C>): Promise<Sortie<C>>
+  /** Langue de l'interface, connue dès le chargement de la page (relevée par le preload). */
+  readonly langue: Langue
 }

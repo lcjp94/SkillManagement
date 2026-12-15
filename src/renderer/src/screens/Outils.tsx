@@ -5,8 +5,9 @@ import { useState } from 'react'
 import type { OutilPropose, Sortie } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, CaseCarte, Chargement, Dialogue, Donnee, dateJour, useNotifs } from '../ui'
+import { t } from '../i18n'
 
-const VOIES = { winget: 'l’installateur de Windows', npm: 'l’installateur de Node.js' } as const
+const VOIES = { winget: t('l’installateur de Windows'), npm: t('l’installateur de Node.js') } as const
 
 /** Désinstaller un programme ne s'annule pas d'un clic : la personne le confirme. */
 export function RetirerOutil({ nom, libelle, occupe, onConfirmer }: { nom: string; libelle: string; occupe: boolean; onConfirmer: () => void }) {
@@ -15,15 +16,15 @@ export function RetirerOutil({ nom, libelle, occupe, onConfirmer }: { nom: strin
     <>
       <Btn petit occupe={occupe} onClick={() => setOuvert(true)} aria-label={libelle}>
         <Undo2 size={15} aria-hidden="true" />
-        Retirer
+        {t('Retirer')}
       </Btn>
       <Dialogue
         ouvert={ouvert}
-        titre={`Retirer ${nom} ?`}
+        titre={t('Retirer {0} ?', nom)}
         onFermer={() => setOuvert(false)}
         pied={
           <>
-            <Btn onClick={() => setOuvert(false)}>Annuler</Btn>
+            <Btn onClick={() => setOuvert(false)}>{t('Annuler')}</Btn>
             <Btn
               ton="danger"
               onClick={() => {
@@ -31,14 +32,13 @@ export function RetirerOutil({ nom, libelle, occupe, onConfirmer }: { nom: strin
                 onConfirmer()
               }}
             >
-              Désinstaller
+              {t('Désinstaller')}
             </Btn>
           </>
         }
       >
         <p>
-          Ce programme a été installé par SkillManagement : il sera désinstallé de votre ordinateur. Vos réglages et la liaison avec votre compte peuvent y rester. La trace que son installation a
-          laissée dans les réglages de Windows est enlevée. Windows peut vous demander une autorisation.
+          {t('Ce programme a été installé par SkillManagement : il sera désinstallé de votre ordinateur. Vos réglages et la liaison avec votre compte peuvent y rester. La trace que son installation a laissée dans les réglages de Windows est enlevée. Windows peut vous demander une autorisation.')}
         </p>
       </Dialogue>
     </>
@@ -48,12 +48,12 @@ export function RetirerOutil({ nom, libelle, occupe, onConfirmer }: { nom: strin
 function Liste({ onChoisir }: { onChoisir: (o: OutilPropose) => void }) {
   const r = useDonnees('outils.proposes')
   if (r.erreur) return <Alerte ton="erreur">{r.erreur}</Alerte>
-  if (!r.donnees) return <Chargement texte="Lecture de la liste…" />
+  if (!r.donnees) return <Chargement texte={t('Lecture de la liste…')} />
   return (
     <>
-      <p className="text-sm text-doux">Une liste courte, comparée aux sources de Microsoft et de Node.js le {dateJour(r.donnees.verifieLe)}.</p>
+      <p className="text-sm text-doux">{t('Une liste courte, comparée aux sources de Microsoft et de Node.js le {0}.', dateJour(r.donnees.verifieLe))}</p>
       <fieldset className="flex flex-col gap-2">
-        <legend className="sr-only">Outils proposés</legend>
+        <legend className="sr-only">{t('Outils proposés')}</legend>
         {r.donnees.entrees.map((o) => (
           <CaseCarte
             key={o.id}
@@ -67,8 +67,8 @@ function Liste({ onChoisir }: { onChoisir: (o: OutilPropose) => void }) {
               <>
                 {o.description}
                 <span className="block">
-                  Éditeur : <Donnee>{o.editeur}</Donnee>
-                  {o.dejaLa ? ' · déjà là' : o.manque !== null && <> · demande d’abord {o.manque}</>}
+                  {t('Éditeur :')}{' '}<Donnee>{o.editeur}</Donnee>
+                  {o.dejaLa ? t(' · déjà là') : o.manque !== null && <>{' '}{t('· demande d’abord {0}', o.manque)}</>}
                 </span>
               </>
             }
@@ -106,7 +106,7 @@ export function AjouterOutil({ onChange }: { onChange: () => void }) {
     setErreur(null)
     try {
       setInstalle(await appeler('outils.ajouter', { id: choix.id, accord: true }))
-      toast('Outil installé.')
+      toast(t('Outil installé.'))
     } catch (e) {
       setErreur(messageErreur(e))
     } finally {
@@ -120,30 +120,30 @@ export function AjouterOutil({ onChange }: { onChange: () => void }) {
       <div>
         <Btn petit onClick={() => setOuvert(true)}>
           <Plus size={15} aria-hidden="true" />
-          Ajouter un outil…
+          {t('Ajouter un outil…')}
         </Btn>
       </div>
       <Dialogue
         ouvert={ouvert}
-        titre="Ajouter un outil"
+        titre={t('Ajouter un outil')}
         onFermer={fermer}
         pied={
           installe ? (
             <Btn ton="primaire" onClick={fermer}>
-              Terminé
+              {t('Terminé')}
             </Btn>
           ) : (
             <>
               <Btn onClick={fermer} disabled={occupe}>
-                Annuler
+                {t('Annuler')}
               </Btn>
               {choix !== null && (
                 <>
                   <Btn onClick={revenir} disabled={occupe}>
-                    Retour à la liste
+                    {t('Retour à la liste')}
                   </Btn>
                   <Btn ton="primaire" onClick={() => void installer()} occupe={occupe} disabled={!accord}>
-                    Installer
+                    {t('Installer')}
                   </Btn>
                 </>
               )}
@@ -154,16 +154,16 @@ export function AjouterOutil({ onChange }: { onChange: () => void }) {
         {installe && choix ? (
           <div role="status" className="flex flex-col gap-3">
             <p>
-              <Donnee>{choix.nom}</Donnee> est installé (version <Donnee>{installe.version}</Donnee>).
+              <Donnee>{choix.nom}</Donnee>{' '}{t('est installé (version')}{' '}<Donnee>{installe.version}</Donnee>).
             </p>
             {installe.lancee ? (
-              <Alerte ton="ok">Il se lance correctement. Fermez puis rouvrez Claude Code pour qu’il le voie.</Alerte>
+              <Alerte ton="ok">{t('Il se lance correctement. Fermez puis rouvrez Claude Code pour qu’il le voie.')}</Alerte>
             ) : (
-              <Alerte ton="attention">Il ne se lance pas encore depuis l’application : fermez votre session Windows, rouvrez-la, puis relisez l’état des lieux.</Alerte>
+              <Alerte ton="attention">{t('Il ne se lance pas encore depuis l’application : fermez votre session Windows, rouvrez-la, puis relisez l’état des lieux.')}</Alerte>
             )}
             {installe.connexion && (
               <p>
-                Pour le relier à votre compte, ouvrez l’« Invite de commandes » de Windows et tapez <Donnee>{installe.connexion}</Donnee>.
+                {t('Pour le relier à votre compte, ouvrez l’« Invite de commandes » de Windows et tapez')}{' '}<Donnee>{installe.connexion}</Donnee>.
               </p>
             )}
           </div>
@@ -178,26 +178,26 @@ export function AjouterOutil({ onChange }: { onChange: () => void }) {
               <p className="text-sm break-words text-doux">
                 {choix.description}
                 <span className="block">
-                  Éditeur : <Donnee>{choix.editeur}</Donnee>
+                  {t('Éditeur :')}{' '}<Donnee>{choix.editeur}</Donnee>
                 </span>
                 <span className="block">
-                  Installé par {VOIES[choix.avec]} : <Donnee>{choix.paquet}</Donnee>
+                  {t('Installé par {0} :', VOIES[choix.avec])}{' '}<Donnee>{choix.paquet}</Donnee>
                 </span>
               </p>
               <p className="flex flex-wrap gap-x-4 text-sm">
                 <a href={choix.documentation} target="_blank" rel="noopener noreferrer">
-                  Page de l’éditeur
+                  {t('Page de l’éditeur')}
                 </a>
                 <a href={choix.licenceUrl} target="_blank" rel="noopener noreferrer">
-                  Lire la licence (<Donnee>{choix.licence}</Donnee>)
+                  {t('Lire la licence (')}<Donnee>{choix.licence}</Donnee>)
                 </a>
               </p>
             </div>
             <Alerte ton="attention">
-              Ce programme sera installé sur votre ordinateur, pour tous vos projets. Windows peut vous demander une autorisation. SkillManagement ne vérifie pas ce qu’il fait.
+              {t('Ce programme sera installé sur votre ordinateur, pour tous vos projets. Windows peut vous demander une autorisation. SkillManagement ne vérifie pas ce qu’il fait.')}
             </Alerte>
-            <CaseCarte type="checkbox" checked={accord} onChange={setAccord} titre="J’accepte sa licence et son installation" />
-            {occupe && <Chargement texte="Installation en cours, cela peut prendre plusieurs minutes. Laissez l’application ouverte." />}
+            <CaseCarte type="checkbox" checked={accord} onChange={setAccord} titre={t('J’accepte sa licence et son installation')} />
+            {occupe && <Chargement texte={t('Installation en cours, cela peut prendre plusieurs minutes. Laissez l’application ouverte.')} />}
             {erreur && (
               <Alerte ton="erreur" annonce>
                 {erreur}

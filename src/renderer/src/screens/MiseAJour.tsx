@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { MiseAJourVue } from '@shared/contrat'
 import { appeler, messageErreur } from '../api'
 import { Alerte, Btn } from '../ui'
+import { t } from '../i18n'
 
 /** Mises à jour de l'application : la personne vérifie, télécharge, puis choisit de redémarrer. Rien n'est automatique. */
 export function SectionMiseAJour() {
@@ -41,15 +42,15 @@ export function SectionMiseAJour() {
   return (
     <div className="flex flex-col gap-3">
       {etat && (etat.statut === 'inactive' || etat.statut === 'aucune-source') && <p className="text-doux">{etat.message}</p>}
-      {etat?.statut === 'a-verifier' && <p className="text-doux">Aucune vérification n’a été faite depuis l’ouverture de l’application.</p>}
-      {etat?.statut === 'a-jour' && <Alerte ton="ok">Vous avez la dernière version{etat.version ? ` (${etat.version})` : ''}.</Alerte>}
-      {etat?.statut === 'disponible' && <Alerte ton="attention">La version {etat.version} est disponible. Vos projets et vos réglages sont conservés.</Alerte>}
+      {etat?.statut === 'a-verifier' && <p className="text-doux">{t('Aucune vérification n’a été faite depuis l’ouverture de l’application.')}</p>}
+      {etat?.statut === 'a-jour' && <Alerte ton="ok">{t('Vous avez la dernière version{0}.', etat.version ? ` (${etat.version})` : '')}</Alerte>}
+      {etat?.statut === 'disponible' && <Alerte ton="attention">{t('La version {0} est disponible. Vos projets et vos réglages sont conservés.', etat.version)}</Alerte>}
       {etat?.statut === 'telechargement' && (
         <p role="status" aria-live="polite">
-          Téléchargement de la version {etat.version} : {etat.progression ?? 0} %
+          {t('Téléchargement de la version {0} : {1} %', etat.version, etat.progression ?? 0)}
         </p>
       )}
-      {etat?.statut === 'pret' && <Alerte ton="ok">La version {etat.version} est téléchargée. L’application va se fermer, s’installer, puis se rouvrir toute seule.</Alerte>}
+      {etat?.statut === 'pret' && <Alerte ton="ok">{t('La version {0} est téléchargée. L’application va se fermer, s’installer, puis se rouvrir toute seule.', etat.version)}</Alerte>}
       {etat?.statut === 'erreur' && (
         <Alerte ton="erreur" annonce>
           {etat.message}
@@ -63,21 +64,21 @@ export function SectionMiseAJour() {
       <div className="flex flex-wrap gap-2">
         {etat && (peutVerifier || etat.statut === 'disponible') && etat.statut !== 'disponible' && (
           <Btn onClick={verifier} occupe={occupe}>
-            Vérifier maintenant
+            {t('Vérifier maintenant')}
           </Btn>
         )}
         {etat?.statut === 'disponible' && (
           <Btn ton="primaire" onClick={() => agir(() => appeler('maj.telecharger'))} occupe={occupe}>
-            Télécharger la mise à jour
+            {t('Télécharger la mise à jour')}
           </Btn>
         )}
         {etat?.statut === 'pret' && (
           <Btn ton="primaire" onClick={() => agir(() => appeler('maj.installer'))} occupe={occupe}>
-            Redémarrer et installer
+            {t('Redémarrer et installer')}
           </Btn>
         )}
       </div>
-      <p className="text-sm text-doux">La vérification n’a lieu que lorsque vous la demandez. Rien n’est téléchargé ni installé sans votre accord.</p>
+      <p className="text-sm text-doux">{t('La vérification n’a lieu que lorsque vous la demandez. Rien n’est téléchargé ni installé sans votre accord.')}</p>
     </div>
   )
 }

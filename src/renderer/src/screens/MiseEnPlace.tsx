@@ -9,6 +9,7 @@ import { Alerte, Btn, CaseCarte, Champ, Chargement, Donnee, Pastille, pluriel, u
 import { PRISE_EN_COMPTE } from './Changements'
 import { SuiteVerification, type Portee } from './Connexions'
 import { DetailElement } from './Equipement'
+import { t } from '../i18n'
 
 type Element = Sortie<'assistant.etat'>['elements'][number]
 
@@ -32,29 +33,29 @@ function Skills({ projetId, d, suivi, onDossier }: { projetId: string; d: Deploi
     <li className="carte flex flex-col gap-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="font-semibold">
-          Skills pour <Donnee>{d.libelle}</Donnee>
+          {t('Skills pour')}{' '}<Donnee>{d.libelle}</Donnee>
         </h3>
         {d.dossier !== null && d.aInstaller.length === 0 ? (
-          <Pastille ton="ok">{pluriel(d.installes.length, 'installé', 'installés')}</Pastille>
+          <Pastille ton="ok">{pluriel(d.installes.length, t('installé'), t('installés'))}</Pastille>
         ) : (
-          <Pastille ton="attention">{pluriel(d.aInstaller.length, 'à installer', 'à installer')}</Pastille>
+          <Pastille ton="attention">{pluriel(d.aInstaller.length, t('à installer'), t('à installer'))}</Pastille>
         )}
       </div>
       {d.dossier === null ? (
         <div>
           <Btn petit onClick={onDossier}>
-            Choisir le dossier
+            {t('Choisir le dossier')}
           </Btn>
         </div>
       ) : (
         <p className="text-sm break-words text-doux">
-          {d.partout ? 'Pour tous vos projets' : <Donnee>{d.dossier}</Donnee>}
+          {d.partout ? t('Pour tous vos projets') : <Donnee>{d.dossier}</Donnee>}
         </p>
       )}
       {apercu.erreur && <Alerte ton="erreur">{apercu.erreur}</Alerte>}
       {d.aInstaller.length > 0 && fichiers.length > 0 && (
         <details className="text-sm">
-          <summary>{pluriel(fichiers.length, 'fichier sera écrit', 'fichiers seront écrits')}</summary>
+          <summary>{pluriel(fichiers.length, t('fichier sera écrit'), t('fichiers seront écrits'))}</summary>
           <ul className="mt-1 text-doux">
             {fichiers.map((l) => (
               <li key={l.chemin}>
@@ -64,7 +65,7 @@ function Skills({ projetId, d, suivi, onDossier }: { projetId: string; d: Deploi
           </ul>
         </details>
       )}
-      {suivi?.enCours && <Chargement texte="Installation des skills…" />}
+      {suivi?.enCours && <Chargement texte={t('Installation des skills…')} />}
       {suivi?.erreur && (
         <Alerte ton="erreur" annonce>
           {suivi.erreur}
@@ -72,7 +73,7 @@ function Skills({ projetId, d, suivi, onDossier }: { projetId: string; d: Deploi
       )}
       {suivi?.note && (
         <Alerte ton="attention">
-          {suivi.note} <a className="underline" href={lien.projet(projetId, 'deploiements')}>Ouvrir « Déploiements »</a>
+          {suivi.note} <a className="underline" href={lien.projet(projetId, 'deploiements')}>{t('Ouvrir « Déploiements »')}</a>
         </Alerte>
       )}
     </li>
@@ -84,12 +85,12 @@ function Ligne({ e, suivi, onVerifier }: { e: Element; suivi: Suivi | undefined;
     <li className="carte flex flex-col gap-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="font-semibold">
-          {e.genre === 'outil' ? 'Outil' : 'Connexion'} : <Donnee>{e.nom}</Donnee>
+          {e.genre === 'outil' ? t('Outil') : t('Connexion')} : <Donnee>{e.nom}</Donnee>
         </h3>
-        {e.present ? <Pastille ton="ok">{e.parNous ? 'Ajouté' : 'Déjà là'}</Pastille> : <Pastille ton="attention">À installer</Pastille>}
+        {e.present ? <Pastille ton="ok">{e.parNous ? t('Ajouté') : t('Déjà là')}</Pastille> : <Pastille ton="attention">{t('À installer')}</Pastille>}
       </div>
       {!e.present && <DetailElement element={e} />}
-      {suivi?.enCours && <Chargement texte={suivi.texte ?? 'Installation en cours, cela peut prendre plusieurs minutes. Laissez l’application ouverte.'} />}
+      {suivi?.enCours && <Chargement texte={suivi.texte ?? t('Installation en cours, cela peut prendre plusieurs minutes. Laissez l’application ouverte.')} />}
       {suivi?.erreur && (
         <Alerte ton="erreur" annonce>
           {suivi.erreur}
@@ -99,14 +100,14 @@ function Ligne({ e, suivi, onVerifier }: { e: Element; suivi: Suivi | undefined;
       {suivi?.note && <Alerte ton="attention">{suivi.note}</Alerte>}
       {onVerifier && !suivi?.enCours && (
         <div>
-          <Btn petit onClick={onVerifier} aria-label={`Vérifier : ${e.nom}`}>
-            Vérifier
+          <Btn petit onClick={onVerifier} aria-label={t('Vérifier : {0}', e.nom)}>
+            {t('Vérifier')}
           </Btn>
         </div>
       )}
       {e.present && e.commandeCompte && (
         <p className="text-sm">
-          Pour le relier à votre compte, ouvrez l’« Invite de commandes » de Windows et tapez <Donnee>{e.commandeCompte}</Donnee>.
+          {t('Pour le relier à votre compte, ouvrez l’« Invite de commandes » de Windows et tapez')}{' '}<Donnee>{e.commandeCompte}</Donnee>.
         </p>
       )}
     </li>
@@ -126,14 +127,14 @@ export function MiseEnPlace({ id }: { id: string }) {
   if (!fiche.donnees || !etat.donnees) {
     return (
       <div className="flex flex-col gap-4">
-        <a href={lien.projets}>← Projets</a>
-        <h1>Mise en place</h1>
+        <a href={lien.projets}>{t('← Projets')}</a>
+        <h1>{t('Mise en place')}</h1>
         {erreur ? (
           <Alerte ton="erreur" annonce>
             {erreur}
           </Alerte>
         ) : (
-          <Chargement texte="Lecture de ce qui est déjà là…" />
+          <Chargement texte={t('Lecture de ce qui est déjà là…')} />
         )}
       </div>
     )
@@ -167,7 +168,7 @@ export function MiseEnPlace({ id }: { id: string }) {
   const installerElement = async (e: Element): Promise<void> => {
     if (e.genre === 'outil') {
       const r = await appeler('outils.ajouter', { id: e.id, accord: true, projetId: id })
-      suivre(cleElement(e), r.lancee ? {} : { note: 'Il ne se lance pas encore depuis l’application : fermez votre session Windows, rouvrez-la, puis revenez ici.' })
+      suivre(cleElement(e), r.lancee ? {} : { note: t('Il ne se lance pas encore depuis l’application : fermez votre session Windows, rouvrez-la, puis revenez ici.') })
       return
     }
     const dossier = portee === 'partout' ? ('aucun' as const) : { projetId: id }
@@ -178,7 +179,7 @@ export function MiseEnPlace({ id }: { id: string }) {
 
   const verifier = async (e: Element & { branchement: NonNullable<Element['branchement']> }) => {
     const cle = cleElement(e)
-    suivre(cle, { enCours: true, texte: 'Vérification…' })
+    suivre(cle, { enCours: true, texte: t('Vérification…') })
     try {
       const { nom, portee } = e.branchement
       const r = await appeler('connexions.verifier', { dossier: portee === 'partout' ? 'aucun' : { projetId: id }, nom, portee })
@@ -195,7 +196,7 @@ export function MiseEnPlace({ id }: { id: string }) {
       suivre(cle, { enCours: true })
       try {
         const r = await appeler('deploiement.appliquer', { projetId: id, assistant: d.assistant })
-        suivre(cle, r.statut === 'confirmation-requise' ? { note: 'Certains skills ou fichiers demandent votre confirmation : rien n’a été écrit.' } : {})
+        suivre(cle, r.statut === 'confirmation-requise' ? { note: t('Certains skills ou fichiers demandent votre confirmation : rien n’a été écrit.') } : {})
       } catch (e) {
         suivre(cle, { erreur: messageErreur(e) })
       }
@@ -204,7 +205,7 @@ export function MiseEnPlace({ id }: { id: string }) {
     // Les outils passent avant les connexions, et Node.js avant ce qui en a besoin
     for (const e of [...aInstaller].sort((a, b) => Number(b.genre === 'outil') - Number(a.genre === 'outil'))) {
       suivre(cleElement(e), { enCours: true })
-      annoncer(`Installation de ${e.nom}`)
+      annoncer(t('Installation de {0}', e.nom))
       try {
         await installerElement(e)
       } catch (x) {
@@ -214,15 +215,15 @@ export function MiseEnPlace({ id }: { id: string }) {
     }
     setAccord(false)
     setOccupe(false)
-    annoncer('Mise en place terminée. Vérifiez l’état de chaque élément.')
+    annoncer(t('Mise en place terminée. Vérifiez l’état de chaque élément.'))
   }
 
   const copier = async () => {
     try {
       await navigator.clipboard.writeText(demande)
-      toast('Demande copiée.')
+      toast(t('Demande copiée.'))
     } catch {
-      toast('La copie n’a pas marché : sélectionnez le texte et copiez-le à la main.')
+      toast(t('La copie n’a pas marché : sélectionnez le texte et copiez-le à la main.'))
     }
   }
 
@@ -230,17 +231,17 @@ export function MiseEnPlace({ id }: { id: string }) {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <a href={lien.projet(id)} className="text-sm">
-          ← Fiche du projet
+          {t('← Fiche du projet')}
         </a>
         <h1 className="break-words">
-          Mise en place de « <Donnee>{projet.nom}</Donnee> »
+          {t('Mise en place de «')}{' '}<Donnee>{projet.nom}</Donnee> »
         </h1>
-        <p className="text-doux">Chaque élément est installé puis vérifié. Vous pouvez fermer et revenir plus tard : l’état est relu à chaque fois.</p>
+        <p className="text-doux">{t('Chaque élément est installé puis vérifié. Vous pouvez fermer et revenir plus tard : l’état est relu à chaque fois.')}</p>
       </header>
 
       <section className="flex flex-col gap-3" aria-labelledby="installer">
-        <h2 id="installer">Installer</h2>
-        {!etat.donnees.claudeCode && <Alerte ton="attention">Claude Code n’a pas été trouvé sur cet ordinateur. Les skills peuvent être installés ; les connexions demandent Claude Code.</Alerte>}
+        <h2 id="installer">{t('Installer')}</h2>
+        {!etat.donnees.claudeCode && <Alerte ton="attention">{t('Claude Code n’a pas été trouvé sur cet ordinateur. Les skills peuvent être installés ; les connexions demandent Claude Code.')}</Alerte>}
         <ul className="flex flex-col gap-3">
           {deploiements.map((d) => (
             <Skills key={d.assistant} projetId={id} d={d} suivi={suivis[`skills:${d.assistant}`]} onDossier={() => void choisirDossier(d.assistant)} />
@@ -256,12 +257,12 @@ export function MiseEnPlace({ id }: { id: string }) {
         </ul>
 
         {connexions.length > 0 && dossierClaude && (
-          <Champ libelle="Où ajouter les connexions ?">
+          <Champ libelle={t('Où ajouter les connexions ?')}>
             {(c) => (
               <select {...c} className="champ max-w-md" value={portee} onChange={(e) => setPortee(e.target.value as Portee)}>
-                <option value="ici">Dans ce dossier, pour vous seul</option>
-                <option value="equipe">Dans ce dossier, partagé avec l’équipe</option>
-                <option value="partout">Dans tous vos projets</option>
+                <option value="ici">{t('Dans ce dossier, pour vous seul')}</option>
+                <option value="equipe">{t('Dans ce dossier, partagé avec l’équipe')}</option>
+                <option value="partout">{t('Dans tous vos projets')}</option>
               </select>
             )}
           </Champ>
@@ -269,7 +270,7 @@ export function MiseEnPlace({ id }: { id: string }) {
 
         {rienAFaire ? (
           <Alerte ton="ok">
-            Tout est en place. {PRISE_EN_COMPTE}
+            {t('Tout est en place. {0}', PRISE_EN_COMPTE)}
           </Alerte>
         ) : (
           <>
@@ -281,19 +282,19 @@ export function MiseEnPlace({ id }: { id: string }) {
                       e.licenceUrl && (
                         <li key={cleElement(e)}>
                           <a href={e.licenceUrl} target="_blank" rel="noopener noreferrer">
-                            Licence de <Donnee>{e.nom}</Donnee> (<Donnee>{e.licence}</Donnee>)
+                            {t('Licence de')}{' '}<Donnee>{e.nom}</Donnee> (<Donnee>{e.licence}</Donnee>)
                           </a>
                         </li>
                       )
                   )}
                 </ul>
-                <CaseCarte type="checkbox" checked={accord} onChange={setAccord} titre="J’accepte ces licences, l’installation de ces éléments, et je fais confiance à leurs éditeurs" />
+                <CaseCarte type="checkbox" checked={accord} onChange={setAccord} titre={t('J’accepte ces licences, l’installation de ces éléments, et je fais confiance à leurs éditeurs')} />
               </>
             )}
             <div>
               <Btn ton="primaire" onClick={() => void toutInstaller()} occupe={occupe} disabled={(aInstaller.length > 0 && !accord) || (aInstaller.length === 0 && skillsAInstaller.length === 0)}>
                 <Download size={16} aria-hidden="true" />
-                Tout installer
+                {t('Tout installer')}
               </Btn>
             </div>
           </>
@@ -301,35 +302,35 @@ export function MiseEnPlace({ id }: { id: string }) {
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="demande">
-        <h2 id="demande">Votre première demande</h2>
-        <p className="text-doux">Ouvrez Claude Code dans votre dossier et collez ce texte. Vous pouvez le modifier avant de l’envoyer.</p>
-        <Champ libelle="Texte à copier">{(c) => <textarea {...c} className="champ" rows={9} data-donnee="" readOnly value={demande} />}</Champ>
+        <h2 id="demande">{t('Votre première demande')}</h2>
+        <p className="text-doux">{t('Ouvrez Claude Code dans votre dossier et collez ce texte. Vous pouvez le modifier avant de l’envoyer.')}</p>
+        <Champ libelle={t('Texte à copier')}>{(c) => <textarea {...c} className="champ" rows={9} data-donnee="" readOnly value={demande} />}</Champ>
         <div>
           <Btn onClick={() => void copier()}>
             <Copy size={16} aria-hidden="true" />
-            Copier
+            {t('Copier')}
           </Btn>
         </div>
       </section>
 
       <section className="flex flex-col gap-2" aria-labelledby="ensuite">
-        <h2 id="ensuite">Ensuite</h2>
+        <h2 id="ensuite">{t('Ensuite')}</h2>
         <ul className="flex flex-col gap-1.5">
           <li className="flex gap-2">
             <Check size={16} aria-hidden="true" className="mt-1 flex-none" />
             <span>
-              Une tâche, une conversation : entre deux sujets, tapez <Donnee>/clear</Donnee> dans Claude Code.
+              {t('Une tâche, une conversation : entre deux sujets, tapez')}{' '}<Donnee>/clear</Donnee>{' '}{t('dans Claude Code.')}
             </span>
           </li>
           <li className="flex gap-2">
             <Check size={16} aria-hidden="true" className="mt-1 flex-none" />
             <span>
-              Le <a className="underline" href={lien.mesure}>tableau de bord</a> montre ce que vos conversations consomment réellement, avec au plus trois conseils.
+              {t('Le')}{' '}<a className="underline" href={lien.mesure}>{t('tableau de bord')}</a>{' '}{t('montre ce que vos conversations consomment réellement, avec au plus trois conseils.')}
             </span>
           </li>
           <li className="flex gap-2">
             <Check size={16} aria-hidden="true" className="mt-1 flex-none" />
-            <span>Quand le projet est fini, « Tout retirer » sur sa fiche enlève ce qui a été posé pour lui.</span>
+            <span>{t('Quand le projet est fini, « Tout retirer » sur sa fiche enlève ce qui a été posé pour lui.')}</span>
           </li>
         </ul>
       </section>

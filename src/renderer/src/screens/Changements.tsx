@@ -6,21 +6,23 @@ import type { Bilan, ChangementVue, DossierInventaire, ExtensionProposee } from 
 import { appeler, messageErreur, useDonnees } from '../api'
 import { useGeste } from '../geste'
 import { RetirerOutil } from './Outils'
+import { LOCALE } from '../i18n'
 import { Alerte, Btn, CaseCarte, Champ, Chargement, Dialogue, Donnee, Pastille, dateCourte, pluriel, useNotifs } from '../ui'
+import { t } from '../i18n'
 
-export const PRISE_EN_COMPTE = 'C’est pris en compte à la prochaine session de Claude Code.'
+export const PRISE_EN_COMPTE = t('C’est pris en compte à la prochaine session de Claude Code.')
 
 export type Ou = 'partout' | 'ici'
 
 function intitule(c: ChangementVue): string {
-  if (c.nature === 'connexion') return 'Connexion ajoutée'
-  if (c.nature === 'outil') return 'Outil installé'
-  if (c.nature === 'extension-installee') return 'Extension installée'
-  if (c.nature === 'extension-etat') return c.apres === false ? 'Extension désactivée' : 'Extension réactivée'
-  return c.apres === null || c.apres === 'on' ? 'Skill réveillé' : 'Skill mis en sommeil'
+  if (c.nature === 'connexion') return t('Connexion ajoutée')
+  if (c.nature === 'outil') return t('Outil installé')
+  if (c.nature === 'extension-installee') return t('Extension installée')
+  if (c.nature === 'extension-etat') return c.apres === false ? t('Extension désactivée') : t('Extension réactivée')
+  return c.apres === null || c.apres === 'on' ? t('Skill réveillé') : 'Skill mis en sommeil'
 }
 
-const LIEUX = { partout: 'Tous vos projets', ici: 'Ce dossier, pour vous seul', equipe: 'Ce dossier, partagé' } as const
+const LIEUX = { partout: t('Tous vos projets'), ici: t('Ce dossier, pour vous seul'), equipe: t('Ce dossier, partagé') } as const
 const nomCourt = (c: ChangementVue): string => (c.nature === 'extension-installee' || c.nature === 'extension-etat' ? c.nom.split('@')[0]! : c.nom)
 /** Ce qui a été ajouté se retire ; un réglage se défait. */
 const ajout = (c: ChangementVue): boolean => c.nature === 'extension-installee' || c.nature === 'connexion' || c.nature === 'outil'
@@ -40,16 +42,16 @@ function LigneChangement({ c, onDefaire, occupe }: { c: ChangementVue; onDefaire
               (<Donnee>{c.dossier}</Donnee>)
             </>
           )}
-          , le {dateCourte(c.le)}
+          {t(', le {0}', dateCourte(c.le))}
         </span>
       </span>
-      {c.etat === 'en-cours' && <Pastille ton="attention">Interrompu : à vérifier</Pastille>}
-      {c.etat === 'laisse' && <Pastille>Modifié depuis : laissé tel quel</Pastille>}
-      {onDefaire && c.nature === 'outil' && <RetirerOutil nom={c.nom} libelle={`Retirer : ${intitule(c)} ${c.nom}`} occupe={occupe} onConfirmer={onDefaire} />}
+      {c.etat === 'en-cours' && <Pastille ton="attention">{t('Interrompu : à vérifier')}</Pastille>}
+      {c.etat === 'laisse' && <Pastille>{t('Modifié depuis : laissé tel quel')}</Pastille>}
+      {onDefaire && c.nature === 'outil' && <RetirerOutil nom={c.nom} libelle={t('Retirer : {0} {1}', intitule(c), c.nom)} occupe={occupe} onConfirmer={onDefaire} />}
       {onDefaire && c.nature !== 'outil' && (
-        <Btn petit onClick={onDefaire} occupe={occupe} aria-label={`${ajout(c) ? 'Retirer' : 'Défaire'} : ${intitule(c)} ${nomCourt(c)}`}>
+        <Btn petit onClick={onDefaire} occupe={occupe} aria-label={`${ajout(c) ? t('Retirer') : t('Défaire')} : ${intitule(c)} ${nomCourt(c)}`}>
           <Undo2 size={15} aria-hidden="true" />
-          {ajout(c) ? 'Retirer' : 'Défaire'}
+          {ajout(c) ? t('Retirer') : t('Défaire')}
         </Btn>
       )}
     </li>
@@ -69,17 +71,17 @@ export function JournalChangements({ liste, onChange }: { liste: ChangementVue[]
     return agir(cle, async () => {
       const bilan = await action()
       setLaisses(bilan.laisses)
-      if (bilan.defaits > 0) return `${pluriel(bilan.defaits, 'changement défait', 'changements défaits')}. ${PRISE_EN_COMPTE}`
+      if (bilan.defaits > 0) return `${pluriel(bilan.defaits, t('changement défait'), t('changements défaits'))}. ${PRISE_EN_COMPTE}`
     })
   }
 
   return (
     <section aria-labelledby="titre-changements" className="carte flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="titre-changements">Ce que SkillManagement a changé</h2>
+        <h2 id="titre-changements">{t('Ce que SkillManagement a changé')}</h2>
         {enPlace.length > 1 && (
           <Btn petit occupe={occupe === 'tout'} onClick={() => setConfirmer(true)}>
-            Tout défaire…
+            {t('Tout défaire…')}
           </Btn>
         )}
       </div>
@@ -95,7 +97,7 @@ export function JournalChangements({ liste, onChange }: { liste: ChangementVue[]
         </Alerte>
       )}
       {enPlace.length === 0 ? (
-        <p>Tout a été défait.</p>
+        <p>{t('Tout a été défait.')}</p>
       ) : (
         <ul className="flex flex-col divide-y divide-separateur">
           {enPlace.map((c) => (
@@ -105,7 +107,7 @@ export function JournalChangements({ liste, onChange }: { liste: ChangementVue[]
       )}
       {anciens.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-sm">Déjà défaits ou laissés ({anciens.length})</summary>
+          <summary className="cursor-pointer text-sm">{t('Déjà défaits ou laissés ({0})', anciens.length)}</summary>
           <ul className="mt-2 flex flex-col divide-y divide-separateur">
             {anciens.map((c) => (
               <LigneChangement key={c.id} c={c} occupe={false} />
@@ -115,11 +117,11 @@ export function JournalChangements({ liste, onChange }: { liste: ChangementVue[]
       )}
       <Dialogue
         ouvert={confirmer}
-        titre="Tout défaire ?"
+        titre={t('Tout défaire ?')}
         onFermer={() => setConfirmer(false)}
         pied={
           <>
-            <Btn onClick={() => setConfirmer(false)}>Annuler</Btn>
+            <Btn onClick={() => setConfirmer(false)}>{t('Annuler')}</Btn>
             <Btn
               ton="danger"
               onClick={() => {
@@ -127,14 +129,13 @@ export function JournalChangements({ liste, onChange }: { liste: ChangementVue[]
                 void defaire('tout', () => appeler('changements.defaireTout'))
               }}
             >
-              Tout défaire
+              {t('Tout défaire')}
             </Btn>
           </>
         }
       >
         <p>
-          {pluriel(enPlace.length, 'changement sera défait', 'changements seront défaits')}, du plus récent au plus ancien. Les extensions, connexions et outils ajoutés depuis cet écran seront retirés. Ce que
-          vous avez modifié vous-même entre-temps est laissé tel quel.
+          {t('{0}, du plus récent au plus ancien. Les extensions, connexions et outils ajoutés depuis cet écran seront retirés. Ce que vous avez modifié vous-même entre-temps est laissé tel quel.', pluriel(enPlace.length, t('changement sera défait'), t('changements seront défaits')))}
         </p>
       </Dialogue>
     </section>
@@ -151,7 +152,7 @@ export function DialogueOu({ titre, verbe, onChoisir, onFermer }: { titre: strin
       onFermer={onFermer}
       pied={
         <>
-          <Btn onClick={onFermer}>Annuler</Btn>
+          <Btn onClick={onFermer}>{t('Annuler')}</Btn>
           <Btn ton="primaire" onClick={() => onChoisir(ou)}>
             {verbe}
           </Btn>
@@ -159,9 +160,9 @@ export function DialogueOu({ titre, verbe, onChoisir, onFermer }: { titre: strin
       }
     >
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-semibold">Où ?</legend>
-        <CaseCarte type="radio" name="ou" checked={ou === 'ici'} onChange={() => setOu('ici')} titre="Dans ce dossier seulement" description="Pour vous ; rien ne change pour vos autres projets." />
-        <CaseCarte type="radio" name="ou" checked={ou === 'partout'} onChange={() => setOu('partout')} titre="Dans tous vos projets" />
+        <legend className="mb-2 font-semibold">{t('Où ?')}</legend>
+        <CaseCarte type="radio" name="ou" checked={ou === 'ici'} onChange={() => setOu('ici')} titre={t('Dans ce dossier seulement')} description={t('Pour vous ; rien ne change pour vos autres projets.')} />
+        <CaseCarte type="radio" name="ou" checked={ou === 'partout'} onChange={() => setOu('partout')} titre={t('Dans tous vos projets')} />
       </fieldset>
     </Dialogue>
   )
@@ -174,14 +175,14 @@ function Fiche({ e }: { e: ExtensionProposee }) {
     <>
       <Donnee>{e.description}</Donnee>
       <span className="block">
-        Code : <Donnee>{e.source}</Donnee>
+        {t('Code :')}{' '}<Donnee>{e.source}</Donnee>
         {e.version && (
           <>
             {' '}
-            · version <Donnee>{e.version}</Donnee>
+            {t('· version')}{' '}<Donnee>{e.version}</Donnee>
           </>
         )}
-        {e.installations !== null && ` · installée ${e.installations.toLocaleString('fr-FR')} fois`}
+        {e.installations !== null && t(' · installée {0} fois', e.installations.toLocaleString(LOCALE))}
       </span>
     </>
   )
@@ -190,18 +191,18 @@ function Fiche({ e }: { e: ExtensionProposee }) {
 function ListeProposee({ recherche, onChoisir }: { recherche: string; onChoisir: (e: ExtensionProposee) => void }) {
   const r = useDonnees('extensions.disponibles', { recherche })
   if (r.erreur) return <Alerte ton="erreur">{r.erreur}</Alerte>
-  if (!r.donnees) return <Chargement texte="Lecture de la liste d’Anthropic…" />
+  if (!r.donnees) return <Chargement texte={t('Lecture de la liste d’Anthropic…')} />
   return (
     <>
       <p role="status" className="text-sm text-doux">
         {r.donnees.total === 0
-          ? 'Aucune extension ne correspond.'
+          ? t('Aucune extension ne correspond.')
           : r.donnees.total > r.donnees.entrees.length
-            ? `Les ${r.donnees.entrees.length} plus installées sur ${r.donnees.total} : précisez la recherche pour en voir d’autres.`
+            ? t('Les {0} plus installées sur {1} : précisez la recherche pour en voir d’autres.', r.donnees.entrees.length, r.donnees.total)
             : pluriel(r.donnees.total, 'extension', 'extensions')}
       </p>
       <fieldset className="flex flex-col gap-2">
-        <legend className="sr-only">Extensions proposées</legend>
+        <legend className="sr-only">{t('Extensions proposées')}</legend>
         {r.donnees.entrees.map((e) => (
           <CaseCarte
             key={e.id}
@@ -252,7 +253,7 @@ export function AjouterExtension({ dossier, onChange }: { dossier: DossierInvent
     setErreur(null)
     try {
       await appeler('extensions.installer', { dossier, id: choisie.id, portee })
-      toast(`Extension installée. ${PRISE_EN_COMPTE}`)
+      toast(t('Extension installée. {0}', PRISE_EN_COMPTE))
       setOccupe(false)
       setOuvert(false)
       revenir()
@@ -269,25 +270,25 @@ export function AjouterExtension({ dossier, onChange }: { dossier: DossierInvent
       <div>
         <Btn petit onClick={() => setOuvert(true)}>
           <Plus size={15} aria-hidden="true" />
-          Ajouter une extension…
+          {t('Ajouter une extension…')}
         </Btn>
       </div>
       <Dialogue
         ouvert={ouvert}
-        titre="Ajouter une extension"
+        titre={t('Ajouter une extension')}
         onFermer={fermer}
         pied={
           <>
             <Btn onClick={fermer} disabled={occupe}>
-              Annuler
+              {t('Annuler')}
             </Btn>
             {choisie && (
               <>
                 <Btn onClick={revenir} disabled={occupe}>
-                  Retour à la liste
+                  {t('Retour à la liste')}
                 </Btn>
                 <Btn ton="primaire" onClick={() => void installer()} occupe={occupe} disabled={!accord}>
-                  Installer
+                  {t('Installer')}
                 </Btn>
               </>
             )}
@@ -305,19 +306,19 @@ export function AjouterExtension({ dossier, onChange }: { dossier: DossierInvent
               </p>
             </div>
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 font-semibold">Où ?</legend>
-              <CaseCarte type="radio" name="portee" checked={portee === 'partout'} onChange={() => setPortee('partout')} titre="Dans tous vos projets" />
+              <legend className="mb-2 font-semibold">{t('Où ?')}</legend>
+              <CaseCarte type="radio" name="portee" checked={portee === 'partout'} onChange={() => setPortee('partout')} titre={t('Dans tous vos projets')} />
               {dossier !== 'aucun' && (
                 <>
-                  <CaseCarte type="radio" name="portee" checked={portee === 'ici'} onChange={() => setPortee('ici')} titre="Dans ce dossier, pour vous seul" />
-                  <CaseCarte type="radio" name="portee" checked={portee === 'equipe'} onChange={() => setPortee('equipe')} titre="Dans ce dossier, partagé avec l’équipe" />
+                  <CaseCarte type="radio" name="portee" checked={portee === 'ici'} onChange={() => setPortee('ici')} titre={t('Dans ce dossier, pour vous seul')} />
+                  <CaseCarte type="radio" name="portee" checked={portee === 'equipe'} onChange={() => setPortee('equipe')} titre={t('Dans ce dossier, partagé avec l’équipe')} />
                 </>
               )}
             </fieldset>
             <Alerte ton="attention">
-              Une extension peut lancer des programmes sur votre ordinateur avec vos droits, et Claude Code peut la mettre à jour tout seul. SkillManagement ne vérifie pas son contenu.
+              {t('Une extension peut lancer des programmes sur votre ordinateur avec vos droits, et Claude Code peut la mettre à jour tout seul. SkillManagement ne vérifie pas son contenu.')}
             </Alerte>
-            <CaseCarte type="checkbox" checked={accord} onChange={setAccord} titre="Je fais confiance à l’éditeur de cette extension" />
+            <CaseCarte type="checkbox" checked={accord} onChange={setAccord} titre={t('Je fais confiance à l’éditeur de cette extension')} />
             {erreur && (
               <Alerte ton="erreur" annonce>
                 {erreur}
@@ -326,7 +327,7 @@ export function AjouterExtension({ dossier, onChange }: { dossier: DossierInvent
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            <Champ libelle="Rechercher" aide="Les descriptions sont en anglais : cherchez par exemple « design », « review » ou le nom d’un service.">
+            <Champ libelle={t('Rechercher')} aide={t('Les descriptions sont en anglais : cherchez par exemple « design », « review » ou le nom d’un service.')}>
               {(c) => <input {...c} type="search" className="champ" value={saisie} onChange={(e) => setSaisie(e.target.value)} />}
             </Champ>
             {ouvert && <ListeProposee recherche={recherche} onChoisir={setChoisie} />}

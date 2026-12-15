@@ -5,6 +5,7 @@ import type { AnalyseSkillVue, IaEtat } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, Champ, Chargement, Dialogue, Pastille, useNotifs } from '../ui'
 import { ProblemesAnalyse } from './Analyse'
+import { t } from '../i18n'
 
 /** Services pour lesquels aucun essai avec une vraie clé n'a été fait par l'équipe du projet. */
 const NON_ESSAYES = new Set(['gemini', 'abacus', 'anthropic'])
@@ -76,7 +77,7 @@ function FormulaireIa({ etat, onChange }: { etat: IaEtat; onChange: () => void }
     try {
       await appeler('ia.enregistrer', { ...donneesFormulaire(), ...(supprimerCle ? { supprimerCle: true } : {}) })
       setCle('')
-      toast(supprimerCle ? 'Clé supprimée.' : 'Réglage enregistré.')
+      toast(supprimerCle ? t('Clé supprimée.') : t('Réglage enregistré.'))
       onChange()
     } catch (e) {
       setErreur(messageErreur(e))
@@ -88,13 +89,13 @@ function FormulaireIa({ etat, onChange }: { etat: IaEtat; onChange: () => void }
   return (
     <div className="flex flex-col gap-4">
       <p className="text-doux">
-        Facultatif. Une IA peut rédiger un skill à votre place. Seul le texte de votre demande est envoyé au service, jamais vos fichiers ni vos projets. Avec un service que vous choisissez vous-même, il part chez lui ; certains services (signalés ci-dessous) le transmettent à d’autres. Tout le reste de l’application fonctionne sans.
+        {t('Facultatif. Une IA peut rédiger un skill à votre place. Seul le texte de votre demande est envoyé au service, jamais vos fichiers ni vos projets. Avec un service que vous choisissez vous-même, il part chez lui ; certains services (signalés ci-dessous) le transmettent à d’autres. Tout le reste de l’application fonctionne sans.')}
       </p>
-      {!etat.stockageSecurise && <Alerte ton="attention">Le stockage sécurisé de votre ordinateur n’est pas disponible : une clé ne peut pas être enregistrée. Les services sur cet ordinateur, sans clé, restent utilisables.</Alerte>}
-      <Champ libelle="Service">
+      {!etat.stockageSecurise && <Alerte ton="attention">{t('Le stockage sécurisé de votre ordinateur n’est pas disponible : une clé ne peut pas être enregistrée. Les services sur cet ordinateur, sans clé, restent utilisables.')}</Alerte>}
+      <Champ libelle={t('Service')}>
         {(c) => (
           <select {...c} className="champ max-w-md" value={fournisseur} onChange={(e) => choisir(e.target.value)}>
-            <option value="">Aucun</option>
+            <option value="">{t('Aucun')}</option>
             {etat.fournisseurs.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.libelle}
@@ -106,30 +107,30 @@ function FormulaireIa({ etat, onChange }: { etat: IaEtat; onChange: () => void }
       {f && (
         <>
           {f.note && <Alerte>{f.note}</Alerte>}
-          {NON_ESSAYES_SANS_CLE.has(f.id) && <Alerte ton="attention">Ce service n’a pas encore été essayé avec l’outil réel installé. Si « Vérifier » échoue alors que l’outil tourne, dites-le-nous.</Alerte>}
-          {NON_ESSAYES.has(f.id) && <Alerte ton="attention">Ce service n’a pas encore été essayé avec une vraie clé. Si « Vérifier » échoue alors que votre clé est bonne, dites-le-nous.</Alerte>}
+          {NON_ESSAYES_SANS_CLE.has(f.id) && <Alerte ton="attention">{t('Ce service n’a pas encore été essayé avec l’outil réel installé. Si « Vérifier » échoue alors que l’outil tourne, dites-le-nous.')}</Alerte>}
+          {NON_ESSAYES.has(f.id) && <Alerte ton="attention">{t('Ce service n’a pas encore été essayé avec une vraie clé. Si « Vérifier » échoue alors que votre clé est bonne, dites-le-nous.')}</Alerte>}
           {f.cle !== 'non' && (
             <div className="flex flex-col gap-1.5">
               <Champ
-                libelle={f.cle === 'selon' ? 'Clé du service (si le service en demande une)' : 'Clé du service'}
-                aide={depart?.fournisseur === f.id && depart.cleEnregistree ? 'Une clé est enregistrée sur cet ordinateur. Laissez vide pour la conserver, ou collez-en une nouvelle.' : undefined}
+                libelle={f.cle === 'selon' ? t('Clé du service (si le service en demande une)') : t('Clé du service')}
+                aide={depart?.fournisseur === f.id && depart.cleEnregistree ? t('Une clé est enregistrée sur cet ordinateur. Laissez vide pour la conserver, ou collez-en une nouvelle.') : undefined}
               >
                 {(c) => <input {...c} type="password" autoComplete="off" spellCheck={false} className="champ max-w-md" value={cle} onChange={(e) => setCle(e.target.value)} />}
               </Champ>
               {f.lien && (
                 <a href={f.lien} target="_blank" rel="noopener noreferrer" className="w-fit text-sm">
-                  Où trouver ma clé ?
+                  {t('Où trouver ma clé ?')}
                 </a>
               )}
             </div>
           )}
           {f.cle === 'non' && f.lien && (
             <a href={f.lien} target="_blank" rel="noopener noreferrer" className="w-fit text-sm">
-              Installer ce service sur mon ordinateur
+              {t('Installer ce service sur mon ordinateur')}
             </a>
           )}
-          {adresseLibre && <Champ libelle="Adresse du service">{(c) => <input {...c} className="champ max-w-xl" value={adresse} onChange={(e) => setAdresse(e.target.value)} placeholder="https://…" />}</Champ>}
-          <Champ libelle="Modèle" aide={f.id === 'lmstudio' || f.id === 'autre' ? 'Cliquez sur « Vérifier » pour voir les modèles proposés par le service.' : undefined}>
+          {adresseLibre && <Champ libelle={t('Adresse du service')}>{(c) => <input {...c} className="champ max-w-xl" value={adresse} onChange={(e) => setAdresse(e.target.value)} placeholder={t('https://…')} />}</Champ>}
+          <Champ libelle={t('Modèle')} aide={f.id === 'lmstudio' || f.id === 'autre' ? t('Cliquez sur « Vérifier » pour voir les modèles proposés par le service.') : undefined}>
             {(c) => (
               <>
                 <input {...c} className="champ max-w-md" value={modele} list="modeles-ia" onChange={(e) => setModele(e.target.value)} />
@@ -159,24 +160,24 @@ function FormulaireIa({ etat, onChange }: { etat: IaEtat; onChange: () => void }
           )}
           <div className="flex flex-wrap gap-2">
             <Btn onClick={verifier} occupe={occupe === 'test'}>
-              Vérifier
+              {t('Vérifier')}
             </Btn>
             <Btn ton="primaire" onClick={() => enregistrer()} occupe={occupe === 'enregistrer'} disabled={Boolean(f.consentement) && !consentement}>
-              Enregistrer
+              {t('Enregistrer')}
             </Btn>
-            {depart?.fournisseur === f.id && depart.cleEnregistree && <Btn onClick={() => enregistrer(true)}>Supprimer la clé</Btn>}
+            {depart?.fournisseur === f.id && depart.cleEnregistree && <Btn onClick={() => enregistrer(true)}>{t('Supprimer la clé')}</Btn>}
           </div>
         </>
       )}
       {!f && etat.choix && (
         <p className="text-sm text-doux">
-          Le service actuellement enregistré reste en place tant que vous n’en choisissez pas un autre.
+          {t('Le service actuellement enregistré reste en place tant que vous n’en choisissez pas un autre.')}
         </p>
       )}
       <details>
-        <summary>Voir le détail</summary>
+        <summary>{t('Voir le détail')}</summary>
         <p className="mt-1 text-sm text-doux">
-          Les services proposés utilisent le même protocole que OpenAI (adresses /models et /chat/completions). Votre clé est chiffrée par Windows dans un fichier de l’application et n’est jamais affichée ni écrite en clair.
+          {t('Les services proposés utilisent le même protocole que OpenAI (adresses /models et /chat/completions). Votre clé est chiffrée par Windows dans un fichier de l’application et n’est jamais affichée ni écrite en clair.')}
         </p>
       </details>
     </div>
@@ -232,10 +233,10 @@ export function DialogueRediger({
         if (r.etat === 'termine' && r.skill) {
           setBrouillon({ slug: r.skill.slug, name: r.skill.name, description: r.skill.description, corps: r.skill.corps })
           setEtat('revue')
-          annoncer('Le skill est rédigé : relisez-le avant de l’enregistrer.')
+          annoncer(t('Le skill est rédigé : relisez-le avant de l’enregistrer.'))
         } else if (r.etat === 'erreur' || r.etat === 'annule' || r.etat === 'termine') {
-          if (r.etat === 'erreur') setErreur(r.erreur ?? 'La rédaction a échoué.')
-          if (r.etat === 'termine') setErreur('Le service n’a rien renvoyé d’utilisable. Réessayez avec une demande plus précise.')
+          if (r.etat === 'erreur') setErreur(r.erreur ?? t('La rédaction a échoué.'))
+          if (r.etat === 'termine') setErreur(t('Le service n’a rien renvoyé d’utilisable. Réessayez avec une demande plus précise.'))
           setEtat('saisie')
         }
       } catch (e) {
@@ -320,23 +321,23 @@ export function DialogueRediger({
   return (
     <Dialogue
       ouvert={ouvert}
-      titre="Rédiger un skill avec une IA"
+      titre={t('Rédiger un skill avec une IA')}
       onFermer={fermer}
       pied={
         etat === 'saisie' ? (
           <>
-            <Btn onClick={fermer}>Annuler</Btn>
+            <Btn onClick={fermer}>{t('Annuler')}</Btn>
             <Btn ton="primaire" onClick={lancer} occupe={occupe} disabled={sujet.trim().length < 3}>
-              Rédiger
+              {t('Rédiger')}
             </Btn>
           </>
         ) : etat === 'en-cours' ? (
-          <Btn onClick={annuler}>Arrêter</Btn>
+          <Btn onClick={annuler}>{t('Arrêter')}</Btn>
         ) : (
           <>
-            <Btn onClick={reinitialiser}>Recommencer</Btn>
+            <Btn onClick={reinitialiser}>{t('Recommencer')}</Btn>
             <Btn ton="primaire" onClick={enregistrer} occupe={occupe} disabled={!analyse || bloque || exigeAccord || brouillon?.corps.trim() === ''}>
-              Enregistrer le skill
+              {t('Enregistrer le skill')}
             </Btn>
           </>
         )
@@ -345,43 +346,43 @@ export function DialogueRediger({
       <div className="flex flex-col gap-4">
         {etat === 'saisie' && (
           <>
-            <Champ libelle="Que doit savoir faire ce skill ?" aide="Par exemple « relire un contrat de prestation clause par clause ».">
+            <Champ libelle={t('Que doit savoir faire ce skill ?')} aide={t('Par exemple « relire un contrat de prestation clause par clause ».')}>
               {(c) => <textarea {...c} className="champ min-h-24" value={sujet} maxLength={500} onChange={(e) => setSujet(e.target.value)} />}
             </Champ>
-            <p className="text-sm text-doux">Le texte obtenu n’est jamais installé tout seul : vous le relisez, il est analysé, puis vous décidez.</p>
+            <p className="text-sm text-doux">{t('Le texte obtenu n’est jamais installé tout seul : vous le relisez, il est analysé, puis vous décidez.')}</p>
           </>
         )}
         {etat === 'en-cours' && (
           <div className="flex flex-col gap-2" aria-busy="true">
-            <p role="status">Rédaction en cours…</p>
+            <p role="status">{t('Rédaction en cours…')}</p>
             <pre className="texte-brut">{texte || '…'}</pre>
           </div>
         )}
         {etat === 'revue' && brouillon && (
           <>
-            <Champ libelle="Nom">{(c) => <input {...c} className="champ" value={brouillon.name} maxLength={120} onChange={(e) => setBrouillon({ ...brouillon, name: e.target.value })} />}</Champ>
-            <Champ libelle="Description (une phrase)">
+            <Champ libelle={t('Nom')}>{(c) => <input {...c} className="champ" value={brouillon.name} maxLength={120} onChange={(e) => setBrouillon({ ...brouillon, name: e.target.value })} />}</Champ>
+            <Champ libelle={t('Description (une phrase)')}>
               {(c) => <input {...c} className="champ" value={brouillon.description} maxLength={1000} onChange={(e) => setBrouillon({ ...brouillon, description: e.target.value })} />}
             </Champ>
-            <Champ libelle="Consignes">
+            <Champ libelle={t('Consignes')}>
               {(c) => <textarea {...c} className="champ min-h-56 font-mono text-sm" value={brouillon.corps} onChange={(e) => setBrouillon({ ...brouillon, corps: e.target.value })} />}
             </Champ>
             {analyse && (
               <div className="flex flex-col gap-2">
                 <p className="flex items-center gap-2 font-semibold">
-                  Analyse de sécurité : {analyse.analyse === 'clean' ? <Pastille ton="ok">Vérifié</Pastille> : analyse.analyse === 'warning' ? <Pastille ton="attention">À examiner</Pastille> : <Pastille ton="erreur">Refusé</Pastille>}
+                  {t('Analyse de sécurité :')} {analyse.analyse === 'clean' ? <Pastille ton="ok">{t('Vérifié')}</Pastille> : analyse.analyse === 'warning' ? <Pastille ton="attention">{t('À examiner')}</Pastille> : <Pastille ton="erreur">{t('Refusé')}</Pastille>}
                 </p>
                 <ProblemesAnalyse analyse={analyse} />
                 {analyse.analyse === 'warning' && (
                   <label className="flex items-center gap-2">
                     <input type="checkbox" className="size-4" checked={confirme} onChange={(e) => setConfirme(e.target.checked)} />
-                    J’ai lu ces points et je veux enregistrer ce skill.
+                    {t('J’ai lu ces points et je veux enregistrer ce skill.')}
                   </label>
                 )}
-                {bloque && <Alerte ton="erreur">Ce skill contient un contenu dangereux : il ne peut pas être enregistré. Modifiez-le ou recommencez.</Alerte>}
+                {bloque && <Alerte ton="erreur">{t('Ce skill contient un contenu dangereux : il ne peut pas être enregistré. Modifiez-le ou recommencez.')}</Alerte>}
               </div>
             )}
-            {!analyse && <Chargement texte="Analyse du skill…" />}
+            {!analyse && <Chargement texte={t('Analyse du skill…')} />}
           </>
         )}
         {erreur && (

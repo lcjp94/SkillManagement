@@ -1,5 +1,6 @@
 // Une rubrique de l'état des lieux (titre, nombre, aide, liste repliable) et une ligne de cette liste.
 import { useId, type ReactNode } from 'react'
+import { t } from '../i18n'
 
 export function Rubrique({ titre, nombre, aide, pied, children }: { titre: string; nombre: number; aide: string; pied?: ReactNode; children: ReactNode }) {
   const id = useId()
@@ -10,10 +11,10 @@ export function Rubrique({ titre, nombre, aide, pied, children }: { titre: strin
       </h2>
       <p className="text-sm text-doux">{aide}</p>
       {nombre === 0 ? (
-        <p>Rien à signaler ici.</p>
+        <p>{t('Rien à signaler ici.')}</p>
       ) : (
         <details open={nombre <= 8}>
-          <summary className="cursor-pointer font-semibold">Voir la liste</summary>
+          <summary className="cursor-pointer font-semibold">{t('Voir la liste')}</summary>
           <ul className="mt-2 flex flex-col divide-y divide-separateur">{children}</ul>
         </details>
       )}

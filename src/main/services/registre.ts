@@ -1,5 +1,6 @@
 // Registre des canaux : relie chaque nom du contrat à son service. Utilisé par Electron (ipcMain) et par les tests.
 import { CONTRAT, type Canal, type Entree, type Sortie } from '@shared/contrat'
+import { traducteurEn } from '@shared/dictionnaire-en'
 import { FichierIllisibleError } from '../fs/lecture'
 import { PerimetreError } from '../fs/perimetre'
 import { RetraitError } from '../fs/retrait'
@@ -68,10 +69,10 @@ export const REGISTRE: Registre = {
   'extensions.disponibles': (s, e) => extensionsDisponibles(s, e),
   'extensions.installer': (s, e) => installer(s, e),
   'referentiels.get': (s) => referentiels(s),
-  'reglages.get': (s) => ({ theme: s.reglages.get().theme }),
+  'reglages.get': (s) => ({ theme: s.reglages.get().theme, langue: s.reglages.get().langue ?? 'auto' }),
   'reglages.set': async (s, e) => {
-    const suivant = await s.reglages.update((r) => ({ ...r, theme: e.theme }))
-    return { theme: suivant.theme }
+    const suivant = await s.reglages.update((r) => ({ ...r, theme: e.theme, ...(e.langue ? { langue: e.langue } : {}) }))
+    return { theme: suivant.theme, langue: suivant.langue ?? 'auto' }
   },
   'profil.get': (s) => s.etat.get().profile,
   'profil.set': async (s, e) => {
@@ -150,18 +151,20 @@ export const REGISTRE: Registre = {
  */
 export async function appeler<C extends Canal>(s: Services, canal: C, brut: unknown): Promise<Sortie<C>> {
   const contrat = CONTRAT[canal]
+  // Tout texte qui part vers l'interface passe ici : c'est le seul endroit où il est traduit
+  const dire = (texte: string): string => (s.langue() === 'fr' ? texte : traducteurEn.texte(texte))
   const entree = contrat.entree.safeParse(brut)
-  if (!entree.success) throw new Error(`${MARQUE_MESSAGE}Demande invalide.`)
+  if (!entree.success) throw new Error(`${MARQUE_MESSAGE}${dire('Demande invalide.')}`)
   try {
     const sortie = contrat.sortie.safeParse(await (REGISTRE[canal] as Implementation<C>)(s, entree.data as Entree<C>))
     if (!sortie.success) {
       s.ctx.journal?.error('réponse invalide', { canal })
       throw new Error('réponse invalide')
     }
-    return sortie.data as Sortie<C>
+    return (s.langue() === 'fr' ? sortie.data : traducteurEn.profond(sortie.data)) as Sortie<C>
   } catch (erreur) {
-    if (estMessageUtilisateur(erreur)) throw new Error(`${MARQUE_MESSAGE}${erreur.message}`)
+    if (estMessageUtilisateur(erreur)) throw new Error(`${MARQUE_MESSAGE}${dire(erreur.message)}`)
     s.ctx.journal?.error('erreur interne', { canal, type: erreur instanceof Error ? erreur.name : 'inconnu' })
-    throw new Error(`${MARQUE_MESSAGE}Une erreur inattendue est survenue. Réessayez ; si elle revient, fermez puis rouvrez l’application.`)
+    throw new Error(`${MARQUE_MESSAGE}${dire('Une erreur inattendue est survenue. Réessayez ; si elle revient, fermez puis rouvrez l’application.')}`)
   }
 }

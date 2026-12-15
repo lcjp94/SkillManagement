@@ -4,25 +4,27 @@ import { useId, useState, type ReactNode } from 'react'
 import type { MesureDonnees, PeriodeMesure } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
 import { lien } from '../routes'
+import { LOCALE } from '../i18n'
 import { Alerte, Btn, Champ, Chargement, Dialogue, Donnee, dateCourte, dateJour, pluriel } from '../ui'
+import { t } from '../i18n'
 
 const PERIODES: { id: PeriodeMesure; libelle: string }[] = [
-  { id: 'jour', libelle: 'Aujourd’hui' },
-  { id: 'semaine', libelle: '7 jours' },
-  { id: 'mois', libelle: '30 jours' }
+  { id: 'jour', libelle: t('Aujourd’hui') },
+  { id: 'semaine', libelle: t('7 jours') },
+  { id: 'mois', libelle: t('30 jours') }
 ]
 type Mesure = 'produits' | 'relus' | 'misEnCache' | 'nouveaux'
 const MESURES: { id: Mesure; libelle: string; aide: string }[] = [
-  { id: 'produits', libelle: 'Produits', aide: 'Ce que l’assistant a écrit.' },
-  { id: 'relus', libelle: 'Relus', aide: 'La conversation déjà lue, relue à chaque échange.' },
-  { id: 'misEnCache', libelle: 'Mis en cache', aide: 'Ce qui est gardé pour être relu ensuite.' },
-  { id: 'nouveaux', libelle: 'Nouveaux', aide: 'Lus pour la première fois, sans mise en cache.' }
+  { id: 'produits', libelle: t('Produits'), aide: t('Ce que l’assistant a écrit.') },
+  { id: 'relus', libelle: t('Relus'), aide: t('La conversation déjà lue, relue à chaque échange.') },
+  { id: 'misEnCache', libelle: t('Mis en cache'), aide: t('Ce qui est gardé pour être relu ensuite.') },
+  { id: 'nouveaux', libelle: t('Nouveaux'), aide: t('Lus pour la première fois, sans mise en cache.') }
 ]
 
-const entier = (n: number): string => n.toLocaleString('fr-FR')
+const entier = (n: number): string => n.toLocaleString(LOCALE)
 /** « 1,2 million », « 45 k » : lisible d'un coup d'œil, la valeur exacte restant au survol. */
-const compact = (n: number): string => n.toLocaleString('fr-FR', { notation: 'compact', maximumFractionDigits: 1 })
-const jourCourt = (jour: string): string => new Date(`${jour}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+const compact = (n: number): string => n.toLocaleString(LOCALE, { notation: 'compact', maximumFractionDigits: 1 })
+const jourCourt = (jour: string): string => new Date(`${jour}T12:00:00`).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })
 
 function Nombre({ n }: { n: number }) {
   return <span title={entier(n)}>{compact(n)}</span>
@@ -83,8 +85,8 @@ function ParJour({ jours }: { jours: MesureDonnees['jours'] }) {
   const libelle = MESURES.find((m) => m.id === mesure)!.libelle
   const max = Math.max(1, ...jours.map((j) => j[mesure]))
   return (
-    <Carte titre="Jour par jour">
-      <Champ libelle="Jetons affichés">
+    <Carte titre={t('Jour par jour')}>
+      <Champ libelle={t('Jetons affichés')}>
         {(c) => (
           <select {...c} className="champ max-w-64" value={mesure} onChange={(e) => setMesure(e.target.value as Mesure)}>
             {MESURES.map((m) => (
@@ -96,8 +98,8 @@ function ParJour({ jours }: { jours: MesureDonnees['jours'] }) {
         )}
       </Champ>
       <div>
-        <p className="text-sm text-doux tabular-nums">Maximum : {compact(max)}</p>
-        <ul className="flex h-40 items-end gap-0.5 border-b border-separateur" aria-label={`Jetons ${libelle.toLowerCase()} par jour`}>
+        <p className="text-sm text-doux tabular-nums">{t('Maximum : {0}', compact(max))}</p>
+        <ul className="flex h-40 items-end gap-0.5 border-b border-separateur" aria-label={t('Jetons {0} par jour', libelle.toLowerCase())}>
           {jours.map((j) => (
             <li key={j.jour} className="flex h-full min-w-0 flex-1 items-end justify-center" title={`${jourCourt(j.jour)} : ${entier(j[mesure])}`}>
               <span className="sr-only-sm">{`${jourCourt(j.jour)} : ${entier(j[mesure])}`}</span>
@@ -111,10 +113,10 @@ function ParJour({ jours }: { jours: MesureDonnees['jours'] }) {
         </p>
       </div>
       <details>
-        <summary className="cursor-pointer font-semibold">Voir les chiffres</summary>
+        <summary className="cursor-pointer font-semibold">{t('Voir les chiffres')}</summary>
         <Tableau
-          legende="Jetons par jour"
-          colonnes={['Jour', ...MESURES.map((m) => m.libelle)]}
+          legende={t('Jetons par jour')}
+          colonnes={[t('Jour'), ...MESURES.map((m) => m.libelle)]}
           lignes={jours.filter((j) => j.requetes > 0).map((j) => ({ cle: j.jour, cellules: [jourCourt(j.jour), ...MESURES.map((m) => entier(j[m.id]))] }))}
         />
       </details>
@@ -130,7 +132,7 @@ function Quota({ libelle, part }: { libelle: string; part: number | null }) {
         {libelle}
       </span>
       {part === null ? (
-        <span className="text-doux">indisponible : dernier relevé trop ancien</span>
+        <span className="text-doux">{t('indisponible : dernier relevé trop ancien')}</span>
       ) : (
         <>
           <span role="meter" aria-labelledby={id} aria-valuemin={0} aria-valuemax={100} aria-valuenow={part} className="h-2.5 max-w-72 min-w-32 flex-1 overflow-hidden rounded-full bg-surface-2">
@@ -147,31 +149,30 @@ function conseil(c: MesureDonnees['conseils'][number]): { texte: ReactNode; acti
   switch (c.sujet) {
     case 'limite-atteinte':
       return {
-        texte: `La limite de votre abonnement a été atteinte ${pluriel(c.valeur, 'fois', 'fois')} sur la période. Les sessions les plus lourdes, plus bas, montrent où le volume est parti.`,
-        action: 'Voir les sessions',
+        texte: t('La limite de votre abonnement a été atteinte {0} sur la période. Les sessions les plus lourdes, plus bas, montrent où le volume est parti.', pluriel(c.valeur, 'fois', 'fois')),
+        action: t('Voir les sessions'),
         href: '#titre-sessions'
       }
     case 'conversations-longues':
       return {
-        texte: `${c.valeur} % de ce qui a été relu vient d’échanges où la conversation dépassait 150 000 jetons. Ouvrir une session neuve entre deux tâches réduit ce poids.`,
-        action: 'Voir les sessions',
+        texte: t('{0} % de ce qui a été relu vient d’échanges où la conversation dépassait 150 000 jetons. Ouvrir une session neuve entre deux tâches réduit ce poids.', c.valeur),
+        action: t('Voir les sessions'),
         href: '#titre-sessions'
       }
     case 'consigne-longue':
       return {
         texte: (
           <>
-            Le fichier de consignes de « <Donnee>{c.nom}</Donnee> » compte aujourd’hui {c.valeur} lignes (200 conseillées). Il est relu à chaque échange, et ce dossier en compte{' '}
-            {c.requetes} sur la période.
+            {t('Le fichier de consignes de «')}{' '}<Donnee>{c.nom}</Donnee>{' '}{t('» compte aujourd’hui {0} lignes (200 conseillées). Il est relu à chaque échange, et ce dossier en compte {1} sur la période.', c.valeur, c.requetes)}
           </>
         ),
-        action: 'Voir l’état des lieux',
+        action: t('Voir l’état des lieux'),
         href: lien.etat
       }
     case 'sans-trace':
       return {
-        texte: `${pluriel(c.valeur, 'élément installé n’a laissé', 'éléments installés n’ont laissé')} aucune trace sur la période. Les mettre en sommeil peut alléger chaque session.`,
-        action: 'Voir la liste',
+        texte: t('{0} aucune trace sur la période. Les mettre en sommeil peut alléger chaque session.', pluriel(c.valeur, t('élément installé n’a laissé'), t('éléments installés n’ont laissé'))),
+        action: t('Voir la liste'),
         href: '#titre-dort'
       }
   }
@@ -187,17 +188,17 @@ function Contenu({ v, projet }: { v: MesureDonnees; projet: string }) {
   const tronque = v.historiqueDepuis !== null && v.historiqueDepuis > v.depuis
   return (
     <div className="flex flex-col gap-4">
-      {v.illisibles > 0 && <Alerte ton="attention">{pluriel(v.illisibles, 'journal n’a pas pu être lu', 'journaux n’ont pas pu être lus')} : les totaux sont incomplets.</Alerte>}
+      {v.illisibles > 0 && <Alerte ton="attention">{t('{0} : les totaux sont incomplets.', pluriel(v.illisibles, t('journal n’a pas pu être lu'), t('journaux n’ont pas pu être lus')))}</Alerte>}
 
       {v.totaux.requetes === 0 ? (
-        <Carte titre="Aucune activité">
-          <p>Les journaux ne montrent aucun échange avec Claude Code sur cette période.</p>
+        <Carte titre={t('Aucune activité')}>
+          <p>{t('Les journaux ne montrent aucun échange avec Claude Code sur cette période.')}</p>
         </Carte>
       ) : (
         <>
           <Carte
-            titre="Jetons"
-            aide={`Les jetons sont les morceaux de texte que le modèle lit et écrit. ${pluriel(v.totaux.sessions, 'session', 'sessions')}, ${pluriel(v.totaux.requetes, 'échange', 'échanges')} avec le modèle.`}
+            titre={t('Jetons')}
+            aide={t('Les jetons sont les morceaux de texte que le modèle lit et écrit. {0}, {1} avec le modèle.', pluriel(v.totaux.sessions, 'session', 'sessions'), pluriel(v.totaux.requetes, t('échange'), t('échanges')))}
           >
             <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {MESURES.map((m) => (
@@ -213,17 +214,16 @@ function Contenu({ v, projet }: { v: MesureDonnees; projet: string }) {
             <p>
               {v.cout ? (
                 <>
-                  Coût estimé par Claude Code : au moins <strong>{v.cout.usd.toLocaleString('fr-FR', { style: 'currency', currency: 'USD' })}</strong>, d’après{' '}
-                  {pluriel(v.cout.sessions, 'session', 'sessions')} sur {v.totaux.sessions} où il l’a noté. C’est une valeur au tarif public, pas votre facture.
+                  {t('Coût estimé par Claude Code : au moins')}{' '}<strong>{v.cout.usd.toLocaleString(LOCALE, { style: 'currency', currency: 'USD' })}</strong>{t('{0} {1} sur {2} où il l’a noté. C’est une valeur au tarif public, pas votre facture.', t(', d’après'), pluriel(v.cout.sessions, 'session', 'sessions'), v.totaux.sessions)}
                 </>
               ) : (
-                'Coût : indisponible. Claude Code ne l’a noté pour aucune session de la période.'
+                t('Coût : indisponible. Claude Code ne l’a noté pour aucune session de la période.')
               )}
             </p>
           </Carte>
 
           {v.conseils.length > 0 && (
-            <Carte titre="Conseils">
+            <Carte titre={t('Conseils')}>
               <ul className="flex flex-col gap-2">
                 {v.conseils.map((c) => {
                   const { texte, action, href } = conseil(c)
@@ -248,17 +248,17 @@ function Contenu({ v, projet }: { v: MesureDonnees; projet: string }) {
         </>
       )}
 
-      <Carte titre="Quotas de l’abonnement" aide="Ils valent pour tout votre compte, quel que soit le projet choisi.">
+      <Carte titre={t('Quotas de l’abonnement')} aide={t('Ils valent pour tout votre compte, quel que soit le projet choisi.')}>
         {v.quotas ? (
           <>
-            <Quota libelle="5 heures" part={v.quotas.cinqHeures} />
-            <Quota libelle="7 jours" part={v.quotas.septJours} />
-            <p className="text-sm text-doux">Relevé par l’application Claude le {dateCourte(v.quotas.releveLe)} : la situation a pu changer depuis.</p>
+            <Quota libelle={t('5 heures')} part={v.quotas.cinqHeures} />
+            <Quota libelle={t('7 jours')} part={v.quotas.septJours} />
+            <p className="text-sm text-doux">{t('Relevé par l’application Claude le {0} : la situation a pu changer depuis.', dateCourte(v.quotas.releveLe))}</p>
           </>
         ) : (
-          <p>Indisponible : l’application Claude n’a enregistré aucun relevé sur cet ordinateur.</p>
+          <p>{t('Indisponible : l’application Claude n’a enregistré aucun relevé sur cet ordinateur.')}</p>
         )}
-        {v.limitesAtteintes > 0 && <p>Limite atteinte {pluriel(v.limitesAtteintes, 'fois', 'fois')} sur la période.</p>}
+        {v.limitesAtteintes > 0 && <p>{t('Limite atteinte {0} sur la période.', pluriel(v.limitesAtteintes, 'fois', 'fois'))}</p>}
       </Carte>
 
       {v.totaux.requetes > 0 && (
@@ -266,10 +266,10 @@ function Contenu({ v, projet }: { v: MesureDonnees; projet: string }) {
           {v.periode !== 'jour' && <ParJour jours={v.jours} />}
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <Carte titre="Par dossier">
+            <Carte titre={t('Par dossier')}>
               <Tableau
-                legende="Jetons par dossier"
-                colonnes={['Dossier', 'Sessions', 'Au total', 'Produits']}
+                legende={t('Jetons par dossier')}
+                colonnes={[t('Dossier'), t('Sessions'), t('Au total'), t('Produits')]}
                 lignes={v.projets
                   .filter((p) => projet === '' || p.cle === projet)
                   .slice(0, DOSSIERS_LISTES)
@@ -285,12 +285,12 @@ function Contenu({ v, projet }: { v: MesureDonnees; projet: string }) {
                     ]
                   }))}
               />
-              {autres > 0 && <p className="text-sm text-doux">{pluriel(autres, 'autre dossier, plus léger, se choisit', 'autres dossiers, plus légers, se choisissent')} dans la liste « Dossier ».</p>}
+              {autres > 0 && <p className="text-sm text-doux">{t('{0} dans la liste « Dossier ».', pluriel(autres, t('autre dossier, plus léger, se choisit'), t('autres dossiers, plus légers, se choisissent')))}</p>}
             </Carte>
-            <Carte titre="Par modèle">
+            <Carte titre={t('Par modèle')}>
               <Tableau
-                legende="Jetons par modèle"
-                colonnes={['Modèle', 'Échanges', 'Au total', 'Produits']}
+                legende={t('Jetons par modèle')}
+                colonnes={[t('Modèle'), t('Échanges'), t('Au total'), t('Produits')]}
                 lignes={v.modeles.map((m) => ({ cle: m.nom, cellules: [<Donnee key="n">{m.nom}</Donnee>, entier(m.requetes), <Nombre key="t" n={m.total} />, <Nombre key="p" n={m.produits} />] }))}
               />
             </Carte>
@@ -298,12 +298,12 @@ function Contenu({ v, projet }: { v: MesureDonnees; projet: string }) {
 
           <section aria-labelledby="titre-sessions" className="carte flex min-w-0 flex-col gap-3">
             <div>
-              <h2 id="titre-sessions">Sessions les plus lourdes</h2>
-              <p className="text-sm text-doux">La taille est celle de la conversation au dernier échange : plus elle grandit, plus chaque échange pèse.</p>
+              <h2 id="titre-sessions">{t('Sessions les plus lourdes')}</h2>
+              <p className="text-sm text-doux">{t('La taille est celle de la conversation au dernier échange : plus elle grandit, plus chaque échange pèse.')}</p>
             </div>
             <Tableau
-              legende="Sessions les plus lourdes"
-              colonnes={['Session', 'Échanges', 'Taille', 'Au total']}
+              legende={t('Sessions les plus lourdes')}
+              colonnes={[t('Session'), t('Échanges'), t('Taille'), t('Au total')]}
               lignes={v.sessionsLourdes.map((s, i) => ({
                 cle: `${s.debut}-${i}`,
                 cellules: [
@@ -319,18 +319,18 @@ function Contenu({ v, projet }: { v: MesureDonnees; projet: string }) {
           </section>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <Carte titre="Ce qui a servi" aide="Skills et connexions dont les journaux gardent la trace sur la période, y compris ceux de l’application Claude elle-même.">
+            <Carte titre={t('Ce qui a servi')} aide={t('Skills et connexions dont les journaux gardent la trace sur la période, y compris ceux de l’application Claude elle-même.')}>
               {v.skills.length + v.connexions.length === 0 ? (
-                <p>Aucune trace sur la période.</p>
+                <p>{t('Aucune trace sur la période.')}</p>
               ) : (
                 <>
                   {v.skills.length > 0 && (
-                    <Tableau legende="Skills qui ont servi" colonnes={['Skill', 'Sessions']} lignes={v.skills.slice(0, 10).map((s) => ({ cle: s.nom, cellules: [<Donnee key="n">{s.nom}</Donnee>, s.sessions] }))} />
+                    <Tableau legende={t('Skills qui ont servi')} colonnes={[t('Skill'), t('Sessions')]} lignes={v.skills.slice(0, 10).map((s) => ({ cle: s.nom, cellules: [<Donnee key="n">{s.nom}</Donnee>, s.sessions] }))} />
                   )}
                   {v.connexions.length > 0 && (
                     <Tableau
-                      legende="Connexions qui ont servi"
-                      colonnes={['Connexion', 'Appels']}
+                      legende={t('Connexions qui ont servi')}
+                      colonnes={[t('Connexion'), t('Appels')]}
                       lignes={v.connexions.slice(0, 10).map((c) => ({ cle: c.nom, cellules: [<Donnee key="n">{c.nom}</Donnee>, entier(c.appels)] }))}
                     />
                   )}
@@ -339,13 +339,13 @@ function Contenu({ v, projet }: { v: MesureDonnees; projet: string }) {
             </Carte>
             <section aria-labelledby="titre-dort" className="carte flex min-w-0 flex-col gap-3">
               <div>
-                <h2 id="titre-dort">Ce qui dort</h2>
-                <p className="text-sm text-doux">Installé pour tous vos projets, sans trace sur la période. Ce qu’apportent les extensions n’est pas compté ici.</p>
+                <h2 id="titre-dort">{t('Ce qui dort')}</h2>
+                <p className="text-sm text-doux">{t('Installé pour tous vos projets, sans trace sur la période. Ce qu’apportent les extensions n’est pas compté ici.')}</p>
               </div>
               {projet !== '' ? (
-                <p>Affiché seulement pour l’ensemble des projets : ce qui vaut partout peut servir ailleurs.</p>
+                <p>{t('Affiché seulement pour l’ensemble des projets : ce qui vaut partout peut servir ailleurs.')}</p>
               ) : v.dormants.length === 0 ? (
-                <p>Rien : tout ce qui est suivi a laissé une trace.</p>
+                <p>{t('Rien : tout ce qui est suivi a laissé une trace.')}</p>
               ) : (
                 <>
                   <ul className="flex flex-col divide-y divide-separateur">
@@ -358,7 +358,7 @@ function Contenu({ v, projet }: { v: MesureDonnees; projet: string }) {
                   </ul>
                   {v.dormants.some((d) => d.genre === 'skill') && (
                     <a className="btn btn-petit self-start" href={lien.etat}>
-                      Mettre des skills en sommeil
+                      {t('Mettre des skills en sommeil')}
                     </a>
                   )}
                 </>
@@ -369,9 +369,8 @@ function Contenu({ v, projet }: { v: MesureDonnees; projet: string }) {
       )}
 
       <p className="text-sm text-doux">
-        {tronque && `L’historique ne remonte qu’au ${dateJour(v.historiqueDepuis!)} : la période affichée est incomplète. `}
-        La discussion dans l’application Claude n’est pas mesurée. Les petits appels que Claude Code fait pour lui-même (titres, résumés) ne sont pas écrits dans les journaux : ils manquent
-        ici, surtout parmi les jetons nouveaux.
+        {tronque && t('L’historique ne remonte qu’au {0} : la période affichée est incomplète. ', dateJour(v.historiqueDepuis!))}
+        {t('La discussion dans l’application Claude n’est pas mesurée. Les petits appels que Claude Code fait pour lui-même (titres, résumés) ne sont pas écrits dans les journaux : ils manquent ici, surtout parmi les jetons nouveaux.')}
       </p>
     </div>
   )
@@ -379,17 +378,17 @@ function Contenu({ v, projet }: { v: MesureDonnees; projet: string }) {
 
 function Accord({ onAccepter, occupe }: { onAccepter: () => void; occupe: boolean }) {
   return (
-    <Carte titre="Activer la mesure">
-      <p>Claude Code note sur votre ordinateur ce que chaque échange a consommé. L’application peut le lire pour vous le montrer.</p>
+    <Carte titre={t('Activer la mesure')}>
+      <p>{t('Claude Code note sur votre ordinateur ce que chaque échange a consommé. L’application peut le lire pour vous le montrer.')}</p>
       <ul className="list-disc pl-5">
-        <li>Gardé : des chiffres, des dates, et les noms des modèles, des dossiers, des skills et des connexions.</li>
-        <li>Jamais gardé ni affiché : le texte de vos conversations.</li>
-        <li>Rien n’est envoyé ailleurs, et vous pouvez tout effacer à tout moment.</li>
+        <li>{t('Gardé : des chiffres, des dates, et les noms des modèles, des dossiers, des skills et des connexions.')}</li>
+        <li>{t('Jamais gardé ni affiché : le texte de vos conversations.')}</li>
+        <li>{t('Rien n’est envoyé ailleurs, et vous pouvez tout effacer à tout moment.')}</li>
       </ul>
-      <p className="text-sm text-doux">La première lecture peut prendre une minute.</p>
+      <p className="text-sm text-doux">{t('La première lecture peut prendre une minute.')}</p>
       <div>
         <Btn ton="primaire" occupe={occupe} onClick={onAccepter}>
-          J’accepte, lire les journaux
+          {t('J’accepte, lire les journaux')}
         </Btn>
       </div>
     </Carte>
@@ -425,8 +424,8 @@ export function TableauDeBord() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1>Tableau de bord</h1>
-        <p className="text-doux">Ce que Claude Code a consommé, d’après ce qu’il note sur votre ordinateur.</p>
+        <h1>{t('Tableau de bord')}</h1>
+        <p className="text-doux">{t('Ce que Claude Code a consommé, d’après ce qu’il note sur votre ordinateur.')}</p>
       </header>
 
       {erreur && (
@@ -440,7 +439,7 @@ export function TableauDeBord() {
       {active && (
         <div className="flex flex-wrap items-end gap-4">
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1.5 font-semibold">Période</legend>
+            <legend className="mb-1.5 font-semibold">{t('Période')}</legend>
             <div className="flex flex-wrap gap-2">
               {PERIODES.map((p) => (
                 <Btn key={p.id} petit ton={periode === p.id ? 'primaire' : 'neutre'} aria-pressed={periode === p.id} onClick={() => setPeriode(p.id)}>
@@ -449,10 +448,10 @@ export function TableauDeBord() {
               ))}
             </div>
           </fieldset>
-          <Champ libelle="Dossier">
+          <Champ libelle={t('Dossier')}>
             {(c) => (
               <select {...c} className="champ min-w-56" value={projet} onChange={(e) => setProjet(e.target.value)}>
-                <option value="">Tous</option>
+                <option value="">{t('Tous')}</option>
                 {vue.projets.map((p) => (
                   <option key={p.cle} value={p.cle}>
                     {p.nom}
@@ -462,39 +461,39 @@ export function TableauDeBord() {
             )}
           </Champ>
           <Btn ton="discret" onClick={mesure.recharger}>
-            Relire
+            {t('Relire')}
           </Btn>
         </div>
       )}
 
       <p role="status" className="text-sm text-doux">
-        {active && !mesure.chargement ? `Relevé du ${dateCourte(vue.luLe)}.` : ''}
+        {active && !mesure.chargement ? t('Relevé du {0}.', dateCourte(vue.luLe)) : ''}
       </p>
 
-      {mesure.chargement ? <Chargement texte="Lecture en cours…" /> : active && <Contenu v={vue} projet={projet} />}
+      {mesure.chargement ? <Chargement texte={t('Lecture en cours…')} /> : active && <Contenu v={vue} projet={projet} />}
 
       {active && (
         <div>
           <Btn ton="discret" onClick={() => setConfirmer(true)}>
-            Arrêter la mesure et effacer l’historique
+            {t('Arrêter la mesure et effacer l’historique')}
           </Btn>
         </div>
       )}
 
       <Dialogue
         ouvert={confirmer}
-        titre="Arrêter la mesure ?"
+        titre={t('Arrêter la mesure ?')}
         onFermer={() => setConfirmer(false)}
         pied={
           <>
-            <Btn onClick={() => setConfirmer(false)}>Annuler</Btn>
+            <Btn onClick={() => setConfirmer(false)}>{t('Annuler')}</Btn>
             <Btn ton="danger" occupe={occupe} onClick={() => void accorder(false)}>
-              Arrêter et effacer
+              {t('Arrêter et effacer')}
             </Btn>
           </>
         }
       >
-        <p>L’historique gardé par l’application sera effacé. Les échanges que Claude Code a déjà supprimés de ses journaux ne pourront pas être retrouvés. Vos journaux, eux, ne sont pas touchés.</p>
+        <p>{t('L’historique gardé par l’application sera effacé. Les échanges que Claude Code a déjà supprimés de ses journaux ne pourront pas être retrouvés. Vos journaux, eux, ne sont pas touchés.')}</p>
       </Dialogue>
     </div>
   )

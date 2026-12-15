@@ -1,5 +1,6 @@
 // Services complets sur un dossier temporaire, avec de faux écrans natifs : pour tester le contrat sans Electron.
 import { join } from 'node:path'
+import type { Langue } from '../../src/shared/i18n'
 import { CoffreCles, type Chiffrement } from '../../src/main/ai/coffre'
 import { Redactions } from '../../src/main/ai/redactions'
 import { posteReel } from '../../src/main/fs/claude-code'
@@ -36,6 +37,8 @@ export interface OptionsBanc {
   miseAJour?: Services['miseAJour']
   /** Faux lanceur de Claude Code ; sans lui, aucun programme n'est exécuté. */
   lancer?: Lancer
+  /** Langue de l'interface ; le français par défaut, comme tous les tests écrits en français. */
+  langue?: Langue
 }
 
 export async function creerBancServices(options: OptionsBanc = {}): Promise<BancServices> {
@@ -68,6 +71,7 @@ export async function creerBancServices(options: OptionsBanc = {}): Promise<Banc
   let n = 0
   let minute = 0
   const s: Services = {
+    langue: () => options.langue ?? 'fr',
     etat,
     reglages,
     ctx: banc.ctx,

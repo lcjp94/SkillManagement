@@ -4,6 +4,7 @@ import type { FicheProjet, Sortie } from '@shared/contrat'
 import { appeler, messageErreur } from '../api'
 import { useApp } from '../appContexte'
 import { Alerte, Btn, Champ, Chargement, Dialogue, Donnee, Pastille, formaterOctets, useNotifs } from '../ui'
+import { t } from '../i18n'
 
 export function OngletArborescence({ fiche, onChange }: { fiche: FicheProjet; onChange: () => void }) {
   const { ref } = useApp()
@@ -35,10 +36,10 @@ export function OngletArborescence({ fiche, onChange }: { fiche: FicheProjet; on
   return (
     <div className="flex flex-col gap-5">
       <p className="text-doux">
-        L’arborescence range les fichiers de votre projet : un dossier de départ selon votre activité, et des dossiers pour chaque besoin. Rien n’est créé sans que vous ayez vu la liste.
+        {t('L’arborescence range les fichiers de votre projet : un dossier de départ selon votre activité, et des dossiers pour chaque besoin. Rien n’est créé sans que vous ayez vu la liste.')}
       </p>
       <div className="grid gap-4 md:grid-cols-2">
-        <Champ libelle="Dossiers de départ">
+        <Champ libelle={t('Dossiers de départ')}>
           {(c) => (
             <select {...c} className="champ" value={gabarit} onChange={(e) => setGabarit(e.target.value)}>
               {ref.gabarits.map((g) => (
@@ -51,7 +52,7 @@ export function OngletArborescence({ fiche, onChange }: { fiche: FicheProjet; on
         </Champ>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="extra" className="font-semibold">
-            Ajouter un dossier
+            {t('Ajouter un dossier')}
           </label>
           <div className="flex gap-2">
             <input
@@ -68,17 +69,17 @@ export function OngletArborescence({ fiche, onChange }: { fiche: FicheProjet; on
               }}
             />
             <Btn onClick={ajouter} disabled={nouveau.trim() === ''}>
-              Ajouter
+              {t('Ajouter')}
             </Btn>
           </div>
         </div>
       </div>
       {extras.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label="Dossiers ajoutés">
+        <ul className="flex flex-wrap gap-2" aria-label={t('Dossiers ajoutés')}>
           {extras.map((e) => (
             <li key={e} className="pastille">
               <Donnee>{e}</Donnee>
-              <button type="button" className="rounded-full" aria-label={`Retirer le dossier ${e}`} onClick={() => setExtras(extras.filter((x) => x !== e))}>
+              <button type="button" className="rounded-full" aria-label={t('Retirer le dossier {0}', e)} onClick={() => setExtras(extras.filter((x) => x !== e))}>
                 <X size={14} aria-hidden="true" />
               </button>
             </li>
@@ -87,13 +88,13 @@ export function OngletArborescence({ fiche, onChange }: { fiche: FicheProjet; on
       )}
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={readme} onChange={(e) => setReadme(e.target.checked)} className="size-4" />
-        Ajouter un petit fichier d’orientation (README) dans chaque dossier de premier niveau
+        {t('Ajouter un petit fichier d’orientation (README) dans chaque dossier de premier niveau')}
       </label>
 
       <section aria-labelledby="titre-dossiers" className="flex flex-col gap-2">
-        <h2 id="titre-dossiers">Dossiers prévus pour ce projet</h2>
+        <h2 id="titre-dossiers">{t('Dossiers prévus pour ce projet')}</h2>
         {fiche.arborescence.dossiers.length === 0 ? (
-          <p className="text-doux">Aucun dossier.</p>
+          <p className="text-doux">{t('Aucun dossier.')}</p>
         ) : (
           <ul className="flex flex-wrap gap-1.5">
             {fiche.arborescence.dossiers.map((d) => (
@@ -103,16 +104,16 @@ export function OngletArborescence({ fiche, onChange }: { fiche: FicheProjet; on
             ))}
           </ul>
         )}
-        <p className="text-sm text-doux">Cette liste suit les réglages enregistrés du projet ; l’aperçu ci-dessous tient compte de vos changements.</p>
+        <p className="text-sm text-doux">{t('Cette liste suit les réglages enregistrés du projet ; l’aperçu ci-dessous tient compte de vos changements.')}</p>
       </section>
 
-      {fiche.arborescence.installee && <Alerte ton="ok">Une arborescence a été créée par l’application le {new Date(fiche.arborescence.installee.creeLe).toLocaleDateString('fr-FR')}.</Alerte>}
+      {fiche.arborescence.installee && <Alerte ton="ok">{t('Une arborescence a été créée par l’application le {0}.', new Date(fiche.arborescence.installee.creeLe).toLocaleDateString('fr-FR'))}</Alerte>}
 
       <div className="flex flex-wrap gap-2">
         <Btn ton="primaire" onClick={ouvrir}>
-          Aperçu et création
+          {t('Aperçu et création')}
         </Btn>
-        {fiche.arborescence.installee && <Btn onClick={() => setRetirer(true)}>Retirer l’arborescence</Btn>}
+        {fiche.arborescence.installee && <Btn onClick={() => setRetirer(true)}>{t('Retirer l’arborescence')}</Btn>}
       </div>
 
       {apercu && <DialogueArborescence key={apercu.racine ?? 'memorise'} fiche={fiche} gabarit={gabarit} extras={extras} readme={readme} racineInitiale={apercu.racine} onFermer={() => setApercu(null)} onChange={onChange} />}
@@ -157,7 +158,7 @@ function DialogueArborescence({ fiche, gabarit, extras, readme, racineInitiale, 
     setOccupe(true)
     try {
       const r = await appeler('arborescence.appliquer', demande)
-      toast(r.statut === 'applique' ? 'Arborescence créée.' : 'Tous les dossiers existaient déjà.')
+      toast(r.statut === 'applique' ? t('Arborescence créée.') : t('Tous les dossiers existaient déjà.'))
       onChange()
       onFermer()
     } catch (e) {
@@ -170,13 +171,13 @@ function DialogueArborescence({ fiche, gabarit, extras, readme, racineInitiale, 
   return (
     <Dialogue
       ouvert
-      titre="Créer l’arborescence"
+      titre={t('Créer l’arborescence')}
       onFermer={onFermer}
       pied={
         <>
-          <Btn onClick={onFermer}>Annuler</Btn>
+          <Btn onClick={onFermer}>{t('Annuler')}</Btn>
           <Btn ton="primaire" onClick={creer} occupe={occupe} disabled={!apercu || (apercu.apercu.dossiersACreer.length === 0 && apercu.apercu.lignes.every((l) => l.action === 'unchanged'))}>
-            Créer {apercu ? `${apercu.apercu.dossiersACreer.length} dossiers` : ''}
+            {t('Créer {0}', apercu ? `${apercu.apercu.dossiersACreer.length} dossiers` : '')}
           </Btn>
         </>
       }
@@ -191,15 +192,14 @@ function DialogueArborescence({ fiche, gabarit, extras, readme, racineInitiale, 
         {apercu && (
           <>
             <p>
-              Dossier : <Donnee>{apercu.dossier}</Donnee>{' '}
+              {t('Dossier :')}{' '}<Donnee>{apercu.dossier}</Donnee>{' '}
               <Btn petit ton="discret" onClick={changerDossier}>
-                Changer
+                {t('Changer')}
               </Btn>
             </p>
-            <p className="font-semibold">Rien n’est créé tant que vous n’avez pas cliqué sur « Créer ».</p>
+            <p className="font-semibold">{t('Rien n’est créé tant que vous n’avez pas cliqué sur « Créer ».')}</p>
             <p>
-              Espace nécessaire : {formaterOctets(apercu.apercu.octets)}.
-              {apercu.apercu.dossiersACreer.length === 0 && ' Tous les dossiers existent déjà.'}
+              {t('Espace nécessaire : {0}.{1}', formaterOctets(apercu.apercu.octets), apercu.apercu.dossiersACreer.length === 0 && t(' Tous les dossiers existent déjà.'))}
             </p>
             {apercu.apercu.arbre && <pre className="texte-brut">{apercu.apercu.arbre}</pre>}
           </>
@@ -215,7 +215,7 @@ function DialogueRetirer({ projetId, ouvert, onFermer, onChange }: { projetId: s
   const retirer = async () => {
     try {
       const r = await appeler('arborescence.retirer', { projetId })
-      toast(r.conserves.length > 0 ? `Arborescence retirée ; ${r.conserves.length} élément(s) conservé(s) car modifié(s).` : 'Arborescence retirée.')
+      toast(r.conserves.length > 0 ? t('Arborescence retirée ; {0} élément(s) conservé(s) car modifié(s).', r.conserves.length) : t('Arborescence retirée.'))
       onChange()
       onFermer()
     } catch (e) {
@@ -225,18 +225,18 @@ function DialogueRetirer({ projetId, ouvert, onFermer, onChange }: { projetId: s
   return (
     <Dialogue
       ouvert={ouvert}
-      titre="Retirer l’arborescence"
+      titre={t('Retirer l’arborescence')}
       onFermer={onFermer}
       pied={
         <>
-          <Btn onClick={onFermer}>Annuler</Btn>
+          <Btn onClick={onFermer}>{t('Annuler')}</Btn>
           <Btn ton="danger" onClick={retirer}>
-            Retirer
+            {t('Retirer')}
           </Btn>
         </>
       }
     >
-      <p>Seuls les petits fichiers d’orientation que vous n’avez pas modifiés et les dossiers vides créés par l’application sont retirés. Vos fichiers ne sont jamais touchés.</p>
+      <p>{t('Seuls les petits fichiers d’orientation que vous n’avez pas modifiés et les dossiers vides créés par l’application sont retirés. Vos fichiers ne sont jamais touchés.')}</p>
       {erreur && (
         <div className="mt-3">
           <Alerte ton="erreur" annonce>

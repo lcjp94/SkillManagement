@@ -1,5 +1,6 @@
 // Composants de base : accessibles au clavier et au lecteur d'écran, sans dépendance.
 import { Check, CircleAlert, Info, X } from 'lucide-react'
+import { langue, LOCALE, t } from './i18n'
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
 // --- Données venant du catalogue ou de la personne ------------------------------------------------
@@ -97,14 +98,14 @@ export function Alerte({ ton = 'info', children, annonce = false }: { ton?: 'inf
 }
 
 export function Analyse({ statut }: { statut: 'clean' | 'warning' | 'danger' }) {
-  if (statut === 'clean') return <Pastille ton="ok">Vérifié</Pastille>
-  if (statut === 'warning') return <Pastille ton="attention">À examiner</Pastille>
-  return <Pastille ton="erreur">Refusé</Pastille>
+  if (statut === 'clean') return <Pastille ton="ok">{t('Vérifié')}</Pastille>
+  if (statut === 'warning') return <Pastille ton="attention">{t('À examiner')}</Pastille>
+  return <Pastille ton="erreur">{t('Refusé')}</Pastille>
 }
 
 /** Poids d'un skill dans le contexte de l'assistant, dit avec des mots plutôt qu'un nombre. */
 export function Poids({ tokens }: { tokens: number }) {
-  return <span>{tokens <= 300 ? 'Court' : tokens <= 450 ? 'Moyen' : 'Long'}</span>
+  return <span>{tokens <= 300 ? t('Court') : tokens <= 450 ? t('Moyen') : t('Long')}</span>
 }
 
 // --- Fenêtre de dialogue --------------------------------------------------------------------------
@@ -135,7 +136,7 @@ export function Dialogue({ ouvert, titre, onFermer, children, pied }: DialoguePr
             <h2 id={idTitre} className="text-xl">
               {titre}
             </h2>
-            <button type="button" className="btn btn-discret btn-petit" onClick={onFermer} aria-label="Fermer">
+            <button type="button" className="btn btn-discret btn-petit" onClick={onFermer} aria-label={t('Fermer')}>
               <X size={18} aria-hidden="true" />
             </button>
           </div>
@@ -221,7 +222,7 @@ export function FournisseurNotifs({ children }: { children: ReactNode }) {
   const toast = useCallback((texte: string, action?: Toast['action']) => {
     const id = ++compteur.current
     setToasts((liste) => [...liste, { id, texte, action }])
-    setTimeout(() => setToasts((liste) => liste.filter((t) => t.id !== id)), action ? 12000 : 7000)
+    setTimeout(() => setToasts((liste) => liste.filter((x) => x.id !== id)), action ? 12000 : 7000)
   }, [])
   const valeur = useMemo(() => ({ annoncer, toast }), [annoncer, toast])
 
@@ -232,22 +233,22 @@ export function FournisseurNotifs({ children }: { children: ReactNode }) {
         {annonce}
       </div>
       <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4">
-        {toasts.map((t) => (
-          <div key={t.id} role="status" className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-texte px-4 py-3 text-fond shadow-xl">
-            <span>{t.texte}</span>
-            {t.action && (
+        {toasts.map((notif) => (
+          <div key={notif.id} role="status" className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-texte px-4 py-3 text-fond shadow-xl">
+            <span>{notif.texte}</span>
+            {notif.action && (
               <button
                 type="button"
                 className="rounded-lg bg-fond px-3 py-1 font-semibold text-texte"
                 onClick={() => {
-                  t.action!.onClick()
-                  setToasts((liste) => liste.filter((x) => x.id !== t.id))
+                  notif.action!.onClick()
+                  setToasts((liste) => liste.filter((x) => x.id !== notif.id))
                 }}
               >
-                {t.action.libelle}
+                {notif.action.libelle}
               </button>
             )}
-            <button type="button" aria-label="Fermer le message" className="opacity-80 hover:opacity-100" onClick={() => setToasts((liste) => liste.filter((x) => x.id !== t.id))}>
+            <button type="button" aria-label={t('Fermer le message')} className="opacity-80 hover:opacity-100" onClick={() => setToasts((liste) => liste.filter((x) => x.id !== notif.id))}>
               <X size={16} aria-hidden="true" />
             </button>
           </div>
@@ -259,7 +260,7 @@ export function FournisseurNotifs({ children }: { children: ReactNode }) {
 
 // --- Mise en forme --------------------------------------------------------------------------------
 
-export function Chargement({ texte = 'Chargement…' }: { texte?: string }) {
+export function Chargement({ texte = t('Chargement…') }: { texte?: string }) {
   return (
     <p role="status" className="py-8 text-center text-doux">
       {texte}
@@ -268,14 +269,16 @@ export function Chargement({ texte = 'Chargement…' }: { texte?: string }) {
 }
 
 export function formaterOctets(octets: number): string {
-  if (octets < 1000) return 'moins de 1 Ko'
-  if (octets < 1_000_000) return `environ ${Math.round(octets / 1000)} Ko`
-  return `environ ${(octets / 1_000_000).toFixed(1).replace('.', ',')} Mo`
+  if (octets < 1000) return t('moins de 1 Ko')
+  if (octets < 1_000_000) return t('environ {0} Ko', Math.round(octets / 1000))
+  return t('environ {0} Mo', (octets / 1_000_000).toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
 }
 
 export const dateCourte = (iso: string): string =>
-  new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  new Date(iso).toLocaleString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-export const dateJour = (iso: string): string => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+export const dateJour = (iso: string): string => new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
 
-export const pluriel = (n: number, un: string, plusieurs: string): string => `${n} ${n > 1 ? plusieurs : un}`
+/** « 3 skills » ou « 1 skill » : les deux formes sont des textes du dictionnaire, l'anglais a les siennes. */
+// En français, 0 et 1 sont au singulier ; en anglais, seul 1 l'est
+export const pluriel = (n: number, un: string, plusieurs: string): string => `${n} ${t((langue === 'fr' ? n > 1 : n !== 1) ? plusieurs : un)}`

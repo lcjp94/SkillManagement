@@ -17,6 +17,7 @@ import { getAssistant } from '@shared/schemas/assistant'
 import type { Referentiels, SkillVue, AppInfo, MiseAJourVue } from '@shared/contrat'
 import type { Changements } from '@shared/schemas/changements'
 import type { Historique } from '@shared/schemas/mesure'
+import type { Langue } from '@shared/i18n'
 import type { ReglagesStockes } from '@shared/schemas/reglages'
 import type { CoffreCles } from '../ai/coffre'
 import type { OptionsRequete } from '../ai/http'
@@ -47,6 +48,8 @@ export interface MiseAJour {
 }
 
 export interface Services {
+  /** Langue de l'interface, relue à chaque appel : elle change dès que la personne la choisit. */
+  langue: () => Langue
   etat: JsonStore<State>
   reglages: JsonStore<ReglagesStockes>
   ctx: ContexteDisque

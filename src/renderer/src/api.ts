@@ -1,9 +1,10 @@
 // Appels vers le processus principal, avec chargement, erreurs lisibles et rechargement au retour sur la fenêtre.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Canal, Entree, Sortie } from '@shared/contrat'
+import { t } from './i18n'
 
 const MARQUE = 'SM|'
-const MESSAGE_PAR_DEFAUT = 'Une erreur est survenue. Réessayez ; si elle revient, fermez puis rouvrez l’application.'
+const MESSAGE_PAR_DEFAUT = t('Une erreur est survenue. Réessayez ; si elle revient, fermez puis rouvrez l’application.')
 
 /** Message à montrer : celui que le processus principal a écrit pour la personne, sinon un message générique. */
 export function messageErreur(erreur: unknown): string {

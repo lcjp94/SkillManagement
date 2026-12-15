@@ -6,13 +6,14 @@ import { useApp } from '../appContexte'
 import { lien } from '../routes'
 import { Alerte, Analyse, Btn, CaseCarte, Chargement, Dialogue, Donnee, Pastille, Poids, pluriel, useNotifs } from '../ui'
 import { DialogueRediger } from './Ia'
+import { t } from '../i18n'
 
 function pourquoi(skill: SkillProjetVue, libelleBesoin: (id: string) => string): string {
-  if (skill.introuvable) return 'Ce skill n’est plus dans le catalogue.'
-  if (skill.origine === 'manuel') return 'Ajouté par vous.'
-  if (skill.origine === 'importe') return 'Venu d’un projet importé.'
-  if (skill.origine === 'ia') return 'Rédigé avec une IA.'
-  return skill.pour.length > 0 ? `Répond à : ${skill.pour.map(libelleBesoin).join(', ')}.` : 'Proposé pour votre métier.'
+  if (skill.introuvable) return t('Ce skill n’est plus dans le catalogue.')
+  if (skill.origine === 'manuel') return t('Ajouté par vous.')
+  if (skill.origine === 'importe') return t('Venu d’un projet importé.')
+  if (skill.origine === 'ia') return t('Rédigé avec une IA.')
+  return skill.pour.length > 0 ? t('Répond à : {0}.', skill.pour.map(libelleBesoin).join(', ')) : t('Proposé pour votre métier.')
 }
 
 export function OngletSkills({ fiche, onChange, onSuggestions }: { fiche: FicheProjet; onChange: () => void; onSuggestions: () => void }) {
@@ -50,7 +51,7 @@ export function OngletSkills({ fiche, onChange, onSuggestions }: { fiche: FicheP
     <div className="flex flex-col gap-6">
       {fiche.couvertures.length > 0 && (
         <section aria-labelledby="titre-couverture" className="flex flex-col gap-2">
-          <h2 id="titre-couverture">Couverture des besoins</h2>
+          <h2 id="titre-couverture">{t('Couverture des besoins')}</h2>
           <ul className="grid gap-2 md:grid-cols-2">
             {fiche.couvertures.map((c) => (
               <li key={c.besoin}>
@@ -62,17 +63,17 @@ export function OngletSkills({ fiche, onChange, onSuggestions }: { fiche: FicheP
                     <div className="flex flex-col gap-2">
                       <p className="text-sm">
                         {c.disponibles.length > 0
-                          ? `${pluriel(c.disponibles.length, 'autre skill du catalogue y répond', 'autres skills du catalogue y répondent')} : ajoutez-les ci-dessous.`
-                          : 'Aucun autre skill du catalogue n’y répond.'}
+                          ? t('{0} : ajoutez-les ci-dessous.', pluriel(c.disponibles.length, t('autre skill du catalogue y répond'), t('autres skills du catalogue y répondent')))
+                          : t('Aucun autre skill du catalogue n’y répond.')}
                       </p>
                       {/* D'abord les bibliothèques existantes, ensuite seulement la rédaction par une IA */}
                       <div className="flex flex-wrap gap-2">
                         <a href={lien.enLigne(c.libelle)} className="btn btn-petit">
-                          Chercher en ligne
+                          {t('Chercher en ligne')}
                         </a>
                         {ia.donnees?.configure && (
                           <Btn petit onClick={() => setRedaction({ sujet: c.libelle, besoin: c.libelle })}>
-                            Rédiger avec une IA
+                            {t('Rédiger avec une IA')}
                           </Btn>
                         )}
                       </div>
@@ -87,20 +88,20 @@ export function OngletSkills({ fiche, onChange, onSuggestions }: { fiche: FicheP
 
       <section aria-labelledby="titre-skills" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="titre-skills">{pluriel(retenus.length, 'skill sélectionné', 'skills sélectionnés')}</h2>
+          <h2 id="titre-skills">{pluriel(retenus.length, t('skill sélectionné'), t('skills sélectionnés'))}</h2>
           <div className="flex flex-wrap gap-2">
             <Btn petit onClick={() => setAjouter(true)}>
               <Plus size={15} aria-hidden="true" />
-              Ajouter un skill
+              {t('Ajouter un skill')}
             </Btn>
             <Btn petit onClick={onSuggestions}>
               <Lightbulb size={15} aria-hidden="true" />
-              Voir les suggestions
+              {t('Voir les suggestions')}
             </Btn>
           </div>
         </div>
-        <p className="text-sm text-doux">Un skill sélectionné fait partie du projet ; il n’est écrit sur votre disque que dans l’onglet « Déploiements ».</p>
-        {fiche.skills.length === 0 && <Alerte ton="attention">Ce projet n’a encore aucun skill. Ajoutez-en ou consultez les suggestions.</Alerte>}
+        <p className="text-sm text-doux">{t('Un skill sélectionné fait partie du projet ; il n’est écrit sur votre disque que dans l’onglet « Déploiements ».')}</p>
+        {fiche.skills.length === 0 && <Alerte ton="attention">{t('Ce projet n’a encore aucun skill. Ajoutez-en ou consultez les suggestions.')}</Alerte>}
         <ul className="flex flex-col gap-2.5">
           {fiche.skills.map((s) => (
             <li key={s.slug}>
@@ -112,7 +113,7 @@ export function OngletSkills({ fiche, onChange, onSuggestions }: { fiche: FicheP
                   <span className="inline-flex flex-wrap items-center gap-2">
                     <Donnee>{s.name}</Donnee>
                     <Analyse statut={s.analyse} />
-                    {s.ecarte && <Pastille>Écarté</Pastille>}
+                    {s.ecarte && <Pastille>{t('Écarté')}</Pastille>}
                   </span>
                 }
                 description={
@@ -123,18 +124,18 @@ export function OngletSkills({ fiche, onChange, onSuggestions }: { fiche: FicheP
                 }
               />
               <details className="px-3 pt-1">
-                <summary>Voir le détail</summary>
+                <summary>{t('Voir le détail')}</summary>
                 <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                  <dt className="text-doux">Catégorie</dt>
+                  <dt className="text-doux">{t('Catégorie')}</dt>
                   <dd>
-                    <Donnee>{s.category}</Donnee>
+                    <Donnee>{t(s.category)}</Donnee>
                   </dd>
-                  <dt className="text-doux">Taille</dt>
+                  <dt className="text-doux">{t('Taille')}</dt>
                   <dd>
-                    <Poids tokens={s.tokenEstimate} /> (environ {s.tokenEstimate} tokens)
+                    <Poids tokens={s.tokenEstimate} />{' '}{t('(environ {0} tokens)', s.tokenEstimate)}
                   </dd>
-                  <dt className="text-doux">Source</dt>
-                  <dd>{s.source === 'integre' ? 'Catalogue de l’application' : s.source === 'importe' ? 'Importé' : 'Rédigé avec une IA'}</dd>
+                  <dt className="text-doux">{t('Source')}</dt>
+                  <dd>{s.source === 'integre' ? t('Catalogue de l’application') : s.source === 'importe' ? t('Importé') : t('Rédigé avec une IA')}</dd>
                 </dl>
               </details>
             </li>
@@ -151,7 +152,7 @@ export function OngletSkills({ fiche, onChange, onSuggestions }: { fiche: FicheP
           setRedaction(null)
           try {
             await appeler('projets.skills', { id, retenir: [slug], ecarter: [] })
-            toast('Le skill est rédigé et sélectionné dans ce projet.')
+            toast(t('Le skill est rédigé et sélectionné dans ce projet.'))
             onChange()
           } catch (e) {
             toast(messageErreur(e))
@@ -176,7 +177,7 @@ function DialogueAjouter({ fiche, ouvert, onFermer, onChange }: { fiche: FichePr
   const ajouter = async (slug: string, nom: string) => {
     try {
       await appeler('projets.skills', { id: fiche.projet.id, retenir: [slug], ecarter: [] })
-      toast(`« ${nom} » est sélectionné.`)
+      toast(t('« {0} » est sélectionné.', nom))
       onChange()
     } catch (e) {
       toast(messageErreur(e))
@@ -184,11 +185,11 @@ function DialogueAjouter({ fiche, ouvert, onFermer, onChange }: { fiche: FichePr
   }
 
   return (
-    <Dialogue ouvert={ouvert} titre="Ajouter un skill" onFermer={onFermer} pied={<Btn onClick={onFermer}>Terminé</Btn>}>
+    <Dialogue ouvert={ouvert} titre={t('Ajouter un skill')} onFermer={onFermer} pied={<Btn onClick={onFermer}>{t('Terminé')}</Btn>}>
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="recherche-ajout" className="font-semibold">
-            Rechercher un skill
+            {t('Rechercher un skill')}
           </label>
           <input id="recherche-ajout" className="champ" type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
         </div>
@@ -208,7 +209,7 @@ function DialogueAjouter({ fiche, ouvert, onFermer, onChange }: { fiche: FichePr
                 </p>
               </div>
               <Btn petit onClick={() => ajouter(s.slug, s.name)}>
-                Ajouter
+                {t('Ajouter')}
               </Btn>
             </li>
           ))}
@@ -221,7 +222,7 @@ function DialogueAjouter({ fiche, ouvert, onFermer, onChange }: { fiche: FichePr
 export function DialogueSuggestions({ projetId, ouvert, onFermer, onChange }: { projetId: string; ouvert: boolean; onFermer: () => void; onChange: () => void }) {
   const { donnees, erreur, chargement } = useDonnees('projets.propositionChangements', { id: projetId }, ouvert)
   return (
-    <Dialogue ouvert={ouvert} titre="Suggestions pour ce projet" onFermer={onFermer} pied={null}>
+    <Dialogue ouvert={ouvert} titre={t('Suggestions pour ce projet')} onFermer={onFermer} pied={null}>
       {chargement && !donnees && <Chargement />}
       {erreur && (
         <Alerte ton="erreur" annonce>
@@ -245,7 +246,7 @@ function ContenuSuggestions({ projetId, changements, onFermer, onChange }: { pro
     setOccupe(true)
     try {
       await appeler('projets.accepterChangements', { id: projetId, ajouter: ajouts, retirer: retraits })
-      toast('Suggestions appliquées.')
+      toast(t('Suggestions appliquées.'))
       onChange()
       onFermer()
     } catch (e) {
@@ -257,10 +258,10 @@ function ContenuSuggestions({ projetId, changements, onFermer, onChange }: { pro
 
   return (
     <div className="flex flex-col gap-4">
-      {rien && <Alerte ton="ok">Rien à ajouter ni à retirer : le projet répond à ses besoins avec les skills actuels.</Alerte>}
+      {rien && <Alerte ton="ok">{t('Rien à ajouter ni à retirer : le projet répond à ses besoins avec les skills actuels.')}</Alerte>}
       {changements.ajouts.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="font-semibold">À ajouter</h3>
+          <h3 className="font-semibold">{t('À ajouter')}</h3>
           <ul className="flex flex-col gap-2">
             {changements.ajouts.map((a) => (
               <li key={a.skill.slug}>
@@ -272,7 +273,7 @@ function ContenuSuggestions({ projetId, changements, onFermer, onChange }: { pro
                   description={
                     <>
                       <Donnee>{a.skill.description}</Donnee>
-                      <span className="mt-1 block text-xs">{a.besoins.length > 0 ? `Répond à : ${a.besoins.map((b) => ref.besoins.find((x) => x.id === b)?.libelle ?? b).join(', ')}.` : a.raisons[0]}</span>
+                      <span className="mt-1 block text-xs">{a.besoins.length > 0 ? t('Répond à : {0}.', a.besoins.map((b) => ref.besoins.find((x) => x.id === b)?.libelle ?? b).join(', ')) : a.raisons[0]}</span>
                     </>
                   }
                 />
@@ -283,7 +284,7 @@ function ContenuSuggestions({ projetId, changements, onFermer, onChange }: { pro
       )}
       {changements.retraits.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="font-semibold">À retirer</h3>
+          <h3 className="font-semibold">{t('À retirer')}</h3>
           <ul className="flex flex-col gap-2">
             {changements.retraits.map((r) => (
               <li key={r.slug}>
@@ -293,12 +294,12 @@ function ContenuSuggestions({ projetId, changements, onFermer, onChange }: { pro
           </ul>
         </section>
       )}
-      <p className="text-sm text-doux">Rien n’est appliqué sans votre accord. Retirer un skill du projet ne supprime aucun fichier de votre disque.</p>
+      <p className="text-sm text-doux">{t('Rien n’est appliqué sans votre accord. Retirer un skill du projet ne supprime aucun fichier de votre disque.')}</p>
       <div className="-mx-6 flex justify-end gap-2 border-t border-separateur px-6 pt-4">
-        <Btn onClick={onFermer}>{rien ? 'Fermer' : 'Plus tard'}</Btn>
+        <Btn onClick={onFermer}>{rien ? t('Fermer') : t('Plus tard')}</Btn>
         {!rien && (
           <Btn ton="primaire" onClick={appliquer} occupe={occupe} disabled={ajouts.length === 0 && retraits.length === 0}>
-            Appliquer la sélection
+            {t('Appliquer la sélection')}
           </Btn>
         )}
       </div>

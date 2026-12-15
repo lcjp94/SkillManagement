@@ -6,34 +6,35 @@ import type { ConnexionProposee, DossierInventaire, EtatVerification } from '@sh
 import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, CaseCarte, Champ, Chargement, Dialogue, Donnee, dateJour, useNotifs } from '../ui'
 import { PRISE_EN_COMPTE } from './Changements'
+import { t } from '../i18n'
 
 export type Portee = 'partout' | 'ici' | 'equipe'
 
 export const VERIFICATIONS: Record<EtatVerification, { libelle: string; ton: 'ok' | 'attention' | 'erreur' | 'neutre' }> = {
-  repond: { libelle: 'Elle répond', ton: 'ok' },
-  'compte-a-connecter': { libelle: 'Compte à connecter', ton: 'attention' },
-  'en-panne': { libelle: 'Elle ne répond pas', ton: 'erreur' },
-  'a-approuver': { libelle: 'En attente de votre accord', ton: 'attention' },
-  'non-verifie': { libelle: 'Non vérifiée', ton: 'neutre' }
+  repond: { libelle: t('Elle répond'), ton: 'ok' },
+  'compte-a-connecter': { libelle: t('Compte à connecter'), ton: 'attention' },
+  'en-panne': { libelle: t('Elle ne répond pas'), ton: 'erreur' },
+  'a-approuver': { libelle: t('En attente de votre accord'), ton: 'attention' },
+  'non-verifie': { libelle: t('Non vérifiée'), ton: 'neutre' }
 }
 
 /** Ce que la personne doit faire ensuite, selon la réponse. */
 export function SuiteVerification({ etat, nom }: { etat: EtatVerification; nom: string }) {
   switch (etat) {
     case 'repond':
-      return <Alerte ton="ok">La connexion répond.</Alerte>
+      return <Alerte ton="ok">{t('La connexion répond.')}</Alerte>
     case 'compte-a-connecter':
       return (
         <Alerte ton="attention">
-          Il reste à vous connecter à votre compte : dans Claude Code, tapez <Donnee>/mcp</Donnee>, choisissez « <Donnee>{nom}</Donnee> » et suivez la page qui s’ouvre. Revenez ensuite cliquer sur « Vérifier ».
+          {t('Il reste à vous connecter à votre compte : dans Claude Code, tapez')}{' '}<Donnee>/mcp</Donnee>{t(', choisissez «')}{' '}<Donnee>{nom}</Donnee>{' '}{t('» et suivez la page qui s’ouvre. Revenez ensuite cliquer sur « Vérifier ».')}
         </Alerte>
       )
     case 'en-panne':
-      return <Alerte ton="erreur">La connexion ne répond pas. Vérifiez votre accès à internet, puis réessayez.</Alerte>
+      return <Alerte ton="erreur">{t('La connexion ne répond pas. Vérifiez votre accès à internet, puis réessayez.')}</Alerte>
     case 'a-approuver':
-      return <Alerte ton="attention">Claude Code attend votre accord : ouvrez-le dans ce dossier et acceptez cette connexion, puis cliquez sur « Vérifier ».</Alerte>
+      return <Alerte ton="attention">{t('Claude Code attend votre accord : ouvrez-le dans ce dossier et acceptez cette connexion, puis cliquez sur « Vérifier ».')}</Alerte>
     case 'non-verifie':
-      return <Alerte ton="attention">Claude Code ne l’a pas vérifiée. Ouvrez-le une fois dans ce dossier, puis réessayez.</Alerte>
+      return <Alerte ton="attention">{t('Claude Code ne l’a pas vérifiée. Ouvrez-le une fois dans ce dossier, puis réessayez.')}</Alerte>
   }
 }
 
@@ -50,12 +51,12 @@ interface Ajoutee {
 function Liste({ dossier, onChoisir }: { dossier: DossierInventaire; onChoisir: (c: Choix) => void }) {
   const r = useDonnees('connexions.proposees', { dossier })
   if (r.erreur) return <Alerte ton="erreur">{r.erreur}</Alerte>
-  if (!r.donnees) return <Chargement texte="Lecture de la liste…" />
+  if (!r.donnees) return <Chargement texte={t('Lecture de la liste…')} />
   return (
     <>
-      <p className="text-sm text-doux">Une liste courte, comparée aux pages des éditeurs le {dateJour(r.donnees.verifieLe)}.</p>
+      <p className="text-sm text-doux">{t('Une liste courte, comparée aux pages des éditeurs le {0}.', dateJour(r.donnees.verifieLe))}</p>
       <fieldset className="flex flex-col gap-2">
-        <legend className="sr-only">Connexions proposées</legend>
+        <legend className="sr-only">{t('Connexions proposées')}</legend>
         {r.donnees.entrees.map((e) => (
           <CaseCarte
             key={e.id}
@@ -69,8 +70,8 @@ function Liste({ dossier, onChoisir }: { dossier: DossierInventaire; onChoisir: 
               <>
                 {e.description}
                 <span className="block">
-                  Éditeur : <Donnee>{e.editeur}</Donnee> · {e.compte ? 'demande votre compte' : 'sans compte'}
-                  {e.dejaLa && ' · déjà là'}
+                  {t('Éditeur :')}{' '}<Donnee>{e.editeur}</Donnee> · {e.compte ? t('demande votre compte') : t('sans compte')}
+                  {e.dejaLa && t(' · déjà là')}
                 </span>
               </>
             }
@@ -79,7 +80,7 @@ function Liste({ dossier, onChoisir }: { dossier: DossierInventaire; onChoisir: 
       </fieldset>
       <div>
         <Btn petit ton="discret" onClick={() => onChoisir('adresse')}>
-          Un autre service, par son adresse…
+          {t('Un autre service, par son adresse…')}
         </Btn>
       </div>
     </>
@@ -129,7 +130,7 @@ export function AjouterConnexion({ dossier, onChange }: { dossier: DossierInvent
     setErreur(null)
     try {
       const r = await appeler('connexions.ajouter', { dossier, portee, choix: choix === 'adresse' ? { nom: nom.trim(), adresse: adresse.trim() } : { id: choix.id } })
-      toast(`Connexion ajoutée. ${PRISE_EN_COMPTE}`)
+      toast(t('Connexion ajoutée. {0}', PRISE_EN_COMPTE))
       setOccupe(false)
       onChange()
       await verifier({ nom: r.nom, portee, etat: null, erreur: null })
@@ -148,37 +149,37 @@ export function AjouterConnexion({ dossier, onChange }: { dossier: DossierInvent
       <div>
         <Btn petit onClick={() => setOuvert(true)}>
           <Plus size={15} aria-hidden="true" />
-          Ajouter une connexion…
+          {t('Ajouter une connexion…')}
         </Btn>
       </div>
       <Dialogue
         ouvert={ouvert}
-        titre="Ajouter une connexion"
+        titre={t('Ajouter une connexion')}
         onFermer={fermer}
         pied={
           ajoutee ? (
             <>
               {ajoutee.etat !== 'repond' && (
                 <Btn onClick={() => void verifier(ajoutee)} occupe={ajoutee.etat === null && ajoutee.erreur === null}>
-                  Vérifier à nouveau
+                  {t('Vérifier à nouveau')}
                 </Btn>
               )}
               <Btn ton="primaire" onClick={fermer}>
-                Terminé
+                {t('Terminé')}
               </Btn>
             </>
           ) : (
             <>
               <Btn onClick={fermer} disabled={occupe}>
-                Annuler
+                {t('Annuler')}
               </Btn>
               {choix !== null && (
                 <>
                   <Btn onClick={revenir} disabled={occupe}>
-                    Retour à la liste
+                    {t('Retour à la liste')}
                   </Btn>
                   <Btn ton="primaire" onClick={() => void ajouter()} occupe={occupe} disabled={!complet}>
-                    Ajouter
+                    {t('Ajouter')}
                   </Btn>
                 </>
               )}
@@ -189,14 +190,14 @@ export function AjouterConnexion({ dossier, onChange }: { dossier: DossierInvent
         {ajoutee ? (
           <div className="flex flex-col gap-3">
             <p>
-              La connexion « <Donnee>{ajoutee.nom}</Donnee> » est ajoutée.
+              {t('La connexion «')}{' '}<Donnee>{ajoutee.nom}</Donnee>{' '}{t('» est ajoutée.')}
             </p>
             {ajoutee.erreur ? (
               <Alerte ton="erreur" annonce>
                 {ajoutee.erreur}
               </Alerte>
             ) : ajoutee.etat === null ? (
-              <Chargement texte="Vérification qu’elle répond…" />
+              <Chargement texte={t('Vérification qu’elle répond…')} />
             ) : (
               <div role="status">
                 <SuiteVerification etat={ajoutee.etat} nom={ajoutee.nom} />
@@ -215,39 +216,38 @@ export function AjouterConnexion({ dossier, onChange }: { dossier: DossierInvent
                 <p className="text-sm break-words text-doux">
                   {fiche.description}
                   <span className="block">
-                    Éditeur : <Donnee>{fiche.editeur}</Donnee> · {fiche.enLigne ? 'service en ligne' : 'programme de l’ordinateur'} : <Donnee>{fiche.destination}</Donnee>
+                    {t('Éditeur :')}{' '}<Donnee>{fiche.editeur}</Donnee> · {fiche.enLigne ? 'service en ligne' : t('programme de l’ordinateur')} : <Donnee>{fiche.destination}</Donnee>
                   </span>
                   {fiche.remarque && <span className="block">{fiche.remarque}</span>}
                 </p>
                 <a href={fiche.documentation} target="_blank" rel="noopener noreferrer" className="text-sm">
-                  Page de l’éditeur
+                  {t('Page de l’éditeur')}
                 </a>
               </div>
             ) : (
               <>
-                <Champ libelle="Nom" aide="Court, en minuscules : par exemple « mon-service ».">
+                <Champ libelle={t('Nom')} aide={t('Court, en minuscules : par exemple « mon-service ».')}>
                   {(c) => <input {...c} className="champ" value={nom} onChange={(e) => setNom(e.target.value)} />}
                 </Champ>
-                <Champ libelle="Adresse du service" aide="Celle donnée par le service, qui commence par https://. Sans clé ni code personnel dedans.">
-                  {(c) => <input {...c} type="url" className="champ" value={adresse} onChange={(e) => setAdresse(e.target.value)} placeholder="https://…" />}
+                <Champ libelle={t('Adresse du service')} aide={t('Celle donnée par le service, qui commence par https://. Sans clé ni code personnel dedans.')}>
+                  {(c) => <input {...c} type="url" className="champ" value={adresse} onChange={(e) => setAdresse(e.target.value)} placeholder={t('https://…')} />}
                 </Champ>
               </>
             )}
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 font-semibold">Où ?</legend>
-              <CaseCarte type="radio" name="portee-connexion" checked={portee === 'partout'} onChange={() => setPortee('partout')} titre="Dans tous vos projets" />
+              <legend className="mb-2 font-semibold">{t('Où ?')}</legend>
+              <CaseCarte type="radio" name="portee-connexion" checked={portee === 'partout'} onChange={() => setPortee('partout')} titre={t('Dans tous vos projets')} />
               {dossier !== 'aucun' && (
                 <>
-                  <CaseCarte type="radio" name="portee-connexion" checked={portee === 'ici'} onChange={() => setPortee('ici')} titre="Dans ce dossier, pour vous seul" />
-                  <CaseCarte type="radio" name="portee-connexion" checked={portee === 'equipe'} onChange={() => setPortee('equipe')} titre="Dans ce dossier, partagé avec l’équipe" />
+                  <CaseCarte type="radio" name="portee-connexion" checked={portee === 'ici'} onChange={() => setPortee('ici')} titre={t('Dans ce dossier, pour vous seul')} />
+                  <CaseCarte type="radio" name="portee-connexion" checked={portee === 'equipe'} onChange={() => setPortee('equipe')} titre={t('Dans ce dossier, partagé avec l’équipe')} />
                 </>
               )}
             </fieldset>
             <Alerte ton="attention">
-              {fiche && !fiche.enLigne ? 'Ce programme s’exécute sur votre ordinateur avec vos droits.' : 'Ce service recevra ce que votre assistant lui envoie, et ce qu’il renvoie guidera ses réponses.'} SkillManagement ne vérifie pas ce qu’il
-              fait.
+              {t('{0} SkillManagement ne vérifie pas ce qu’il fait.', fiche && !fiche.enLigne ? t('Ce programme s’exécute sur votre ordinateur avec vos droits.') : t('Ce service recevra ce que votre assistant lui envoie, et ce qu’il renvoie guidera ses réponses.'))}
             </Alerte>
-            <CaseCarte type="checkbox" checked={accord} onChange={setAccord} titre="Je fais confiance à cet éditeur" />
+            <CaseCarte type="checkbox" checked={accord} onChange={setAccord} titre={t('Je fais confiance à cet éditeur')} />
             {erreur && (
               <Alerte ton="erreur" annonce>
                 {erreur}

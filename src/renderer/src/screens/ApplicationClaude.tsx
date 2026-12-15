@@ -8,16 +8,17 @@ import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, CaseCarte, Champ, Chargement, Dialogue, Donnee, Pastille, dateCourte, pluriel, useNotifs } from '../ui'
 import { useGeste } from '../geste'
 import { Ligne, Rubrique } from './Rubrique'
+import { t } from '../i18n'
 
-const REDEMARRAGE = 'Fermez complètement l’application Claude, puis rouvrez-la : elle ne relit ses connexions qu’au démarrage.'
+const REDEMARRAGE = t('Fermez complètement l’application Claude, puis rouvrez-la : elle ne relit ses connexions qu’au démarrage.')
 
 // Les libellés de l'application Claude changent selon sa version et sa langue : les deux chemins de son aide sont donnés
 const ENVOYER = [
-  'Ouvrez l’application Claude, puis « Personnaliser » et « Skills », le bouton « + », « Créer un skill », « Téléverser un skill ». Selon votre version : « Plugins », « Ajouter », « Téléverser un plugin ».',
-  'Choisissez le fichier .zip préparé ici, un à la fois.',
-  'Si l’envoi est refusé, vérifiez dans Paramètres > Capacités que l’exécution de code est activée (sur un compte d’équipe ou d’entreprise, c’est l’administrateur qui la règle).'
+  t('Ouvrez l’application Claude, puis « Personnaliser » et « Skills », le bouton « + », « Créer un skill », « Téléverser un skill ». Selon votre version : « Plugins », « Ajouter », « Téléverser un plugin ».'),
+  t('Choisissez le fichier .zip préparé ici, un à la fois.'),
+  t('Si l’envoi est refusé, vérifiez dans Paramètres > Capacités que l’exécution de code est activée (sur un compte d’équipe ou d’entreprise, c’est l’administrateur qui la règle).')
 ]
-const RETIRER = 'Dans « Personnaliser » > « Skills », ouvrez le skill, coupez son interrupteur en haut à droite, cliquez sur « … » puis « Supprimer ». SkillManagement ne peut ni le faire à votre place, ni savoir si vous avez envoyé un fichier.'
+const RETIRER = t('Dans « Personnaliser » > « Skills », ouvrez le skill, coupez son interrupteur en haut à droite, cliquez sur « … » puis « Supprimer ». SkillManagement ne peut ni le faire à votre place, ni savoir si vous avez envoyé un fichier.')
 
 function AjouterConnexionLocale({ serveurs, ouverte, onChange }: { serveurs: ServeurApplication[]; ouverte: boolean | null; onChange: () => void }) {
   const { toast } = useNotifs()
@@ -44,7 +45,7 @@ function AjouterConnexionLocale({ serveurs, ouverte, onChange }: { serveurs: Ser
     try {
       await appeler('application.ajouterServeur', { id: choix.id, accord: true })
       setFait(true)
-      toast('Connexion ajoutée à l’application Claude.')
+      toast(t('Connexion ajoutée à l’application Claude.'))
     } catch (e) {
       setErreur(messageErreur(e))
     } finally {
@@ -58,26 +59,26 @@ function AjouterConnexionLocale({ serveurs, ouverte, onChange }: { serveurs: Ser
       <div>
         <Btn petit onClick={() => setOuvert(true)}>
           <Plus size={15} aria-hidden="true" />
-          Ajouter une connexion locale…
+          {t('Ajouter une connexion locale…')}
         </Btn>
       </div>
       <Dialogue
         ouvert={ouvert}
-        titre="Ajouter une connexion à l’application Claude"
+        titre={t('Ajouter une connexion à l’application Claude')}
         onFermer={fermer}
         pied={
           fait ? (
             <Btn ton="primaire" onClick={fermer}>
-              Terminé
+              {t('Terminé')}
             </Btn>
           ) : (
             <>
               <Btn onClick={fermer} disabled={occupe}>
-                Annuler
+                {t('Annuler')}
               </Btn>
               {choix && (
                 <Btn ton="primaire" onClick={() => void ajouter()} occupe={occupe} disabled={!accord || ouverte === true || choix.manque !== null}>
-                  Ajouter
+                  {t('Ajouter')}
                 </Btn>
               )}
             </>
@@ -87,7 +88,7 @@ function AjouterConnexionLocale({ serveurs, ouverte, onChange }: { serveurs: Ser
         {fait && choix ? (
           <div role="status" className="flex flex-col gap-3">
             <p>
-              <Donnee>{choix.nom}</Donnee> est ajouté au fichier de réglages de l’application Claude.
+              <Donnee>{choix.nom}</Donnee>{' '}{t('est ajouté au fichier de réglages de l’application Claude.')}
             </p>
             <Alerte ton="attention">{REDEMARRAGE}</Alerte>
             {choix.remarque && <p className="text-sm text-doux">{choix.remarque}</p>}
@@ -95,11 +96,11 @@ function AjouterConnexionLocale({ serveurs, ouverte, onChange }: { serveurs: Ser
         ) : choix === null ? (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-doux">
-              L’application Claude n’accepte ici que des programmes qui s’exécutent sur votre ordinateur. Les services en ligne s’ajoutent dans ses propres réglages, sous « Connecteurs ».
+              {t('L’application Claude n’accepte ici que des programmes qui s’exécutent sur votre ordinateur. Les services en ligne s’ajoutent dans ses propres réglages, sous « Connecteurs ».')}
             </p>
-            {proposes.length === 0 && <p>Toutes les connexions locales proposées sont déjà ajoutées.</p>}
+            {proposes.length === 0 && <p>{t('Toutes les connexions locales proposées sont déjà ajoutées.')}</p>}
             <fieldset className="flex flex-col gap-2">
-              <legend className="sr-only">Connexions locales proposées</legend>
+              <legend className="sr-only">{t('Connexions locales proposées')}</legend>
               {proposes.map((s) => (
                 <CaseCarte
                   key={s.id}
@@ -112,7 +113,7 @@ function AjouterConnexionLocale({ serveurs, ouverte, onChange }: { serveurs: Ser
                     <>
                       {s.description}
                       <span className="block">
-                        Éditeur : <Donnee>{s.editeur}</Donnee>
+                        {t('Éditeur :')}{' '}<Donnee>{s.editeur}</Donnee>
                       </span>
                     </>
                   }
@@ -129,22 +130,22 @@ function AjouterConnexionLocale({ serveurs, ouverte, onChange }: { serveurs: Ser
               <p className="text-sm break-words text-doux">
                 {choix.description}
                 <span className="block">
-                  Programme lancé par l’application Claude : <Donnee>{choix.destination}</Donnee>
+                  {t('Programme lancé par l’application Claude :')}{' '}<Donnee>{choix.destination}</Donnee>
                 </span>
               </p>
               <p className="text-sm">
                 <a className="underline" href={choix.documentation} target="_blank" rel="noopener noreferrer">
-                  Page de l’éditeur
+                  {t('Page de l’éditeur')}
                 </a>
               </p>
             </div>
-            {ouverte === true && <Alerte ton="attention">L’application Claude est ouverte. Fermez-la complètement avant d’ajouter la connexion, puis rouvrez-la.</Alerte>}
-            {choix.manque && <Alerte ton="attention">Cette connexion demande {choix.manque}. Installez-le d’abord depuis « Outils de l’ordinateur ».</Alerte>}
+            {ouverte === true && <Alerte ton="attention">{t('L’application Claude est ouverte. Fermez-la complètement avant d’ajouter la connexion, puis rouvrez-la.')}</Alerte>}
+            {choix.manque && <Alerte ton="attention">{t('Cette connexion demande {0}. Installez-le d’abord depuis « Outils de l’ordinateur ».', choix.manque)}</Alerte>}
             <Alerte ton="attention">
-              Ce programme sera téléchargé depuis internet puis exécuté sur votre ordinateur, avec vos droits, chaque fois que vous ouvrirez l’application Claude. SkillManagement ne vérifie pas ce qu’il fait.
+              {t('Ce programme sera téléchargé depuis internet puis exécuté sur votre ordinateur, avec vos droits, chaque fois que vous ouvrirez l’application Claude. SkillManagement ne vérifie pas ce qu’il fait.')}
             </Alerte>
-            <CaseCarte type="checkbox" checked={accord} onChange={setAccord} titre="Je fais confiance à cet éditeur et j’accepte cette connexion" />
-            {occupe && <Chargement texte="Ajout en cours…" />}
+            <CaseCarte type="checkbox" checked={accord} onChange={setAccord} titre={t('Je fais confiance à cet éditeur et j’accepte cette connexion')} />
+            {occupe && <Chargement texte={t('Ajout en cours…')} />}
             {erreur && (
               <Alerte ton="erreur" annonce>
                 {erreur}
@@ -211,7 +212,7 @@ function PreparerSkills({ onChange }: { onChange: () => void }) {
     try {
       const r = await appeler('application.preparerSkills', { slugs: coches, dossier, confirmes: confirmes.length > 0 ? confirmes : undefined })
       setBilan(r)
-      if (r.prepares.length > 0) toast(`${pluriel(r.prepares.length, 'fichier préparé', 'fichiers préparés')}.`)
+      if (r.prepares.length > 0) toast(`${pluriel(r.prepares.length, t('fichier préparé'), t('fichiers préparés'))}.`)
     } catch (e) {
       setErreur(messageErreur(e))
     } finally {
@@ -226,25 +227,25 @@ function PreparerSkills({ onChange }: { onChange: () => void }) {
       <div>
         <Btn petit onClick={() => setOuvert(true)}>
           <Plus size={15} aria-hidden="true" />
-          Préparer des skills…
+          {t('Préparer des skills…')}
         </Btn>
       </div>
       <Dialogue
         ouvert={ouvert}
-        titre="Préparer des skills pour l’application Claude"
+        titre={t('Préparer des skills pour l’application Claude')}
         onFermer={fermer}
         pied={
           termine ? (
             <Btn ton="primaire" onClick={fermer}>
-              Terminé
+              {t('Terminé')}
             </Btn>
           ) : (
             <>
               <Btn onClick={fermer} disabled={occupe}>
-                Annuler
+                {t('Annuler')}
               </Btn>
               <Btn ton="primaire" onClick={() => void preparer()} occupe={occupe} disabled={!dossier || coches.length === 0 || (bilan !== null && confirmes.length === 0)}>
-                {bilan ? 'Préparer avec mon accord' : 'Préparer les fichiers'}
+                {bilan ? t('Préparer avec mon accord') : t('Préparer les fichiers')}
               </Btn>
             </>
           )
@@ -254,23 +255,23 @@ function PreparerSkills({ onChange }: { onChange: () => void }) {
           <div role="status" className="flex flex-col gap-3">
             {[...bilan.prepares, ...bilan.dejaPrets].length > 0 && (
               <div>
-                <h3 className="font-semibold">Prêts à envoyer</h3>
+                <h3 className="font-semibold">{t('Prêts à envoyer')}</h3>
                 <ul className="list-disc pl-5 text-sm break-words">
                   {[...bilan.prepares, ...bilan.dejaPrets].map((slug) => (
                     <li key={slug}>
                       <Donnee>{noms.get(slug) ?? slug}</Donnee> : <Donnee>{slug}.zip</Donnee>
-                      {bilan.dejaPrets.includes(slug) && ' (déjà préparé)'}
+                      {bilan.dejaPrets.includes(slug) && t(' (déjà préparé)')}
                     </li>
                   ))}
                 </ul>
                 <p className="mt-1 text-sm break-words text-doux">
-                  Dans le dossier <Donnee>{dossier}</Donnee>
+                  {t('Dans le dossier')}{' '}<Donnee>{dossier}</Donnee>
                 </p>
               </div>
             )}
             {bilan.refus.length > 0 && (
               <div>
-                <h3 className="font-semibold">Non préparés</h3>
+                <h3 className="font-semibold">{t('Non préparés')}</h3>
                 <ul className="list-disc pl-5 text-sm break-words">
                   {bilan.refus.map((r) => (
                     <li key={r.slug}>
@@ -282,8 +283,8 @@ function PreparerSkills({ onChange }: { onChange: () => void }) {
             )}
             {bilan.aConfirmer.length > 0 && (
               <div className="flex flex-col gap-2">
-                <h3 className="font-semibold">Demandent votre accord</h3>
-                <p className="text-sm text-doux">L’analyse de sécurité a relevé des points à lire avant de préparer ces skills.</p>
+                <h3 className="font-semibold">{t('Demandent votre accord')}</h3>
+                <p className="text-sm text-doux">{t('L’analyse de sécurité a relevé des points à lire avant de préparer ces skills.')}</p>
                 {bilan.aConfirmer.map((a) => (
                   <div key={a.slug} className="flex flex-col gap-1">
                     <ul className="list-disc pl-5 text-sm break-words">
@@ -297,7 +298,7 @@ function PreparerSkills({ onChange }: { onChange: () => void }) {
                       onChange={(c) => setConfirmes((l) => (c ? [...l, a.slug] : l.filter((x) => x !== a.slug)))}
                       titre={
                         <>
-                          Préparer <Donnee>{a.name}</Donnee> malgré ces points
+                          {t('Préparer')}{' '}<Donnee>{a.name}</Donnee>{' '}{t('malgré ces points')}
                         </>
                       }
                     />
@@ -307,7 +308,7 @@ function PreparerSkills({ onChange }: { onChange: () => void }) {
             )}
             {[...bilan.prepares, ...bilan.dejaPrets].length > 0 && (
               <div>
-                <h3 className="font-semibold">Pour les envoyer</h3>
+                <h3 className="font-semibold">{t('Pour les envoyer')}</h3>
                 <ol className="list-decimal pl-5 text-sm">
                   {ENVOYER.map((e) => (
                     <li key={e}>{e}</li>
@@ -319,18 +320,18 @@ function PreparerSkills({ onChange }: { onChange: () => void }) {
         ) : (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-doux">
-              L’application Claude reçoit un skill sous forme d’un fichier ZIP que vous lui envoyez vous-même. Chaque skill est analysé, puis son fichier est écrit dans le dossier que vous choisissez.
+              {t('L’application Claude reçoit un skill sous forme d’un fichier ZIP que vous lui envoyez vous-même. Chaque skill est analysé, puis son fichier est écrit dans le dossier que vous choisissez.')}
             </p>
             {catalogue.erreur && <Alerte ton="erreur">{catalogue.erreur}</Alerte>}
             {!catalogue.donnees ? (
-              <Chargement texte="Lecture des skills…" />
+              <Chargement texte={t('Lecture des skills…')} />
             ) : (
               <>
                 {(projets.donnees ?? []).length > 0 && (
-                  <Champ libelle="Cocher ceux d’un projet">
+                  <Champ libelle={t('Cocher ceux d’un projet')}>
                     {(c) => (
                       <select {...c} className="champ max-w-md" value="" onChange={(e) => e.target.value && ceuxDuProjet(e.target.value)}>
-                        <option value="">Choisir un projet…</option>
+                        <option value="">{t('Choisir un projet…')}</option>
                         {(projets.donnees ?? []).map((p) => (
                           <option key={p.projet.id} value={p.projet.id}>
                             {p.projet.nom}
@@ -340,20 +341,20 @@ function PreparerSkills({ onChange }: { onChange: () => void }) {
                     )}
                   </Champ>
                 )}
-                <Champ libelle="Chercher un skill" aide={`Jusqu’à ${MAX_SKILLS} skills à la fois. ${pluriel(coches.length, 'coché', 'cochés')}.`}>
+                <Champ libelle={t('Chercher un skill')} aide={t('Jusqu’à {0} skills à la fois. {1}.', MAX_SKILLS, pluriel(coches.length, t('coché'), t('cochés')))}>
                   {(c) => <input {...c} className="champ" value={recherche} onChange={(e) => setRecherche(e.target.value)} />}
                 </Champ>
                 <fieldset className="flex max-h-64 flex-col gap-2 overflow-y-auto">
-                  <legend className="sr-only">Skills</legend>
+                  <legend className="sr-only">{t('Skills')}</legend>
                   {visibles.map((k) => (
                     <CaseCarte key={k.slug} type="checkbox" checked={coches.includes(k.slug)} onChange={(c) => basculer(k.slug, c)} titre={<Donnee>{k.name}</Donnee>} description={k.description} />
                   ))}
-                  {visibles.length === 0 && <p className="text-doux">Aucun skill ne correspond.</p>}
+                  {visibles.length === 0 && <p className="text-doux">{t('Aucun skill ne correspond.')}</p>}
                 </fieldset>
                 <div className="flex flex-wrap items-center gap-3">
                   <Btn onClick={() => void choisirDossier()}>
                     <FolderOpen size={15} aria-hidden="true" />
-                    {dossier ? 'Changer de dossier' : 'Choisir le dossier des fichiers…'}
+                    {dossier ? t('Changer de dossier') : t('Choisir le dossier des fichiers…')}
                   </Btn>
                   {dossier && (
                     <span className="min-w-0 text-sm break-words text-doux">
@@ -380,17 +381,17 @@ function LigneArchive({ a, onChange }: { a: ArchivePreparee; onChange: () => voi
   const occupe = occupeCle !== null
   const agir = (tache: () => Promise<unknown>) => geste(a.id, async () => void (await tache()))
   return (
-    <Ligne nom={<Donnee>{a.nom}</Donnee>} detail={<>Préparé le {dateCourte(a.le)} : <Donnee>{a.fichier}</Donnee></>}>
-      {a.present ? <Pastille ton="info">Fichier présent</Pastille> : <Pastille>Fichier absent</Pastille>}
+    <Ligne nom={<Donnee>{a.nom}</Donnee>} detail={<>{t('Préparé le {0} :', dateCourte(a.le))}{' '}<Donnee>{a.fichier}</Donnee></>}>
+      {a.present ? <Pastille ton="info">{t('Fichier présent')}</Pastille> : <Pastille>{t('Fichier absent')}</Pastille>}
       {a.present && (
-        <Btn petit occupe={occupe} onClick={() => void agir(() => appeler('application.ouvrirDossier', { id: a.id }))} aria-label={`Ouvrir le dossier : ${a.nom}`}>
+        <Btn petit occupe={occupe} onClick={() => void agir(() => appeler('application.ouvrirDossier', { id: a.id }))} aria-label={t('Ouvrir le dossier : {0}', a.nom)}>
           <FolderOpen size={15} aria-hidden="true" />
-          Ouvrir le dossier
+          {t('Ouvrir le dossier')}
         </Btn>
       )}
-      <Btn petit occupe={occupe} onClick={() => void agir(() => appeler('changements.defaire', { id: a.id }))} aria-label={`Supprimer le fichier préparé : ${a.nom}`}>
+      <Btn petit occupe={occupe} onClick={() => void agir(() => appeler('changements.defaire', { id: a.id }))} aria-label={t('Supprimer le fichier préparé : {0}', a.nom)}>
         <Undo2 size={15} aria-hidden="true" />
-        Supprimer le fichier
+        {t('Supprimer le fichier')}
       </Btn>
     </Ligne>
   )
@@ -409,20 +410,20 @@ export function RubriquesApplication({ v, onChange }: { v: InventaireVue; onChan
   const retirer = (nom: string, id: string) =>
     agir(nom, async () => {
       const bilan = await appeler('changements.defaire', { id })
-      return bilan.laisses[0]?.raison ?? `Connexion retirée. ${REDEMARRAGE}`
+      return bilan.laisses[0]?.raison ?? t('Connexion retirée. {0}', REDEMARRAGE)
     })
 
   return (
     <>
       {v.application.presente && (
         <Rubrique
-          titre="Application Claude (discussion)"
+          titre={t('Application Claude (discussion)')}
           nombre={v.application.connexions.length}
-          aide="Les connexions réglées pour la discussion dans l’application Claude. Elle ne les relit qu’à son démarrage."
+          aide={t('Les connexions réglées pour la discussion dans l’application Claude. Elle ne les relit qu’à son démarrage.')}
           pied={
             d && (
               <>
-                {d.ouverte === true && <Alerte ton="attention">L’application Claude est ouverte : fermez-la complètement avant d’ajouter ou de retirer une connexion.</Alerte>}
+                {d.ouverte === true && <Alerte ton="attention">{t('L’application Claude est ouverte : fermez-la complètement avant d’ajouter ou de retirer une connexion.')}</Alerte>}
                 <AjouterConnexionLocale serveurs={d.serveurs} ouverte={d.ouverte} onChange={recharger} />
               </>
             )
@@ -432,11 +433,11 @@ export function RubriquesApplication({ v, onChange }: { v: InventaireVue; onChan
             const ajout = d?.serveurs.find((s) => s.id === c.nom && s.changementId !== null)
             return (
               <Ligne key={c.nom} nom={<Donnee>{c.nom}</Donnee>} detail={<Donnee>{c.cible}</Donnee>}>
-                {c.cleEnClair && <Pastille ton="attention">Clé écrite en clair</Pastille>}
-                {ajout && <Pastille ton="info">Ajoutée par SkillManagement</Pastille>}
+                {c.cleEnClair && <Pastille ton="attention">{t('Clé écrite en clair')}</Pastille>}
+                {ajout && <Pastille ton="info">{t('Ajoutée par SkillManagement')}</Pastille>}
                 {ajout && (
-                  <Btn petit occupe={occupe === c.nom} onClick={() => void retirer(c.nom, ajout.changementId!)} aria-label={`Retirer la connexion de l’application Claude : ${c.nom}`}>
-                    Retirer
+                  <Btn petit occupe={occupe === c.nom} onClick={() => void retirer(c.nom, ajout.changementId!)} aria-label={t('Retirer la connexion de l’application Claude : {0}', c.nom)}>
+                    {t('Retirer')}
                   </Btn>
                 )}
               </Ligne>
@@ -446,18 +447,18 @@ export function RubriquesApplication({ v, onChange }: { v: InventaireVue; onChan
       )}
 
       <Rubrique
-        titre="Skills pour la discussion (fichiers ZIP)"
+        titre={t('Skills pour la discussion (fichiers ZIP)')}
         nombre={d?.archives.length ?? 0}
-        aide="L’application Claude n’accepte un skill que sous forme d’un fichier ZIP envoyé par vous. SkillManagement prépare ces fichiers ; il ne peut ni voir ce que vous y avez envoyé, ni le retirer."
+        aide={t('L’application Claude n’accepte un skill que sous forme d’un fichier ZIP envoyé par vous. SkillManagement prépare ces fichiers ; il ne peut ni voir ce que vous y avez envoyé, ni le retirer.')}
         pied={
           <>
             <PreparerSkills onChange={recharger} />
             <details className="text-sm">
-              <summary className="cursor-pointer font-semibold">Comment retirer un skill envoyé à l’application Claude</summary>
+              <summary className="cursor-pointer font-semibold">{t('Comment retirer un skill envoyé à l’application Claude')}</summary>
               <p className="mt-1">{RETIRER}</p>
               {d && d.archives.length > 0 && (
                 <p className="mt-1">
-                  Fichiers préparés ici, à retirer ainsi si vous les avez envoyés : {d.archives.map((a) => a.nom).join(', ')}.
+                  {t('Fichiers préparés ici, à retirer ainsi si vous les avez envoyés : {0}.', d.archives.map((a) => a.nom).join(', '))}
                 </p>
               )}
             </details>

@@ -10,52 +10,53 @@ import { AjouterConnexion, SuiteVerification, VERIFICATIONS } from './Connexions
 import { AjouterOutil, RetirerOutil } from './Outils'
 import { Ligne, Rubrique } from './Rubrique'
 import { AjouterExtension, DialogueOu, JournalChangements, PRISE_EN_COMPTE, type Ou } from './Changements'
+import { t } from '../i18n'
 
 type Portee = InventaireVue['skills'][number]['portee']
 
-const PORTEES: Record<Portee, string> = { partout: 'Tous vos projets', equipe: 'Ce dossier, partagé', ici: 'Ce dossier, vous seul', compte: 'Votre compte claude.ai' }
+const PORTEES: Record<Portee, string> = { partout: t('Tous vos projets'), equipe: t('Ce dossier, partagé'), ici: t('Ce dossier, vous seul'), compte: t('Votre compte claude.ai') }
 const SOMMEILS: Record<InventaireVue['skills'][number]['sommeil'], string | null> = {
   actif: null,
-  'nom-seul': 'En retrait : seul son nom est lu',
-  'sur-demande': 'Seulement à votre demande',
-  eteint: 'Désactivé'
+  'nom-seul': t('En retrait : seul son nom est lu'),
+  'sur-demande': t('Seulement à votre demande'),
+  eteint: t('Désactivé')
 }
 const ETATS: Record<InventaireVue['connexions'][number]['etat'], { libelle: string; ton: 'ok' | 'attention' | 'neutre' }> = {
-  active: { libelle: 'Activée', ton: 'ok' },
-  'en-sommeil': { libelle: 'En sommeil dans ce dossier', ton: 'neutre' },
-  'a-approuver': { libelle: 'En attente de votre accord', ton: 'attention' },
-  refusee: { libelle: 'Refusée', ton: 'neutre' }
+  active: { libelle: t('Activée'), ton: 'ok' },
+  'en-sommeil': { libelle: t('En sommeil dans ce dossier'), ton: 'neutre' },
+  'a-approuver': { libelle: t('En attente de votre accord'), ton: 'attention' },
+  refusee: { libelle: t('Refusée'), ton: 'neutre' }
 }
 const OUTILS: Record<string, string> = {
-  git: 'Suivi des versions',
+  git: t('Suivi des versions'),
   gh: 'GitHub',
-  node: 'Exécution de programmes JavaScript',
-  npm: 'Installation de programmes JavaScript',
-  python: 'Exécution de programmes Python',
-  uv: 'Installation de programmes Python',
-  winget: 'Installation de logiciels Windows',
-  jq: 'Tri de fichiers de données',
-  rg: 'Recherche dans les fichiers',
-  pandoc: 'Conversion de documents',
-  vercel: 'Mise en ligne de sites',
-  netlify: 'Mise en ligne de sites',
-  docker: 'Conteneurs',
-  skillspector: 'Analyse approfondie de skills'
+  node: t('Exécution de programmes JavaScript'),
+  npm: t('Installation de programmes JavaScript'),
+  python: t('Exécution de programmes Python'),
+  uv: t('Installation de programmes Python'),
+  winget: t('Installation de logiciels Windows'),
+  jq: t('Tri de fichiers de données'),
+  rg: t('Recherche dans les fichiers'),
+  pandoc: t('Conversion de documents'),
+  vercel: t('Mise en ligne de sites'),
+  netlify: t('Mise en ligne de sites'),
+  docker: t('Conteneurs'),
+  skillspector: t('Analyse approfondie de skills')
 }
 
 function phrase(a: InventaireVue['attention'][number]): ReactNode {
   const nom = <Donnee>{a.nom}</Donnee>
   switch (a.sujet) {
     case 'sans-demande':
-      return 'Votre assistant agit sans vous demander la permission. Gardez les demandes tant que vous découvrez l’outil.'
+      return t('Votre assistant agit sans vous demander la permission. Gardez les demandes tant que vous découvrez l’outil.')
     case 'cle-en-clair':
-      return <>La connexion « {nom} » contient une clé écrite en clair dans un fichier de votre ordinateur.</>
+      return <>{t('La connexion « {0} » contient une clé écrite en clair dans un fichier de votre ordinateur.', nom)}</>
     case 'skill-masque':
-      return <>Deux skills s’appellent « {nom} » : celui de tous vos projets remplace celui de ce dossier.</>
+      return <>{t('Deux skills s’appellent « {0} » : celui de tous vos projets remplace celui de ce dossier.', nom)}</>
     case 'consigne-longue':
       return (
         <>
-          « {nom} » compte {a.lignes} lignes. Au-delà de 200, l’assistant suit moins bien les consignes et chaque échange pèse plus lourd.
+          {t('« {0} » compte {1} lignes. Au-delà de 200, l’assistant suit moins bien les consignes et chaque échange pèse plus lourd.', nom, a.lignes)}
         </>
       )
   }
@@ -87,7 +88,7 @@ function RubriqueConnexions({ v, dossier, ajouts, onChange }: { v: InventaireVue
     setOccupe(`r-${cle(c)}`)
     try {
       const bilan = await appeler('changements.defaire', { id })
-      toast(bilan.laisses[0]?.raison ?? `Connexion retirée. ${PRISE_EN_COMPTE}`)
+      toast(bilan.laisses[0]?.raison ?? t('Connexion retirée. {0}', PRISE_EN_COMPTE))
       setVerifiees((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== cle(c))))
     } catch (e) {
       toast(messageErreur(e))
@@ -99,9 +100,9 @@ function RubriqueConnexions({ v, dossier, ajouts, onChange }: { v: InventaireVue
 
   return (
     <Rubrique
-      titre="Connexions à des services"
+      titre={t('Connexions à des services')}
       nombre={v.connexions.length}
-      aide="Elles permettent à l’assistant d’agir dans d’autres outils. « Vérifier » démarre la connexion pour voir si elle répond. Celles apportées par une extension sont comptées avec elle ; celles de votre compte claude.ai n’apparaissent pas ici."
+      aide={t('Elles permettent à l’assistant d’agir dans d’autres outils. « Vérifier » démarre la connexion pour voir si elle répond. Celles apportées par une extension sont comptées avec elle ; celles de votre compte claude.ai n’apparaissent pas ici.')}
       pied={v.claudeCode.length > 0 && <AjouterConnexion dossier={dossier} onChange={onChange} />}
     >
       {v.connexions.map((c) => {
@@ -113,24 +114,24 @@ function RubriqueConnexions({ v, dossier, ajouts, onChange }: { v: InventaireVue
             nom={<Donnee>{c.nom}</Donnee>}
             detail={
               <>
-                {c.genre === 'en-ligne' ? 'Service en ligne : ' : 'Programme de l’ordinateur : '}
+                {c.genre === 'en-ligne' ? t('Service en ligne : ') : t('Programme de l’ordinateur : ')}
                 <Donnee>{c.cible}</Donnee>
               </>
             }
             suite={etat && etat !== 'repond' && <SuiteVerification etat={etat} nom={c.nom} />}
           >
             <Pastille>{PORTEES[c.portee]}</Pastille>
-            {c.remplacee ? <Pastille>Remplacée dans ce dossier</Pastille> : <Pastille ton={ETATS[c.etat].ton}>{ETATS[c.etat].libelle}</Pastille>}
+            {c.remplacee ? <Pastille>{t('Remplacée dans ce dossier')}</Pastille> : <Pastille ton={ETATS[c.etat].ton}>{ETATS[c.etat].libelle}</Pastille>}
             {etat && <Pastille ton={VERIFICATIONS[etat].ton}>{VERIFICATIONS[etat].libelle}</Pastille>}
-            {ajout && <Pastille ton="info">Ajoutée par SkillManagement</Pastille>}
+            {ajout && <Pastille ton="info">{t('Ajoutée par SkillManagement')}</Pastille>}
             {!c.remplacee && c.etat === 'active' && v.claudeCode.length > 0 && (
-              <Btn petit occupe={occupe === `v-${cle(c)}`} onClick={() => void verifier(c)} aria-label={`Vérifier : ${c.nom}`}>
-                Vérifier
+              <Btn petit occupe={occupe === `v-${cle(c)}`} onClick={() => void verifier(c)} aria-label={t('Vérifier : {0}', c.nom)}>
+                {t('Vérifier')}
               </Btn>
             )}
             {ajout && (
-              <Btn petit occupe={occupe === `r-${cle(c)}`} onClick={() => void retirer(c, ajout.id)} aria-label={`Retirer la connexion : ${c.nom}`}>
-                Retirer
+              <Btn petit occupe={occupe === `r-${cle(c)}`} onClick={() => void retirer(c, ajout.id)} aria-label={t('Retirer la connexion : {0}', c.nom)}>
+                {t('Retirer')}
               </Btn>
             )}
           </Ligne>
@@ -150,7 +151,7 @@ function RubriqueOutils({ v, ajouts, onChange }: { v: InventaireVue; ajouts: Cha
     setOccupe(nom)
     try {
       const bilan = await appeler('changements.defaire', { id })
-      toast(bilan.laisses[0]?.raison ?? 'Outil retiré.')
+      toast(bilan.laisses[0]?.raison ?? t('Outil retiré.'))
     } catch (e) {
       toast(messageErreur(e))
     } finally {
@@ -160,15 +161,15 @@ function RubriqueOutils({ v, ajouts, onChange }: { v: InventaireVue; ajouts: Cha
   }
 
   return (
-    <Rubrique titre="Outils de l’ordinateur" nombre={presents.length} aide="Ceux que l’application sait reconnaître, parmi les plus courants avec un assistant." pied={<AjouterOutil onChange={onChange} />}>
+    <Rubrique titre={t('Outils de l’ordinateur')} nombre={presents.length} aide={t('Ceux que l’application sait reconnaître, parmi les plus courants avec un assistant.')} pied={<AjouterOutil onChange={onChange} />}>
       {presents.map((o) => {
         const ajout = ajouts.find((a) => a.nature === 'outil' && a.etat === 'fait' && a.nom === o.nom)
         return (
           <Ligne key={o.nom} nom={<Donnee>{o.nom}</Donnee>} detail={OUTILS[o.nom]}>
             {ajout && (
               <>
-                <Pastille ton="info">Ajouté par SkillManagement</Pastille>
-                <RetirerOutil nom={o.nom} libelle={`Retirer l’outil : ${o.nom}`} occupe={occupe === o.nom} onConfirmer={() => void retirer(o.nom, ajout.id)} />
+                <Pastille ton="info">{t('Ajouté par SkillManagement')}</Pastille>
+                <RetirerOutil nom={o.nom} libelle={t('Retirer l’outil : {0}', o.nom)} occupe={occupe === o.nom} onConfirmer={() => void retirer(o.nom, ajout.id)} />
               </>
             )}
           </Ligne>
@@ -187,7 +188,7 @@ function useGestes(dossier: DossierInventaire, onChange: () => void) {
   const { occupe, agir: geste } = useGeste(onChange)
   const [aSituer, setASituer] = useState<Demande | null>(null)
 
-  const agir = (cle: string, action: () => Promise<{ message: string | null }>) => geste(cle, async () => (await action()).message ?? `C’est fait. ${PRISE_EN_COMPTE}`)
+  const agir = (cle: string, action: () => Promise<{ message: string | null }>) => geste(cle, async () => (await action()).message ?? t('C’est fait. {0}', PRISE_EN_COMPTE))
 
   const endormir = (skill: Skill, ou: Ou) => void agir(`skill-${skill.nom}`, () => appeler('changements.skill', { dossier, nom: skill.nom, action: 'sommeil', ou }))
   const desactiver = (x: Extension, ou: Ou) => void agir(`ext-${x.nom}@${x.marche}`, () => appeler('changements.extension', { dossier, id: `${x.nom}@${x.marche}`, action: 'desactiver', ou }))
@@ -220,18 +221,18 @@ function useGestes(dossier: DossierInventaire, onChange: () => void) {
 /** Une rubrique repliable : dépliée tant que la liste reste courte. */
 function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: DossierInventaire; ajouts: ChangementVue[]; onChange: () => void }) {
   const gestes = useGestes(dossier, onChange)
-  const origines = { commande: 'en terminal', application: 'dans l’application Claude' }
+  const origines = { commande: 'en terminal', application: t('dans l’application Claude') }
   return (
     <div className="flex flex-col gap-4">
       {v.claudeCode.length === 0 ? (
-        <Alerte ton="attention">Claude Code n’a pas été trouvé sur cet ordinateur.</Alerte>
+        <Alerte ton="attention">{t('Claude Code n’a pas été trouvé sur cet ordinateur.')}</Alerte>
       ) : (
         <p>
-          Claude Code :{' '}
+          {t('Claude Code :')}{' '}
           {v.claudeCode.map((c, i) => (
             <span key={c.origine}>
-              {i > 0 && ' et '}
-              version <Donnee>{c.version ?? 'inconnue'}</Donnee> {origines[c.origine]}
+              {i > 0 && t(' et ')}
+              {t('version')}{' '}<Donnee>{c.version ?? t('inconnue')}</Donnee> {origines[c.origine]}
             </span>
           ))}
           .
@@ -240,7 +241,7 @@ function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: D
 
       {v.illisibles.length > 0 && (
         <Alerte ton="attention">
-          <p className="font-semibold">Certains fichiers n’ont pas pu être lus : leur contenu manque ci-dessous.</p>
+          <p className="font-semibold">{t('Certains fichiers n’ont pas pu être lus : leur contenu manque ci-dessous.')}</p>
           <ul>
             {v.illisibles.map((f) => (
               <li key={f}>
@@ -252,9 +253,9 @@ function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: D
       )}
 
       <section aria-labelledby="titre-attention" className="carte flex flex-col gap-2">
-        <h2 id="titre-attention">Points d’attention</h2>
+        <h2 id="titre-attention">{t('Points d’attention')}</h2>
         {v.attention.length === 0 ? (
-          <p>Aucun dans ce que l’application a pu lire.</p>
+          <p>{t('Aucun dans ce que l’application a pu lire.')}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {v.attention.map((a, i) => (
@@ -266,21 +267,21 @@ function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: D
         )}
       </section>
 
-      <Rubrique titre="Skills" nombre={v.skills.length} aide="Des savoir-faire que l’assistant charge quand il en a besoin. En sommeil, un skill ne lui est plus proposé, mais vous pouvez toujours le lancer. Ceux qu’apporte une extension sont comptés avec elle.">
+      <Rubrique titre={t('Skills')} nombre={v.skills.length} aide={t('Des savoir-faire que l’assistant charge quand il en a besoin. En sommeil, un skill ne lui est plus proposé, mais vous pouvez toujours le lancer. Ceux qu’apporte une extension sont comptés avec elle.')}>
         {v.skills.map((s) => (
           <Ligne key={`${s.portee}-${s.nom}`} nom={<Donnee>{s.nom}</Donnee>} detail={s.description && <Donnee>{s.description}</Donnee>}>
             <Pastille>{PORTEES[s.portee]}</Pastille>
-            {s.pose && <Pastille ton="info">Installé par SkillManagement</Pastille>}
-            {s.masque && <Pastille ton="attention">Remplacé par un autre</Pastille>}
+            {s.pose && <Pastille ton="info">{t('Installé par SkillManagement')}</Pastille>}
+            {s.masque && <Pastille ton="attention">{t('Remplacé par un autre')}</Pastille>}
             {SOMMEILS[s.sommeil] && <Pastille>{SOMMEILS[s.sommeil]}</Pastille>}
             {s.portee !== 'compte' && s.sommeil === 'actif' && (
-              <Btn petit occupe={gestes.occupe === `skill-${s.nom}`} onClick={() => gestes.endormir(s)} aria-label={`Mettre en sommeil : ${s.nom}`}>
-                Mettre en sommeil
+              <Btn petit occupe={gestes.occupe === `skill-${s.nom}`} onClick={() => gestes.endormir(s)} aria-label={t('Mettre en sommeil : {0}', s.nom)}>
+                {t('Mettre en sommeil')}
               </Btn>
             )}
             {s.portee !== 'compte' && s.sommeilRegle && (
-              <Btn petit occupe={gestes.occupe === `skill-${s.nom}`} onClick={() => gestes.reveiller(s)} aria-label={`Réveiller : ${s.nom}`}>
-                Réveiller
+              <Btn petit occupe={gestes.occupe === `skill-${s.nom}`} onClick={() => gestes.reveiller(s)} aria-label={t('Réveiller : {0}', s.nom)}>
+                {t('Réveiller')}
               </Btn>
             )}
           </Ligne>
@@ -288,27 +289,27 @@ function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: D
       </Rubrique>
 
       <Rubrique
-        titre="Extensions"
+        titre={t('Extensions')}
         nombre={v.extensions.length}
-        aide={`Des ensembles prêts à l’emploi : skills, connexions et automatismes.${v.extensionsPartielles ? ' Liste partielle : les extensions de votre compte claude.ai n’ont pas pu être lues.' : ''}`}
+        aide={t('Des ensembles prêts à l’emploi : skills, connexions et automatismes.{0}', v.extensionsPartielles ? t(' Liste partielle : les extensions de votre compte claude.ai n’ont pas pu être lues.') : '')}
         pied={v.claudeCode.length > 0 && <AjouterExtension dossier={dossier} onChange={onChange} />}
       >
         {v.extensions.map((e) => (
           <Ligne
             key={`${e.nom}@${e.marche}`}
             nom={<Donnee>{e.nom}</Donnee>}
-            detail={[e.marche === 'builtin' ? 'Fournie avec Claude Code' : null, e.skills > 0 ? pluriel(e.skills, 'skill', 'skills') : null, e.connexions > 0 ? pluriel(e.connexions, 'connexion', 'connexions') : null].filter(Boolean).join(', ')}
+            detail={[e.marche === 'builtin' ? t('Fournie avec Claude Code') : null, e.skills > 0 ? pluriel(e.skills, 'skill', 'skills') : null, e.connexions > 0 ? pluriel(e.connexions, 'connexion', 'connexions') : null].filter(Boolean).join(', ')}
           >
             <Pastille>{PORTEES[e.portee]}</Pastille>
-            <Pastille ton={e.active ? 'ok' : 'neutre'}>{e.active ? 'Activée' : 'Désactivée'}</Pastille>
+            <Pastille ton={e.active ? 'ok' : 'neutre'}>{e.active ? t('Activée') : t('Désactivée')}</Pastille>
             {e.portee !== 'compte' && e.marche !== 'builtin' && (
               <Btn
                 petit
                 occupe={gestes.occupe === `ext-${e.nom}@${e.marche}`}
                 onClick={() => (e.active ? gestes.desactiver(e) : gestes.reactiver(e))}
-                aria-label={`${e.active ? 'Désactiver' : 'Réactiver'} : ${e.nom}`}
+                aria-label={`${e.active ? t('Désactiver') : t('Réactiver')} : ${e.nom}`}
               >
-                {e.active ? 'Désactiver' : 'Réactiver'}
+                {e.active ? t('Désactiver') : t('Réactiver')}
               </Btn>
             )}
           </Ligne>
@@ -317,7 +318,7 @@ function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: D
 
       <RubriqueConnexions v={v} dossier={dossier} ajouts={ajouts} onChange={onChange} />
 
-      <Rubrique titre="Consignes" nombre={v.consignes.length} aide="Des textes que l’assistant relit à chaque session.">
+      <Rubrique titre={t('Consignes')} nombre={v.consignes.length} aide={t('Des textes que l’assistant relit à chaque session.')}>
         {v.consignes.map((c) => (
           <Ligne key={`${c.portee}-${c.chemin}`} nom={<Donnee>{c.chemin}</Donnee>} detail={pluriel(c.lignes, 'ligne', 'lignes')}>
             <Pastille>{PORTEES[c.portee]}</Pastille>
@@ -325,7 +326,7 @@ function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: D
         ))}
       </Rubrique>
 
-      <Rubrique titre="Protections" nombre={v.protections.length} aide={`Ce que l’assistant n’a pas le droit de faire. Actions autorisées d’avance : ${v.autorisations}.`}>
+      <Rubrique titre={t('Protections')} nombre={v.protections.length} aide={t('Ce que l’assistant n’a pas le droit de faire. Actions autorisées d’avance : {0}.', v.autorisations)}>
         {v.protections.map((p, i) => (
           <Ligne key={i} nom={<Donnee>{p.regle}</Donnee>}>
             <Pastille>{PORTEES[p.portee]}</Pastille>
@@ -334,9 +335,9 @@ function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: D
       </Rubrique>
 
       <Rubrique
-        titre="Automatismes"
+        titre={t('Automatismes')}
         nombre={v.automatismes.reduce((n, a) => n + a.nombre, 0)}
-        aide={`Des programmes lancés tout seuls à certains moments. Ceux qu’apporte une extension ne sont pas détaillés ici.${v.barreEtat ? ' Une barre d’état personnalisée est aussi réglée (visible en terminal seulement).' : ''}`}
+        aide={t('Des programmes lancés tout seuls à certains moments. Ceux qu’apporte une extension ne sont pas détaillés ici.{0}', v.barreEtat ? t(' Une barre d’état personnalisée est aussi réglée (visible en terminal seulement).') : '')}
       >
         {v.automatismes.map((a) => (
           <Ligne key={`${a.portee}-${a.evenement}`} nom={<Donnee>{a.evenement}</Donnee>} detail={pluriel(a.nombre, 'programme', 'programmes')}>
@@ -351,8 +352,8 @@ function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: D
 
       <DialogueOu
         key={gestes.aSituer ? 'ouvert' : 'ferme'}
-        titre={gestes.aSituer === null ? null : gestes.aSituer.genre === 'skill' ? 'Mettre en sommeil' : 'Désactiver l’extension'}
-        verbe={gestes.aSituer?.genre === 'extension' ? 'Désactiver' : 'Mettre en sommeil'}
+        titre={gestes.aSituer === null ? null : gestes.aSituer.genre === 'skill' ? 'Mettre en sommeil' : t('Désactiver l’extension')}
+        verbe={gestes.aSituer?.genre === 'extension' ? t('Désactiver') : 'Mettre en sommeil'}
         onChoisir={gestes.repondre}
         onFermer={gestes.fermer}
       />
@@ -391,12 +392,12 @@ export function EtatDesLieux() {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1>État des lieux</h1>
-        <p className="text-doux">Ce qui est installé pour votre assistant. Rien ne change sans votre demande, et ce que l’application change ici peut être défait.</p>
+        <h1>{t('État des lieux')}</h1>
+        <p className="text-doux">{t('Ce qui est installé pour votre assistant. Rien ne change sans votre demande, et ce que l’application change ici peut être défait.')}</p>
       </header>
 
       <div className="flex flex-wrap items-end gap-3">
-        <Champ libelle="Dossier examiné">
+        <Champ libelle={t('Dossier examiné')}>
           {(c) => (
             <select
               {...c}
@@ -404,8 +405,8 @@ export function EtatDesLieux() {
               value={valeur}
               onChange={(e) => setDossier(e.target.value === 'aucun' || e.target.value === 'choisi' ? e.target.value : { projetId: e.target.value })}
             >
-              <option value="aucun">Aucun : seulement ce qui vaut pour tous vos projets</option>
-              {choisi && <option value="choisi">Le dossier que vous avez choisi</option>}
+              <option value="aucun">{t('Aucun : seulement ce qui vaut pour tous vos projets')}</option>
+              {choisi && <option value="choisi">{t('Le dossier que vous avez choisi')}</option>}
               {avecDossier.map((p) => (
                 <option key={p.projet.id} value={p.projet.id}>
                   {p.projet.nom}
@@ -414,9 +415,9 @@ export function EtatDesLieux() {
             </select>
           )}
         </Champ>
-        <Btn onClick={() => void choisirDossier()}>Choisir un dossier…</Btn>
+        <Btn onClick={() => void choisirDossier()}>{t('Choisir un dossier…')}</Btn>
         <Btn ton="discret" onClick={relire}>
-          Relire
+          {t('Relire')}
         </Btn>
       </div>
 
@@ -429,11 +430,11 @@ export function EtatDesLieux() {
       <p role="status" className="text-sm text-doux">
         {releve.donnees && !releve.chargement ? (
           <>
-            Relevé du {dateCourte(releve.donnees.luLe)}
+            {t('Relevé du {0}', dateCourte(releve.donnees.luLe))}
             {releve.donnees.dossier && (
               <>
                 {' '}
-                pour <Donnee>{releve.donnees.dossier}</Donnee>
+                {t('pour')}{' '}<Donnee>{releve.donnees.dossier}</Donnee>
               </>
             )}
             .
@@ -445,7 +446,7 @@ export function EtatDesLieux() {
 
       {changements.donnees && <JournalChangements liste={changements.donnees} onChange={relire} />}
 
-      {releve.chargement ? <Chargement texte="Lecture en cours…" /> : releve.donnees && !releve.erreur && <Releve v={releve.donnees} dossier={dossier} ajouts={changements.donnees ?? []} onChange={relire} />}
+      {releve.chargement ? <Chargement texte={t('Lecture en cours…')} /> : releve.donnees && !releve.erreur && <Releve v={releve.donnees} dossier={dossier} ajouts={changements.donnees ?? []} onChange={relire} />}
     </div>
   )
 }

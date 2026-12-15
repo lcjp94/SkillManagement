@@ -10,7 +10,8 @@ import type { Dialogues } from './services/contexte'
 // une application non empaquetée, donc jamais dans la version installée par la personne.
 const crochet = (nom: string): string | undefined => (app.isPackaged ? undefined : process.env[nom])
 
-export function creerDialogues(): Dialogues {
+/** `dire` rend un texte dans la langue de l'interface (les titres des fenêtres natives en font partie). */
+export function creerDialogues(dire: (fr: string) => string = (fr) => fr): Dialogues {
   const fenetre = (): BrowserWindow | undefined => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
   // SKILLMANAGEMENT_TEST_DOSSIERS : liste de dossiers séparés par « | », consommés un par appel
   const dossiersDeTest = crochet('SKILLMANAGEMENT_TEST_DOSSIERS')?.split('|').filter(Boolean)
@@ -18,7 +19,7 @@ export function creerDialogues(): Dialogues {
   return {
     async choisirDossier() {
       if (dossiersDeTest) return dossiersDeTest.shift() ?? null
-      const options = { title: 'Choisir le dossier du projet', properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
+      const options = { title: dire('Choisir le dossier du projet'), properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
       const w = fenetre()
       const r = w ? await dialog.showOpenDialog(w, options) : await dialog.showOpenDialog(options)
       return r.canceled ? null : (r.filePaths[0] ?? null)
@@ -30,7 +31,7 @@ export function creerDialogues(): Dialogues {
     async lireFichierProjet() {
       let chemin = crochet('SKILLMANAGEMENT_TEST_IMPORT')
       if (!chemin) {
-        const options = { title: 'Importer un projet', filters: [{ name: 'Projet SkillManagement', extensions: ['json'] }], properties: ['openFile' as const] }
+        const options = { title: dire('Importer un projet'), filters: [{ name: dire('Projet SkillManagement'), extensions: ['json'] }], properties: ['openFile' as const] }
         const w = fenetre()
         const r = w ? await dialog.showOpenDialog(w, options) : await dialog.showOpenDialog(options)
         chemin = r.canceled ? undefined : r.filePaths[0]
@@ -43,7 +44,7 @@ export function creerDialogues(): Dialogues {
     async enregistrerFichierProjet(nomSuggere, contenu) {
       let chemin = crochet('SKILLMANAGEMENT_TEST_EXPORT')
       if (!chemin) {
-        const options = { title: 'Exporter le projet', defaultPath: join(app.getPath('documents'), nomSuggere), filters: [{ name: 'Projet SkillManagement', extensions: ['json'] }] }
+        const options = { title: dire('Exporter le projet'), defaultPath: join(app.getPath('documents'), nomSuggere), filters: [{ name: dire('Projet SkillManagement'), extensions: ['json'] }] }
         const w = fenetre()
         const r = w ? await dialog.showSaveDialog(w, options) : await dialog.showSaveDialog(options)
         chemin = r.canceled ? undefined : r.filePath

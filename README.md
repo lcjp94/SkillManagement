@@ -8,7 +8,7 @@
 
 **SkillManagement** est une application de bureau pour Windows qui aide une personne non technique à configurer Claude (l'application de discussion) et Claude Code : quels skills, connexions et outils installer pour son travail, au bon endroit, avec ce que cela coûte, et **de quoi tout retirer proprement**.
 
-L'interface est en français, sans compte, sans connexion et sans clé à saisir au démarrage. Rien n'est envoyé en ligne, sauf ce que la personne demande (recherche de skills sur GitHub, rédaction par une IA qu'elle a choisie).
+L'interface est en **français et en anglais** (la langue de Windows est suivie ; elle se change dans Réglages), sans compte, sans connexion et sans clé à saisir au démarrage. Rien n'est envoyé en ligne, sauf ce que la personne demande (recherche de skills sur GitHub, rédaction par une IA qu'elle a choisie).
 
 ### Ce qu'elle fait
 
@@ -68,7 +68,7 @@ MIT. Voir [`LICENSE`](LICENSE).
 
 **SkillManagement** is a Windows desktop app that helps non-technical people set up Claude (the chat app) and Claude Code: which skills, connections and tools to install for their work, in the right place, with what it costs, and **a clean way to remove everything**.
 
-The interface is in French. There is no account, no sign-in and no key to enter at startup. Nothing goes online except what the person asks for (searching GitHub for skills, drafting with an AI service they chose).
+The interface is in **French and English** (it follows the Windows language; change it in Settings). There is no account, no sign-in and no key to enter at startup. Nothing goes online except what the person asks for (searching GitHub for skills, drafting with an AI service they chose).
 
 ### What it does
 
@@ -101,6 +101,7 @@ The installer is **not code-signed**: Windows shows "Windows protected your PC".
 - The local connection and the ZIP files for the Claude app have **never been tried in the real Claude app** ([`docs/APPLICATION-CLAUDE.md`](docs/APPLICATION-CLAUDE.md)).
 - No AI service has been tried with a real key: addresses, models and responses follow their documentation, without a real test.
 - No automatic update is configured in the published build.
+- **English is partial**: the interface, messages, catalogue names and descriptions are translated, but the text of the 102 skills themselves, the files the app writes into your folders and the instructions sent to an AI service stay in French ([`docs/LANGUES.md`](docs/LANGUES.md), in French).
 
 ### Develop
 

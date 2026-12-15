@@ -5,12 +5,13 @@ import { appeler, messageErreur, useDonnees } from '../api'
 import { useGeste } from '../geste'
 import { aller, lien } from '../routes'
 import { Alerte, Btn, CaseCarte, Chargement, Dialogue, Donnee, Pastille, dateJour, pluriel, useNotifs } from '../ui'
+import { t } from '../i18n'
 
 function EtatPastille({ carte }: { carte: ProjetCarte }) {
   const { etat } = carte
-  if (etat.type === 'jamais') return <Pastille>Jamais appliqué</Pastille>
-  if (etat.type === 'a-jour') return <Pastille ton="ok">À jour</Pastille>
-  return <Pastille ton="attention">{etat.nombre} à installer</Pastille>
+  if (etat.type === 'jamais') return <Pastille>{t('Jamais appliqué')}</Pastille>
+  if (etat.type === 'a-jour') return <Pastille ton="ok">{t('À jour')}</Pastille>
+  return <Pastille ton="attention">{t('{0} à installer', etat.nombre)}</Pastille>
 }
 
 function CarteProjet({ carte, onChange }: { carte: ProjetCarte; onChange: () => void }) {
@@ -37,7 +38,7 @@ function CarteProjet({ carte, onChange }: { carte: ProjetCarte; onChange: () => 
         </p>
       )}
       {carte.besoinsLibelles.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Besoins du projet">
+        <ul className="flex flex-wrap gap-1.5" aria-label={t('Besoins du projet')}>
           {carte.besoinsLibelles.map((b) => (
             <li key={b}>
               <Pastille ton="info">{b}</Pastille>
@@ -46,21 +47,20 @@ function CarteProjet({ carte, onChange }: { carte: ProjetCarte; onChange: () => 
         </ul>
       )}
       <p className="text-sm text-doux">
-        {pluriel(carte.selectionnes, 'skill sélectionné', 'skills sélectionnés')}
-        {carte.installes > 0 && ` · ${pluriel(carte.installes, 'installé', 'installés')}`} · modifié le {dateJour(projet.modifieLe)}
+        {t('{0}{1} · modifié le {2}', pluriel(carte.selectionnes, t('skill sélectionné'), t('skills sélectionnés')), carte.installes > 0 && ` · ${pluriel(carte.installes, t('installé'), t('installés'))}`, dateJour(projet.modifieLe))}
       </p>
       <div className="mt-auto flex flex-wrap gap-2">
         <Btn petit onClick={() => aller(lien.projet(projet.id))}>
           <FolderOpen size={16} aria-hidden="true" />
-          Ouvrir
+          {t('Ouvrir')}
         </Btn>
-        <Btn petit onClick={() => agir(() => appeler('projets.dupliquer', { id: projet.id }), 'Projet dupliqué.')}>
+        <Btn petit onClick={() => agir(() => appeler('projets.dupliquer', { id: projet.id }), t('Projet dupliqué.'))}>
           <Copy size={16} aria-hidden="true" />
-          Dupliquer
+          {t('Dupliquer')}
         </Btn>
-        <Btn petit onClick={() => agir(() => appeler('projets.archiver', { id: projet.id, archiver: !projet.archiveLe }), projet.archiveLe ? 'Projet restauré.' : 'Projet archivé.')}>
+        <Btn petit onClick={() => agir(() => appeler('projets.archiver', { id: projet.id, archiver: !projet.archiveLe }), projet.archiveLe ? t('Projet restauré.') : t('Projet archivé.'))}>
           <Archive size={16} aria-hidden="true" />
-          {projet.archiveLe ? 'Restaurer' : 'Archiver'}
+          {projet.archiveLe ? t('Restaurer') : t('Archiver')}
         </Btn>
       </div>
     </li>
@@ -79,7 +79,7 @@ function ImporterDialogue({ analyse, onFermer }: { analyse: AnalyseImportVue | n
     setOccupe(true)
     try {
       const r = await appeler('projets.importer.confirmer', { jeton: ok.jeton, confirmes })
-      toast(r.laisses.length > 0 ? `Projet importé. ${pluriel(r.laisses.length, 'skill laissé de côté', 'skills laissés de côté')}.` : 'Projet importé.')
+      toast(r.laisses.length > 0 ? t('Projet importé. {0}.', pluriel(r.laisses.length, t('skill laissé de côté'), t('skills laissés de côté'))) : t('Projet importé.'))
       aller(lien.projet(r.id))
     } catch (e) {
       setErreur(messageErreur(e))
@@ -90,14 +90,14 @@ function ImporterDialogue({ analyse, onFermer }: { analyse: AnalyseImportVue | n
   return (
     <Dialogue
       ouvert={analyse !== null}
-      titre="Importer un projet"
+      titre={t('Importer un projet')}
       onFermer={onFermer}
       pied={
         <>
-          <Btn onClick={onFermer}>Annuler</Btn>
+          <Btn onClick={onFermer}>{t('Annuler')}</Btn>
           {ok && (
             <Btn ton="primaire" onClick={importer} occupe={occupe}>
-              Importer le projet
+              {t('Importer le projet')}
             </Btn>
           )}
         </>
@@ -111,11 +111,11 @@ function ImporterDialogue({ analyse, onFermer }: { analyse: AnalyseImportVue | n
       {ok && (
         <div className="flex flex-col gap-4">
           <p>
-            Ce fichier contient le projet <strong><Donnee>{ok.nom}</Donnee></strong> ({pluriel(ok.nbSkills, 'skill', 'skills')}). Chaque skill que le fichier apporte a été analysé avant d’entrer dans l’application.
+            {t('Ce fichier contient le projet')}{' '}<strong><Donnee>{ok.nom}</Donnee></strong>{' '}{t('({0}). Chaque skill que le fichier apporte a été analysé avant d’entrer dans l’application.', pluriel(ok.nbSkills, 'skill', 'skills'))}
           </p>
           {ok.refuses.length > 0 && (
             <Alerte ton="erreur">
-              <p className="font-semibold">Ne seront pas importés :</p>
+              <p className="font-semibold">{t('Ne seront pas importés :')}</p>
               <ul className="list-disc pl-5">
                 {ok.refuses.map((r) => (
                   <li key={r.slug}>
@@ -127,7 +127,7 @@ function ImporterDialogue({ analyse, onFermer }: { analyse: AnalyseImportVue | n
           )}
           {ok.aConfirmer.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p className="font-semibold">Ces skills demandent votre accord :</p>
+              <p className="font-semibold">{t('Ces skills demandent votre accord :')}</p>
               {ok.aConfirmer.map((a) => (
                 <div key={a.slug} className="flex flex-col gap-1">
                   <CaseCarte
@@ -135,10 +135,10 @@ function ImporterDialogue({ analyse, onFermer }: { analyse: AnalyseImportVue | n
                     checked={confirmes.includes(a.slug)}
                     onChange={(c) => setConfirmes(c ? [...confirmes, a.slug] : confirmes.filter((x) => x !== a.slug))}
                     titre={<Donnee>{a.name}</Donnee>}
-                    description="Je l’ai examiné et je veux l’importer."
+                    description={t('Je l’ai examiné et je veux l’importer.')}
                   />
                   <details className="px-2">
-                    <summary>Voir le détail</summary>
+                    <summary>{t('Voir le détail')}</summary>
                     <ul className="mt-1 list-disc pl-5 text-sm">
                       {a.problemes.map((p, i) => (
                         <li key={i}>{p.message}</li>
@@ -149,8 +149,8 @@ function ImporterDialogue({ analyse, onFermer }: { analyse: AnalyseImportVue | n
               ))}
             </div>
           )}
-          {ok.inconnus.length > 0 && <Alerte ton="attention">{pluriel(ok.inconnus.length, 'skill du fichier est introuvable', 'skills du fichier sont introuvables')} dans le catalogue : ils seront laissés de côté.</Alerte>}
-          {ok.besoinsInconnus.length > 0 && <Alerte ton="attention">Certains besoins du fichier n’existent pas dans cette version : ils seront ignorés.</Alerte>}
+          {ok.inconnus.length > 0 && <Alerte ton="attention">{t('{0} dans le catalogue : ils seront laissés de côté.', pluriel(ok.inconnus.length, t('skill du fichier est introuvable'), t('skills du fichier sont introuvables')))}</Alerte>}
+          {ok.besoinsInconnus.length > 0 && <Alerte ton="attention">{t('Certains besoins du fichier n’existent pas dans cette version : ils seront ignorés.')}</Alerte>}
         </div>
       )}
       {erreur && (
@@ -183,17 +183,17 @@ export function Projets() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1>{archives ? 'Projets archivés' : 'Projets'}</h1>
-          <p className="mt-1 text-doux">Chaque projet décrit un besoin et les skills qui y répondent.</p>
+          <h1>{archives ? t('Projets archivés') : t('Projets')}</h1>
+          <p className="mt-1 text-doux">{t('Chaque projet décrit un besoin et les skills qui y répondent.')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Btn onClick={choisirFichier}>
             <Upload size={16} aria-hidden="true" />
-            Importer un projet
+            {t('Importer un projet')}
           </Btn>
           <a href={lien.nouveau} className="btn btn-primaire">
             <Plus size={16} aria-hidden="true" />
-            Nouveau projet
+            {t('Nouveau projet')}
           </a>
         </div>
       </header>
@@ -206,8 +206,8 @@ export function Projets() {
       {chargement && !donnees && <Chargement />}
       {donnees && donnees.length === 0 && (
         <div className="carte text-center">
-          <p className="text-lg font-semibold">{archives ? 'Aucun projet archivé.' : 'Aucun projet pour l’instant.'}</p>
-          {!archives && <p className="mt-1 text-doux">Créez un projet en décrivant ce que vous voulez faire : nous vous proposons les skills adaptés.</p>}
+          <p className="text-lg font-semibold">{archives ? t('Aucun projet archivé.') : t('Aucun projet pour l’instant.')}</p>
+          {!archives && <p className="mt-1 text-doux">{t('Créez un projet en décrivant ce que vous voulez faire : nous vous proposons les skills adaptés.')}</p>}
         </div>
       )}
       {donnees && donnees.length > 0 && (
@@ -219,7 +219,7 @@ export function Projets() {
       )}
       <div>
         <Btn ton="discret" onClick={() => setArchives(!archives)}>
-          {archives ? 'Revenir aux projets' : 'Voir les projets archivés'}
+          {archives ? t('Revenir aux projets') : t('Voir les projets archivés')}
         </Btn>
       </div>
       <ImporterDialogue key={analyse?.ok ? analyse.jeton : 'aucun'} analyse={analyse} onFermer={() => setAnalyse(null)} />

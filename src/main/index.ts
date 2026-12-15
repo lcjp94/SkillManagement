@@ -4,6 +4,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { CANAUX } from '@shared/channels'
+import { traducteurEn } from '@shared/dictionnaire-en'
+import { langueEffective } from '@shared/i18n'
 import { getCatalogue } from '@shared/data'
 import { CoffreCles } from './ai/coffre'
 import { Redactions } from './ai/redactions'
@@ -72,6 +74,10 @@ function creerFenetre(): void {
 
 function enregistrerIpc(services: Services): void {
   const trusted = (url: string): boolean => isTrustedSender(url, { devOrigin, rendererFile })
+  // Langue de l'interface, demandée par le preload au chargement de chaque page
+  ipcMain.on('sm:langue', (event) => {
+    event.returnValue = trusted(event.senderFrame?.url ?? '') ? services.langue() : 'fr'
+  })
   for (const canal of CANAUX) {
     ipcMain.handle(canal, (event, raw) => {
       if (!trusted(event.senderFrame?.url ?? '')) throw new Error(`${MARQUE_MESSAGE}Appel refusé.`)
@@ -136,13 +142,16 @@ if (!app.requestSingleInstanceLock()) {
       const poste = accueilDeTest ? posteReel(accueilDeTest, { PATH: join(accueilDeTest, 'bin') }) : posteReel(homedir())
       const skillspector = new SkillSpector(sansOutil ? { executable: null } : {})
       const analyseApprofondie = await skillspector.info()
+      // Crochet de test, lu seulement par une application non empaquetée : remplace la langue du système (un choix fait dans les Réglages passe avant)
+      const langueDeTest = app.isPackaged ? undefined : process.env['SKILLMANAGEMENT_TEST_LANGUE']
       services = {
+        langue: () => langueEffective(reglages.get().langue, langueDeTest ?? app.getLocale()),
         etat,
         reglages,
         ctx,
         catalogue,
         info: { nom: app.getName(), version: app.getVersion(), plateforme: process.platform, reprises, analyseApprofondie },
-        dialogues: creerDialogues(),
+        dialogues: creerDialogues((fr) => (services.langue() === 'fr' ? fr : traducteurEn.texte(fr))),
         nouvelId: identifiant,
         maintenant: () => new Date(),
         imports: new Map(),

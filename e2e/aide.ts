@@ -15,7 +15,7 @@ export interface Session {
 }
 
 export async function lancer(
-  options: { dossiers?: number; donnees?: string; importFichier?: string; exportFichier?: string; github?: string; analyseApprofondie?: boolean; accueil?: string } = {}
+  options: { dossiers?: number; donnees?: string; importFichier?: string; exportFichier?: string; github?: string; analyseApprofondie?: boolean; accueil?: string; langue?: 'fr' | 'en' } = {}
 ): Promise<Session> {
   const donnees = options.donnees ?? mkdtempSync(join(tmpdir(), 'sm-e2e-donnees-'))
   const dossiers = Array.from({ length: options.dossiers ?? 2 }, () => mkdtempSync(join(tmpdir(), 'sm-e2e-projet-')))
@@ -28,6 +28,8 @@ export async function lancer(
       ...(options.importFichier ? { SKILLMANAGEMENT_TEST_IMPORT: options.importFichier } : {}),
       ...(options.exportFichier ? { SKILLMANAGEMENT_TEST_EXPORT: options.exportFichier } : {}),
       ...(options.github ? { SKILLMANAGEMENT_TEST_GITHUB: options.github } : {}),
+      // La langue est fixée : les parcours ne dépendent pas de celle du poste (français sauf demande contraire)
+      SKILLMANAGEMENT_TEST_LANGUE: options.langue ?? 'fr',
       // Faux dossier personnel pour l'état des lieux : la vraie configuration n'est jamais lue
       ...(options.accueil ? { SKILLMANAGEMENT_TEST_ACCUEIL: options.accueil } : {}),
       // Par défaut l'outil d'analyse approfondie est ignoré : les parcours ne dépendent pas de la machine
@@ -93,7 +95,7 @@ export const poserFauxWinget = (accueil: string): void =>
 
 export const poserFauxClaude = (accueil: string): void => poserProgramme(accueil, 'claude.exe', { mcp: FAUX_MCP, plugin: "console.log('[]')" })
 
-const MOTS_INTERDITS = /\b(tokens?|API|CLI|LLM|prompts?|frontmatter|hooks?|MCP|JSON|YAML|SkillSpector)\b|variables? d.environnement/i
+const MOTS_INTERDITS = /\b(tokens?|API|CLI|LLM|prompts?|frontmatter|hooks?|MCP|JSON|YAML|SkillSpector)\b|variables? d.environnement|environment variables?/i
 const MOTS_D_USAGE = /inutilis|jamais utilis|utilisations?\b|\busage\b|\bcompteur/i
 
 /**

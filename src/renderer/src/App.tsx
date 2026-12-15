@@ -15,20 +15,21 @@ import { Projets } from './screens/Projets'
 import { Reglages } from './screens/Reglages'
 import { TableauDeBord } from './screens/TableauDeBord'
 import { Alerte, Chargement, FournisseurNotifs } from './ui'
+import { t } from './i18n'
 
 const NAVIGATION = [
-  { cle: 'projets', libelle: 'Projets', href: lien.projets, Icone: FolderKanban },
-  { cle: 'bibliotheque', libelle: 'Bibliothèque', href: lien.bibliotheque, Icone: BookOpen },
-  { cle: 'etat', libelle: 'État des lieux', href: lien.etat, Icone: ClipboardList },
-  { cle: 'mesure', libelle: 'Tableau de bord', href: lien.mesure, Icone: BarChart3 },
-  { cle: 'reglages', libelle: 'Réglages', href: lien.reglages, Icone: Settings }
+  { cle: 'projets', libelle: t('Projets'), href: lien.projets, Icone: FolderKanban },
+  { cle: 'bibliotheque', libelle: t('Bibliothèque'), href: lien.bibliotheque, Icone: BookOpen },
+  { cle: 'etat', libelle: t('État des lieux'), href: lien.etat, Icone: ClipboardList },
+  { cle: 'mesure', libelle: t('Tableau de bord'), href: lien.mesure, Icone: BarChart3 },
+  { cle: 'reglages', libelle: t('Réglages'), href: lien.reglages, Icone: Settings }
 ] as const
 
 function Coque({ actif, children }: { actif: string; children: ReactNode }) {
   return (
     <div className="coque">
-      <nav aria-label="Navigation principale" className="flex flex-col gap-1 border-r border-separateur bg-surface/60 p-3">
-        <p className="px-3 pt-2 pb-4 text-lg font-bold tracking-tight">SkillManagement</p>
+      <nav aria-label={t('Navigation principale')} className="flex flex-col gap-1 border-r border-separateur bg-surface/60 p-3">
+        <p className="px-3 pt-2 pb-4 text-lg font-bold tracking-tight">{t('SkillManagement')}</p>
         {NAVIGATION.map(({ cle, libelle, href, Icone }) => (
           <a
             key={cle}
@@ -92,7 +93,7 @@ export function App() {
   if (erreur || profil.erreur) {
     return (
       <main className="mx-auto max-w-xl p-8">
-        <h1>SkillManagement</h1>
+        <h1>{t('SkillManagement')}</h1>
         <Alerte ton="erreur" annonce>
           {erreur ?? profil.erreur}
         </Alerte>
@@ -102,7 +103,7 @@ export function App() {
   if (!info || !ref || profil.chargement) {
     return (
       <main className="mx-auto max-w-xl p-8 text-center">
-        <h1>SkillManagement</h1>
+        <h1>{t('SkillManagement')}</h1>
         <Chargement />
       </main>
     )
@@ -131,12 +132,12 @@ export function App() {
             {info.reprises > 0 && !avisFerme && (
               <div className="mb-5">
                 <Alerte ton="attention" annonce>
-                  <p className="font-semibold">Une installation avait été interrompue.</p>
+                  <p className="font-semibold">{t('Une installation avait été interrompue.')}</p>
                   <p>
-                    L’application s’est arrêtée pendant une installation. Les fichiers ont été remis dans l’état d’avant : rien n’est resté à moitié écrit.
+                    {t('L’application s’est arrêtée pendant une installation. Les fichiers ont été remis dans l’état d’avant : rien n’est resté à moitié écrit.')}
                   </p>
                   <button type="button" className="btn btn-petit mt-2" onClick={() => setAvisFerme(true)}>
-                    Compris
+                    {t('Compris')}
                   </button>
                 </Alerte>
               </div>
