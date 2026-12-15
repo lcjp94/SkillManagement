@@ -210,6 +210,49 @@ describe('aperçu et import', () => {
     expect((await appel('catalogue.liste')).find((k) => k.slug === slug)).toMatchObject({ source: 'importe' })
   })
 
+  it('garde de quoi retrouver la version : commit, licence, date, et lit le fichier à ce commit précis', async () => {
+    const commit = 'c0ffee'.repeat(6) + 'abcd'
+    await gh.fermer()
+    gh = await demarrerServeurGithub({ depots: DEPOTS, licences: { 'acme/skills': 'Apache-2.0' }, commits: { 'acme/skills': commit } })
+    b.s.sources = new Sources({ apiBase: `${gh.base}/api`, rawBase: `${gh.base}/raw` })
+    const { slug } = await appel('sources.importer', ref('skills/seo-local/SKILL.md'))
+    const k = b.s.etat.get().userSkills[0]!
+    expect(k).toMatchObject({ slug, sourceCommit: commit, sourceLicence: 'Apache-2.0' })
+    expect(k.importeLe).toMatch(/^2026-10-26T12:\d\d:00\.000Z$/)
+    // Le fichier a été demandé à la version notée, pas à « la version courante »
+    expect(gh.requetes.some((r) => r === `/raw/acme/skills/${commit}/skills/seo-local/SKILL.md`)).toBe(true)
+    const vue = (await appel('catalogue.liste')).find((x) => x.slug === slug)!
+    expect(vue.provenance).toMatchObject({ repo: 'acme/skills', path: 'skills/seo-local/SKILL.md', commit, licence: 'Apache-2.0', url: `https://github.com/acme/skills/blob/${commit}/skills/seo-local/SKILL.md` })
+  })
+
+  it('si GitHub ne donne pas la version, l\'import réussit et le skill est marqué sans version (lien vers la version courante)', async () => {
+    const { slug } = await appel('sources.importer', ref('skills/seo-local/SKILL.md'))
+    const k = b.s.etat.get().userSkills[0]!
+    expect(k.sourceCommit).toBeUndefined()
+    const vue = (await appel('catalogue.liste')).find((x) => x.slug === slug)!
+    expect(vue.provenance?.commit).toBeUndefined()
+    expect(vue.provenance?.url).toBe('https://github.com/acme/skills/blob/HEAD/skills/seo-local/SKILL.md')
+  })
+
+  it('un dépôt sans licence déclarée est noté « aucune »', async () => {
+    await appel('sources.importer', ref('SKILL.md', 'autre/depot'))
+    expect(b.s.etat.get().userSkills[0]!.sourceLicence).toBeNull()
+    expect((await appel('catalogue.liste')).find((x) => x.slug === 'racine')!.provenance?.licence).toBeNull()
+  })
+
+  it('une mise à jour met à jour la version et la date, pas la date du premier import', async () => {
+    await appel('sources.importer', ref('skills/seo-local/SKILL.md'))
+    const premier = b.s.etat.get().userSkills[0]!.importeLe
+    const commit = 'ab'.repeat(20)
+    await gh.fermer()
+    gh = await demarrerServeurGithub({ depots: { 'acme/skills': { 'skills/seo-local/SKILL.md': skillMd('seo-local', 'Nouvelle description', '# Titre\n\nNouvelles consignes.\n') } }, commits: { 'acme/skills': commit } })
+    b.s.sources = new Sources({ apiBase: `${gh.base}/api`, rawBase: `${gh.base}/raw` })
+    await appel('sources.importer', { ...ref('skills/seo-local/SKILL.md'), remplacer: true })
+    const k = b.s.etat.get().userSkills[0]!
+    expect(k).toMatchObject({ sourceCommit: commit, importeLe: premier })
+    expect(k.misAJourLe).toBeDefined()
+  })
+
   it('refuse un skill dangereux à l\'aperçu comme à l\'import, même si l\'interface « confirme »', async () => {
     expect((await appel('sources.apercu', ref('skills/piege/SKILL.md'))).analyse.analyse).toBe('danger')
     expect(await message(appel('sources.importer', { ...ref('skills/piege/SKILL.md'), confirme: true }))).toMatch(/dangereux/)

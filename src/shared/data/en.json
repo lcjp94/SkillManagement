@@ -1465,5 +1465,17 @@
  "éléments installés n’ont laissé": "installed items have left",
  "éléments retirés ou restaurés": "items removed or restored",
  "← Fiche du projet": "← Project page",
- "← Projets": "← Projects"
+ "← Projets": "← Projects",
+ "Résumé du skill": "Skill summary",
+ "Voir le fichier d’origine": "View the original file",
+ "Intégré à l’application": "Built into the application",
+ "aucune licence déclarée": "no licence declared",
+ "licence {0}": "licence {0}",
+ "mis à jour le {0}": "updated on {0}",
+ "importé le {0}": "imported on {0}",
+ "Source :": "Source:",
+ "version du dépôt {0}": "repository version {0}",
+ "version du dépôt inconnue": "repository version unknown",
+ "Contient :": "Contains:",
+ "Le contenu est lu et analysé quand vous cliquez sur « Voir et importer ».": "The content is read and checked when you click “View and import”."
 }

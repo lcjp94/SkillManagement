@@ -5,6 +5,7 @@ import type { ApercuImportVue, Sortie } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, Chargement, Dialogue, Donnee, Pastille, pluriel, useNotifs } from '../ui'
 import { ProblemesAnalyse } from './Analyse'
+import { NomDistantAvecResume } from './ResumeSkill'
 import { t } from '../i18n'
 
 type Recherche = Sortie<'sources.rechercher'>
@@ -165,7 +166,7 @@ export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?:
             {resultats.resultats.map((r) => (
               <li key={`${r.repo}/${r.path}`} className="carte flex flex-col gap-2">
                 <h2 className="text-base">
-                  <Donnee>{r.name}</Donnee>
+                  <NomDistantAvecResume skill={r} />
                 </h2>
                 <p className="text-doux">
                   <Donnee>{r.description}</Donnee>

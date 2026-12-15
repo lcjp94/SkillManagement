@@ -89,6 +89,8 @@ export interface FixturesGithub {
   /** repo → { chemin → contenu } */
   depots: Record<string, Record<string, string>>
   licences?: Record<string, string>
+  /** repo → empreinte de commit rendue pour sa version courante (sans elle, l'API répond 404 : « version inconnue »). */
+  commits?: Record<string, string>
   /** Réponse forcée de l'API (ex. 403 pour la limite de requêtes). */
   statutApi?: number
 }
@@ -112,13 +114,19 @@ export async function demarrerServeurGithub(f: FixturesGithub): Promise<ServeurG
         if (!depot) return void res.writeHead(404).end('{}')
         return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ tree: Object.keys(depot).map((path) => ({ path, type: 'blob' })), truncated: false }))
       }
+      const commit = /^\/api\/repos\/([^/]+\/[^/]+)\/commits\/[^/]+$/.exec(chemin)
+      if (commit) {
+        const sha = f.commits?.[commit[1]!]
+        return void (sha ? res.writeHead(200, { 'Content-Type': 'text/plain' }).end(sha) : res.writeHead(404).end('{}'))
+      }
       const licence = /^\/api\/repos\/([^/]+\/[^/]+)\/license$/.exec(chemin)
       if (licence) {
         const spdx = f.licences?.[licence[1]!]
         return void (spdx ? res.writeHead(200).end(JSON.stringify({ license: { spdx_id: spdx } })) : res.writeHead(404).end('{}'))
       }
     }
-    const brut = /^\/raw\/([^/]+\/[^/]+)\/HEAD\/(.+)$/.exec(chemin)
+    // La version courante (HEAD) ou une empreinte de commit : le serveur de test sert le même contenu
+    const brut = /^\/raw\/([^/]+\/[^/]+)\/(?:HEAD|[0-9a-f]{40})\/(.+)$/.exec(chemin)
     if (brut) {
       const contenu = f.depots[brut[1]!]?.[brut[2]!]
       return void (contenu === undefined ? res.writeHead(404).end() : res.writeHead(200, { 'Content-Type': 'text/plain' }).end(contenu))

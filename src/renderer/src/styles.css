@@ -342,3 +342,51 @@ pre.texte-brut {
     overflow-x: auto;
   }
 }
+
+/* Info-bulle : le pont transparent au-dessus du cadre garde la bulle ouverte quand le pointeur la rejoint */
+.info-bulle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.info-bulle-bouton {
+  display: inline-flex;
+  border-radius: 999px;
+  padding: 0.2rem;
+  color: var(--doux);
+}
+.info-bulle-bouton:hover {
+  color: var(--texte);
+}
+.info-bulle-contenu {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  z-index: 40;
+  width: max-content;
+  max-width: min(24rem, 80vw);
+  margin-top: 0.4rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 0 0 1px var(--separateur), 0 8px 24px rgb(0 0 0 / 0.18);
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+}
+.info-bulle-contenu::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -0.5rem;
+  height: 0.5rem;
+}
+.info-bulle-contenu[hidden] {
+  display: none;
+}

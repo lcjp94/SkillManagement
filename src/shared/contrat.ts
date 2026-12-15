@@ -26,6 +26,21 @@ const Analyse = z.enum(['clean', 'warning', 'danger'])
 
 // --- Référentiels et catalogue -----------------------------------------------------------------
 
+/** D'où vient un skill importé : de quoi le retrouver et savoir quelle version on a. Absent pour un skill intégré ou rédigé ici. */
+export const ProvenanceVueSchema = z.object({
+  repo: z.string(),
+  path: z.string(),
+  /** Lien permanent vers le fichier, à la version importée (ou à la version courante si elle est inconnue). */
+  url: z.string(),
+  commit: z.string().optional(),
+  /** `null` : le dépôt ne déclare aucune licence ; absent : non relevée. */
+  licence: z.string().nullable().optional(),
+  version: z.string().optional(),
+  importeLe: z.string().optional(),
+  misAJourLe: z.string().optional()
+})
+export type ProvenanceVue = z.infer<typeof ProvenanceVueSchema>
+
 export const SkillVueSchema = z.object({
   slug: SlugSchema,
   name: z.string(),
@@ -36,7 +51,10 @@ export const SkillVueSchema = z.object({
   source: z.enum(['integre', 'genere', 'importe']),
   analyse: Analyse,
   environments: z.array(AssistantIdSchema),
-  levels: z.array(LevelIdSchema)
+  levels: z.array(LevelIdSchema),
+  /** Titres du texte du skill (cinq au plus) : ce qu'il contient, pour l'info-bulle. */
+  sections: z.array(z.string()),
+  provenance: ProvenanceVueSchema.optional()
 })
 export type SkillVue = z.infer<typeof SkillVueSchema>
 
@@ -393,6 +411,7 @@ export const NouveauSkillSchema = z.object({
 export const ReferenceSkillSchema = z.object({ repo: z.string().max(200), path: z.string().max(300), ref: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/).optional() })
 
 export const SkillDistantVueSchema = ReferenceSkillSchema.extend({ name: z.string(), description: z.string(), url: z.string() })
+export type SkillDistantVue = z.infer<typeof SkillDistantVueSchema>
 
 export const ApercuImportVueSchema = z.object({
   name: z.string(),

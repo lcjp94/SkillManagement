@@ -10,6 +10,8 @@ export interface SkillLu {
   corps: string
   /** Présent et vrai quand l'assistant ne le lance jamais de lui-même (« disable-model-invocation »). */
   surDemande?: boolean
+  /** Numéro de version déclaré dans l'en-tête (`version`, ou `metadata.version`), s'il est lisible. */
+  version?: string
 }
 
 const ENTETE_MAX = 8_000
@@ -32,7 +34,36 @@ export function lireSkillMd(texte: string): SkillLu {
     return typeof valeur === 'string' && valeur.trim() !== '' ? valeur.replace(/\s+/g, ' ').trim() : null
   }
   const surDemande = (meta as Record<string, unknown> | null)?.['disable-model-invocation'] === true
-  return { name: lire('name'), description: lire('description'), corps, ...(surDemande ? { surDemande } : {}) }
+  const version = lireVersion(meta)
+  return { name: lire('name'), description: lire('description'), corps, ...(surDemande ? { surDemande } : {}), ...(version ? { version } : {}) }
+}
+
+const VERSION_LISIBLE = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$/
+
+/** `version: 1.2.0` ou `metadata: { version: "2" }` : un numéro court et sans caractère étrange, sinon rien. */
+function lireVersion(meta: unknown): string | undefined {
+  const objet = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
+  const brut = objet(meta)?.['version'] ?? objet(objet(meta)?.['metadata'])?.['version']
+  const texte = typeof brut === 'string' || typeof brut === 'number' ? String(brut).trim() : ''
+  return VERSION_LISIBLE.test(texte) ? texte : undefined
+}
+
+/** Titres (`#`, `##`, `###`) du texte d'un skill, hors blocs de code : de quoi dire en un coup d'œil ce qu'il contient. */
+export function titresDuSkill(contenu: string, max = 5): string[] {
+  const titres: string[] = []
+  let dansCode = false
+  for (const ligne of separerFrontmatter(contenu).corps.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(ligne)) {
+      dansCode = !dansCode
+      continue
+    }
+    const m = dansCode ? null : /^#{1,3}\s+(.+?)\s*#*\s*$/.exec(ligne)
+    if (!m) continue
+    const titre = m[1]!.replace(/[*_`]/g, '').trim().slice(0, 60)
+    if (titre !== '' && !titres.includes(titre)) titres.push(titre)
+    if (titres.length >= max) break
+  }
+  return titres
 }
 
 /** Identifiant utilisable comme nom de dossier : minuscules, chiffres, tirets, 64 caractères au plus. */

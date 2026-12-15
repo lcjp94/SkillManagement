@@ -211,7 +211,7 @@ export async function obtenirFiche(s: Services, id: string): Promise<FicheProjet
       const skill = parSlug.get(p.slug)
       const vue = skill
         ? vueSkill(s, skill)
-        : { slug: p.slug, name: p.slug, description: 'Ce skill n’est plus disponible.', category: '', tags: [], tokenEstimate: 0, source: 'importe' as const, analyse: 'clean' as const, environments: [], levels: [] }
+        : { slug: p.slug, name: p.slug, description: 'Ce skill n’est plus disponible.', category: '', tags: [], tokenEstimate: 0, source: 'importe' as const, analyse: 'clean' as const, environments: [], levels: [], sections: [] }
       return { ...vue, origine: p.origine, ecarte: p.ecarte, pour: p.pour ?? [], introuvable: !skill }
     }),
     couvertures: couverturesDe(s, projet, etat),

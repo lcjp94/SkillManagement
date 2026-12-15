@@ -154,6 +154,17 @@ export class Sources {
     return corps
   }
 
+  /**
+   * Version exacte (empreinte de commit) d'une branche, d'une étiquette ou de la version courante du dépôt.
+   * Rend null si GitHub ne la donne pas : l'appelant continue sans (« version inconnue »).
+   */
+  async commit(repo: string, ref?: string): Promise<string | null> {
+    if (!estDepotValide(repo) || (ref !== undefined && !REF_GIT.test(ref))) return null
+    const { statut, corps } = await this.demander(`${this.config.apiBase}/repos/${repo}/commits/${ref ?? 'HEAD'}`, 'application/vnd.github.sha', 5_000)
+    const sha = corps.trim()
+    return statut === 200 && /^[0-9a-f]{40}$/.test(sha) ? sha : null
+  }
+
   /** Licence déclarée par le dépôt, ou null s'il n'en déclare pas. */
   async licence(repo: string): Promise<string | null> {
     if (!estDepotValide(repo)) return null

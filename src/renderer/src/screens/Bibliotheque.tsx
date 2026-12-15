@@ -6,6 +6,7 @@ import { useApp } from '../appContexte'
 import { aller, lien } from '../routes'
 import { Alerte, Analyse, Btn, Chargement, Dialogue, Donnee, Onglets, Pastille, Poids, pluriel, useNotifs } from '../ui'
 import { EnLigne } from './EnLigne'
+import { NomAvecResume, Origine } from './ResumeSkill'
 import { DialogueRediger } from './Ia'
 import { t } from '../i18n'
 
@@ -17,6 +18,14 @@ function Detail({ slug }: { slug: string }) {
       <p className="text-sm text-doux">
         {t('Taille :')}{' '}<Poids tokens={donnees.tokenEstimate} />{' '}{t('(environ {0} tokens)', donnees.tokenEstimate)}
       </p>
+      {donnees.provenance && (
+        <p className="text-sm text-doux">
+          <Origine skill={donnees} /> ·{' '}
+          <a href={donnees.provenance.url} target="_blank" rel="noopener noreferrer">
+            {t('Voir le fichier d’origine')}
+          </a>
+        </p>
+      )}
       <pre className="texte-brut">{donnees.content}</pre>
     </div>
   )
@@ -30,7 +39,7 @@ function LigneSkill({ skill, onAjouter, onSupprimer }: { skill: BibliothequeSkil
     <li className="carte flex flex-col gap-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 className="min-w-0 text-base">
-          <Donnee>{skill.name}</Donnee>
+          <NomAvecResume skill={skill} />
         </h2>
         <div className="flex flex-wrap items-center gap-1.5">
           {ORIGINE[skill.source] && <Pastille ton="info">{ORIGINE[skill.source]}</Pastille>}

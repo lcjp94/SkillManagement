@@ -34,6 +34,14 @@ export const SkillSchema = BuiltinSkillSchema.extend({
   sourceRepo: z.string().optional(),
   sourcePath: z.string().optional(),
   sourceHash: z.string().optional(),
+  /** Version exacte du dépôt au moment de l'import (empreinte de commit, 40 caractères) ; absente si GitHub n'a pas pu la donner. */
+  sourceCommit: z.string().regex(/^[0-9a-f]{40}$/).optional(),
+  /** Licence déclarée par le dépôt à l'import : `null` = aucune déclarée, absent = non relevée. */
+  sourceLicence: z.string().max(100).nullable().optional(),
+  /** Numéro de version écrit dans l'en-tête du fichier du dépôt, s'il y en a un. */
+  sourceVersion: z.string().max(40).optional(),
+  importeLe: z.string().optional(),
+  misAJourLe: z.string().optional(),
   scan: z.enum(['clean', 'warning', 'danger']).optional()
 })
 export type Skill = z.infer<typeof SkillSchema>
