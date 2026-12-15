@@ -43,7 +43,7 @@ Un parcours de bout en bout en anglais (`e2e/anglais.spec.ts`) parcourt les écr
 
 ## Ce qui n'a pas été vérifié
 
-- Les traductions (interface et corps des 102 skills) n'ont été relues par aucune personne de langue maternelle anglaise. Les corps ont été traduits fidèlement, ligne à ligne ; les termes de métier (juridique, ressources humaines, finance) n'ont pas été validés par des spécialistes.
+- Les traductions (interface et corps des 102 skills) ont fait l'objet d'une **relecture par huit relecteurs IA indépendants** (le 15 décembre 2026 : 1 467 textes d'interface et 102 skills, 56 retouches de l'interface et 110 des skills appliquées : calques du français, « answer » pour « répondre à un besoin », « cancel » pour « annuler une installation », termes de droit, de gestion de projet et de finance, orthographe britannique). Aucune personne de langue maternelle anglaise ne les a relues. Les corps ont été traduits fidèlement, ligne à ligne ; les termes de métier (juridique, ressources humaines, finance) n'ont pas été validés par des spécialistes.
 - Les exemples propres à la France dans certains skills (RGPD, DPO, « Union européenne », jurisprudence) sont traduits mais pas adaptés à un autre pays.
 - Les écrans non couverts par le parcours anglais (rédaction par IA, import et export d'un projet, journal des changements) n'ont été vérifiés que par le test de couverture du dictionnaire, pas à l'écran.
 - Le fournisseur de l'IA, les services en ligne et le texte des dépôts GitHub restent dans la langue de leur source.

@@ -41,7 +41,7 @@ L'installeur **n'est pas signé** : Windows affiche « Windows a protégé votre
 - La connexion locale et les fichiers ZIP pour l'application Claude n'ont **jamais été essayés dans l'application Claude réelle** ([`docs/APPLICATION-CLAUDE.md`](docs/APPLICATION-CLAUDE.md)).
 - Aucun service d'IA n'a été essayé avec une vraie clé : adresses, modèles et réponses suivent leur documentation, sans essai réel.
 - Aucune mise à jour automatique n'est configurée dans la version publiée.
-- **L'anglais n'a pas été relu** par une personne de langue maternelle anglaise : l'interface, les messages et le texte des 102 skills sont traduits (les skills s'écrivent dans vos dossiers dans la langue de l'interface), mais pas les fichiers d'aide écrits par l'application (en-tête de Copilot, README de l'arborescence) ni les instructions envoyées à un service d'IA ([`docs/LANGUES.md`](docs/LANGUES.md)).
+- **L'anglais n'a pas été relu par une personne** de langue maternelle anglaise (seulement par des relecteurs IA indépendants) : l'interface, les messages et le texte des 102 skills sont traduits (les skills s'écrivent dans vos dossiers dans la langue de l'interface), mais pas les fichiers d'aide écrits par l'application (en-tête de Copilot, README de l'arborescence) ni les instructions envoyées à un service d'IA ([`docs/LANGUES.md`](docs/LANGUES.md)).
 
 ### Développer
 
@@ -102,7 +102,7 @@ The installer is **not code-signed**: Windows shows "Windows protected your PC".
 - The local connection and the ZIP files for the Claude app have **never been tried in the real Claude app** ([`docs/APPLICATION-CLAUDE.md`](docs/APPLICATION-CLAUDE.md)).
 - No AI service has been tried with a real key: addresses, models and responses follow their documentation, without a real test.
 - No automatic update is configured in the published build.
-- **English is partial**: the interface, messages, catalogue names and descriptions, and the text of the 102 built-in skills are translated (the skills are written to your folders in the interface language), but the translations have not been reviewed by a native speaker; the helper files the app writes (Copilot header, folder README) and the instructions sent to an AI service stay in French ([`docs/LANGUES.md`](docs/LANGUES.md), in French).
+- **English is partial**: the interface, messages, catalogue names and descriptions, and the text of the 102 built-in skills are translated (the skills are written to your folders in the interface language). The translations were proofread by independent AI reviewers, but **not by a native speaker**; the helper files the app writes (Copilot header, folder README) and the instructions sent to an AI service stay in French ([`docs/LANGUES.md`](docs/LANGUES.md), in French).
 
 ### Develop
 
