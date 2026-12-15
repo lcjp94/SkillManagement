@@ -1,4 +1,6 @@
-// Installeur Windows (NSIS). Seule la version Windows est produite (décision du 26 octobre 2026).
+// Installeur Windows (NSIS), et image disque macOS (.dmg, expérimentale : voir docs/DISTRIBUTION.md).
+// La version Windows est la seule testée sur ce poste (décision du 26 octobre 2026) ; la version macOS se construit
+// uniquement sur un Mac (le workflow GitHub « macOS » le fait), jamais depuis Windows.
 //
 // Signature de code : FACULTATIVE. Sans certificat, l'installeur n'est pas signé et Windows affiche une alerte
 // SmartScreen que la personne gère. Pour signer plus tard : variables CSC_LINK et CSC_KEY_PASSWORD (docs/DISTRIBUTION.md).
@@ -25,6 +27,20 @@ module.exports = {
   // Aucun module natif : rien à reconstruire
   npmRebuild: false,
   win: { target: [{ target: 'nsis', arch: ['x64'] }], icon: 'build/icon.png' },
+  // macOS : ni compte Apple Developer ni notarisation. La signature « ad hoc » ("-") est indispensable sur Apple Silicon
+  // (sans elle, l'application ne se lance pas) ; elle ne remplace pas une signature d'éditeur : Gatekeeper bloque encore
+  // le premier lancement. Le mode « runtime renforcé » est coupé, car il rejette les bibliothèques d'Electron en ad hoc.
+  mac: {
+    target: [{ target: 'dmg', arch: ['arm64', 'x64'] }],
+    icon: 'build/icon.png',
+    category: 'public.app-category.developer-tools',
+    identity: '-',
+    hardenedRuntime: false,
+    gatekeeperAssess: false,
+    notarize: false,
+    artifactName: 'SkillManagement-${version}-${arch}.${ext}'
+  },
+  dmg: { title: 'SkillManagement ${version}' },
   nsis: {
     oneClick: false,
     perMachine: false,

@@ -1,6 +1,6 @@
 # Distribution — état M7 (Windows)
 
-Seule la version **Windows x64** est produite (décision du 26 octobre 2026). Aucun installeur macOS ou Linux n'est construit.
+La version **Windows x64** est la seule testée (décision du 26 octobre 2026). Une image disque **macOS expérimentale** peut être construite sur un Mac GitHub (section « macOS » plus bas). Aucun installeur Linux n'est construit.
 
 Fichiers : `electron-builder.config.cjs` (installeur), `build/icon.png` (icône, générée par `scripts/icone.cjs`), `src/main/mises-a-jour.ts`, `src/renderer/src/screens/MiseAJour.tsx`, `e2e-installeur/installeur.spec.ts`, `playwright.installeur.config.ts`.
 
@@ -52,3 +52,13 @@ Pour signer plus tard, sans changer le code : définir `CSC_LINK` (fichier ou co
 - **Mise à jour silencieuse** : elle suppose que l'installation par utilisateur reste au même emplacement ; un dossier d'installation déplacé à la main n'est pas géré.
 - Le test d'installation ne vérifie pas visuellement l'assistant de l'installeur (il est lancé en mode silencieux) : le texte français de l'assistant n'a jamais été relu par un humain.
 - L'icône est un dessin simple généré par script, pas un travail de graphiste.
+
+## macOS (expérimental, demande du 15 décembre 2026)
+
+**Ce qui existe** : la cible `mac` de `electron-builder.config.cjs` (image disque `.dmg`, Apple Silicon `arm64` et Intel `x64`), le script `npm run package:mac` et le workflow GitHub `.github/workflows/macos.yml`. Un `.dmg` ne se construit **que sur un Mac** (vérifié : `electron-builder` refuse sous Windows) : le workflow, lancé à la main (*Actions > macOS > Run workflow*), le construit sur `macos-latest` et publie les images comme résultat du workflow (`installeur-macos`).
+
+**Signature** : il n'y a ni compte Apple Developer ni notarisation. L'application est signée **« ad hoc »** (`identity: "-"`, runtime renforcé coupé) : c'est nécessaire sur Apple Silicon, où une application non signée ne se lance pas, mais cela ne remplace pas une signature d'éditeur. Au premier lancement, **Gatekeeper bloque** l'application téléchargée : clic droit sur l'application > Ouvrir, ou *Réglages Système > Confidentialité et sécurité > Ouvrir quand même* ; en dernier recours, `xattr -cr /Applications/SkillManagement.app`. Pour supprimer cet avertissement : compte Apple Developer, certificat « Developer ID » et notarisation (variables `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`…), non faits.
+
+**Mises à jour** : aucune source n'est configurée pour macOS, et la mise à jour automatique d'une application macOS exige une signature d'éditeur.
+
+**Ce qui n'est PAS vérifié, et ne le sera pas avant un essai sur un vrai Mac** : le développement, les tests et la CI sont faits sous Windows ; **l'application n'a jamais été lancée sur macOS**. Le workflow exécute le test de fumée (étape qui peut échouer sans empêcher de récupérer l'image) : son résultat est la seule preuve. Le code reste écrit de façon portable (`path`, `os.homedir()`), mais plusieurs fonctions sont **propres à Windows** et ne fonctionneront pas (ou pas correctement) sur Mac : installation d'outils par `winget`, commandes PowerShell, recherche de Claude Code (`claude.exe`), emplacements de l'application Claude et de ses réglages, « Pour tous les projets » avec ses chemins Windows. Écrire et retirer des skills dans un dossier de projet est la partie la plus portable, mais elle n'a pas non plus été essayée sur Mac. Les tests unitaires et les parcours de bout en bout ne sont pas lancés sur Mac (beaucoup supposent Windows).
