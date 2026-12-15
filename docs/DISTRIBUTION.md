@@ -72,3 +72,4 @@ Pour signer plus tard, sans changer le code : définir `CSC_LINK` (fichier ou co
 - **Mise à jour silencieuse** : elle suppose que l'installation par utilisateur reste au même emplacement ; un dossier d'installation déplacé à la main n'est pas géré.
 - Le test d'installation ne vérifie pas visuellement l'assistant de l'installeur (il est lancé en mode silencieux) : le texte français de l'assistant n'a jamais été relu par un humain.
 - L'icône est un dessin simple généré par script, pas un travail de graphiste.
+

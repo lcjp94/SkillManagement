@@ -12,9 +12,12 @@ export function langueEffective(choix: ChoixLangue | undefined, localeSysteme: s
   return /^fr(\b|-|_)/i.test(localeSysteme) ? 'fr' : 'en'
 }
 
+/** Le texte d'une valeur : « faux », « nul » et « absent » ne s'écrivent pas (`condition && « texte »` donne un texte vide, jamais « false »). */
+const enTexte = (valeur: unknown): string => (valeur === false || valeur === null || valeur === undefined ? '' : String(valeur))
+
 /** Remplace « {0} », « {1} »… par les valeurs données. Un emplacement sans valeur est laissé tel quel. */
 export function remplir(modele: string, valeurs: readonly unknown[]): string {
-  return valeurs.length === 0 ? modele : modele.replace(/\{(\d+)\}/g, (brut, i: string) => (Number(i) < valeurs.length ? String(valeurs[Number(i)]) : brut))
+  return valeurs.length === 0 ? modele : modele.replace(/\{(\d+)\}/g, (brut, i: string) => (Number(i) < valeurs.length ? enTexte(valeurs[Number(i)]) : brut))
 }
 
 export type Dictionnaire = Readonly<Record<string, string>>

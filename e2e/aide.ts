@@ -15,12 +15,14 @@ export interface Session {
 }
 
 export async function lancer(
-  options: { dossiers?: number; donnees?: string; importFichier?: string; exportFichier?: string; github?: string; analyseApprofondie?: boolean; accueil?: string; langue?: 'fr' | 'en' } = {}
+  options: { dossiers?: number; donnees?: string; importFichier?: string; exportFichier?: string; github?: string; analyseApprofondie?: boolean; accueil?: string; langue?: 'fr' | 'en'; dossiersPrets?: string[]; video?: { dir: string; width: number; height: number } } = {}
 ): Promise<Session> {
   const donnees = options.donnees ?? mkdtempSync(join(tmpdir(), 'sm-e2e-donnees-'))
-  const dossiers = Array.from({ length: options.dossiers ?? 2 }, () => mkdtempSync(join(tmpdir(), 'sm-e2e-projet-')))
+  const dossiers = options.dossiersPrets ?? Array.from({ length: options.dossiers ?? 2 }, () => mkdtempSync(join(tmpdir(), 'sm-e2e-projet-')))
   const app = await electron.launch({
     args: ['.', `--user-data-dir=${donnees}`],
+    // Enregistrement vidéo : seulement pour la démonstration (e2e-demo), jamais pour les parcours de test
+    ...(options.video ? { recordVideo: { dir: options.video.dir, size: { width: options.video.width, height: options.video.height } } } : {}),
     env: {
       ...process.env,
       // Crochets de test, lus seulement par l'application non empaquetée
@@ -146,6 +148,7 @@ export async function texteInterface(page: Page): Promise<string> {
 export async function verifierEcran(page: Page, nom: string, { mesure = false } = {}): Promise<void> {
   const texte = await texteInterface(page)
   expect(texte, `jargon sur « ${nom} »`).not.toMatch(MOTS_INTERDITS)
+  expect(texte, `valeur technique affichée sur « ${nom} »`).not.toMatch(/false|undefined|\bnull\b|\bNaN\b|\[object Object\]/)
   if (!mesure) expect(texte, `mention de l'usage sur « ${nom} »`).not.toMatch(MOTS_D_USAGE)
   expect(await page.locator('h1').count(), `un seul h1 sur « ${nom} »`).toBe(1)
   const sansNom = await page.evaluate(() =>

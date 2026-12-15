@@ -39,6 +39,12 @@ describe('remplir', () => {
     expect(remplir('a {0} b {1}', ['x'])).toBe('a x b {1}')
     expect(remplir('rien', [])).toBe('rien')
   })
+
+  it('n’écrit jamais « false », « null » ni « undefined » : une condition fausse donne un texte vide', () => {
+    expect(remplir('{0} sur le disque{1}{2}', ['6 skills', false, undefined])).toBe('6 skills sur le disque')
+    expect(remplir('{0}{1}', [null, 0])).toBe('0')
+    expect(creerTraducteur({ '{0} sur le disque{1}': '{0} on disk{1}' }).modele('{0} sur le disque{1}', ['6', false])).toBe('6 on disk')
+  })
 })
 
 describe('traduire un modèle écrit dans le code', () => {
@@ -114,7 +120,7 @@ function textesInterface(): Map<string, string> {
   const trouves = new Map<string, string>()
   for (const f of sources('src/renderer/src')) {
     const visiter = (n: ts.Node): void => {
-      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 't') {
+      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && (n.expression.text === 't' || n.expression.text === 'tx')) {
         const a = n.arguments[0]
         if (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a))) trouves.set(a.text, f)
       }

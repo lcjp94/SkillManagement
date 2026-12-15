@@ -22,6 +22,7 @@
     "verifier:mesure": "tsx --tsconfig tsconfig.node.json scripts/verifier-mesure.mts",
     "essai:claude": "tsx --tsconfig tsconfig.node.json scripts/essai-claude.mjs",
     "essai:winget": "tsx --tsconfig tsconfig.node.json scripts/essai-winget.mjs",
+    "demo": "npm run build && playwright test --config playwright.demo.config.ts",
     "test:installeur": "playwright test --config playwright.installeur.config.ts"
   },
   "devDependencies": {
