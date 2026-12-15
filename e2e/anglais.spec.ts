@@ -83,6 +83,11 @@ test('l\'application s\'utilise entièrement en anglais, et la langue se règle 
     const premier = catalogue.find((k) => k.slug === 'revue-contrat')
     expect(premier?.name).toBe('Contract review')
     expect(premier?.category).toBe('juridique')
+    // Le contenu du skill (ce que l'assistant lira) est en anglais, avec le même identifiant
+    const detail = await lire<{ slug: string; content: string }>(page, 'catalogue.detail', { slug: 'revue-contrat' })
+    expect(detail.slug).toBe('revue-contrat')
+    expect(detail.content).toContain('# Contract review')
+    expect(detail.content).not.toMatch(/[àâçéèêëîïôùûœ]/i)
     const refus = await lire<{ message?: string }>(page, 'projets.liste', {}).catch((e: Error) => ({ message: e.message }))
     expect(refus).toBeTruthy()
 

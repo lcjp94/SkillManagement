@@ -12,7 +12,7 @@ import type { ContexteDisque } from '../fs/contexte'
 import { memeChemin } from '../fs/perimetre'
 import type { Lancer } from '../fs/processus'
 import type { JsonStore } from '../store/json-store'
-import type { Catalogue } from '@shared/data'
+import { skillsEnAnglais, type Catalogue } from '@shared/data'
 import { getAssistant } from '@shared/schemas/assistant'
 import type { Referentiels, SkillVue, AppInfo, MiseAJourVue } from '@shared/contrat'
 import type { Changements } from '@shared/schemas/changements'
@@ -118,8 +118,11 @@ export async function reprendre(s: Services, projetId: string | undefined): Prom
   await s.etat.update((etat) => ({ ...etat, projects: etat.projects.map((p) => (p.id === projetId ? { ...p, retireLe: undefined } : p)) }))
 }
 
+/** Les skills du catalogue dans la langue de l'interface : c'est aussi ce qui s'écrit sur le disque. */
+export const skillsIntegres = (s: Services): readonly Skill[] => (s.langue() === 'en' ? skillsEnAnglais(s.catalogue.skills) : s.catalogue.skills)
+
 /** Tous les skills connus : ceux du catalogue puis ceux de la personne. */
-export const tousLesSkills = (s: Services, etat: State = s.etat.get()): Skill[] => [...s.catalogue.skills, ...etat.userSkills]
+export const tousLesSkills = (s: Services, etat: State = s.etat.get()): Skill[] => [...skillsIntegres(s), ...etat.userSkills]
 
 // L'analyse d'un skill intégré ne change pas : elle est calculée une fois
 const analysesIntegrees = new Map<string, StatutScan>()
@@ -127,10 +130,12 @@ const analysesIntegrees = new Map<string, StatutScan>()
 export function analyseDe(s: Services, skill: Skill): StatutScan {
   const calcul = (): ResultatScan => s.ctx.scanner(`${skill.name}\n${skill.description}\n${skill.content}`)
   if (skill.source !== 'integre') return calcul().status
-  let statut = analysesIntegrees.get(skill.slug)
+  // La clé porte aussi la langue : le corps anglais est un autre texte, donc une autre analyse
+  const cle = `${skill.slug}|${skill.content.length}`
+  let statut = analysesIntegrees.get(cle)
   if (!statut) {
     statut = calcul().status
-    analysesIntegrees.set(skill.slug, statut)
+    analysesIntegrees.set(cle, statut)
   }
   return statut
 }

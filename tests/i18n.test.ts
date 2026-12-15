@@ -3,9 +3,12 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { creerScanner } from '../src/main/core/scan'
 import { MARQUE_MESSAGE, appeler } from '../src/main/services/registre'
+import { CONTENUS_EN, getCatalogue, skillsEnAnglais } from '../src/shared/data'
 import { DICTIONNAIRE_EN } from '../src/shared/dictionnaire-en'
 import { creerTraducteur, langueEffective, remplir } from '../src/shared/i18n'
+import { lireFichier } from './helpers/disque'
 import { creerBancServices, type BancServices } from './helpers/services'
 
 const dico = {
@@ -240,6 +243,96 @@ describe('réponses du processus principal en français', () => {
       expect(liste.find((k) => k.slug === 'revue-contrat')?.name).toBe('Revue de contrat')
       const e = await appeler(b.s, 'projets.fiche', { id: 'inexistant' }).then(() => null, (x: Error) => x)
       expect(e!.message).toBe(`${MARQUE_MESSAGE}Ce projet n’existe plus.`)
+    } finally {
+      await b.nettoyer()
+    }
+  })
+})
+
+describe('le contenu des skills intégrés en anglais', () => {
+  const { skills, scanRules } = getCatalogue()
+  const compte = (t: string, re: RegExp): number => (t.match(re) ?? []).length
+  const LISTE = /^(- |\d+\. |\d+-\d+\. )/gm
+
+  it('chaque skill intégré a sa traduction, et aucune traduction n’est orpheline', () => {
+    expect(Object.keys(CONTENUS_EN).sort()).toEqual(skills.map((k) => k.slug).sort())
+  })
+
+  it('garde la structure du texte français : même nom, mêmes titres, mêmes lignes de liste', () => {
+    for (const k of skills) {
+      const en = CONTENUS_EN[k.slug]!
+      const fr = k.content
+      expect(en.match(/^name: (.*)$/m)?.[1], k.slug).toBe(fr.match(/^name: (.*)$/m)?.[1])
+      expect(compte(en, /^# /gm), `${k.slug} : titres`).toBe(compte(fr, /^# /gm))
+      expect(compte(en, /^## /gm), `${k.slug} : sections`).toBe(compte(fr, /^## /gm))
+      expect(compte(en, LISTE), `${k.slug} : lignes de liste`).toBe(compte(fr, LISTE))
+      expect(/^description:/m.test(en), `${k.slug} : description`).toBe(/^description:/m.test(fr))
+    }
+  })
+
+  it('ne garde aucune lettre accentuée française, et reste de la taille du français', () => {
+    for (const k of skills) {
+      const en = CONTENUS_EN[k.slug]!
+      expect(en.match(/[àâçéèêëîïôùûœ]/i), k.slug).toBeNull()
+      expect(en.length, k.slug).toBeGreaterThan(k.content.length * 0.5)
+      expect(en.length, k.slug).toBeLessThan(k.content.length * 1.6)
+    }
+  })
+
+  it('reste sans danger pour l’analyse : jamais pire que le texte français', () => {
+    const scanner = creerScanner(scanRules)
+    const ordre = { clean: 0, warning: 1, danger: 2 }
+    for (const k of skills) {
+      const fr = scanner(`${k.name}\n${k.description}\n${k.content}`).status
+      const en = skillsEnAnglais([k])[0]!
+      const apres = scanner(`${en.name}\n${en.description}\n${en.content}`).status
+      expect(ordre[apres], k.slug).toBeLessThanOrEqual(ordre[fr])
+    }
+  })
+
+  it('ne change ni l’identifiant, ni la catégorie, ni l’estimation de taille : le conseil reste le même', () => {
+    const en = skillsEnAnglais(skills)
+    expect(en.map((k) => [k.slug, k.category, k.tokenEstimate, k.tags, k.levels, k.personas])).toEqual(
+      skills.map((k) => [k.slug, k.category, k.tokenEstimate, k.tags, k.levels, k.personas])
+    )
+    expect(en.find((k) => k.slug === 'revue-contrat')).toMatchObject({ name: 'Contract review', content: expect.stringContaining('# Contract review') })
+  })
+
+  const profil = { metier: 'juriste', aisance: 'debutant' as const, assistants: ['claude-code' as const], objectifs: ['juridique'] }
+
+  async function installer(langue: 'fr' | 'en'): Promise<{ b: BancServices; slug: string }> {
+    const b = await creerBancServices({ langue })
+    const conseil = await appeler(b.s, 'onboarding.conseil', profil)
+    const slugs = conseil.items.map((i) => i.skill.slug)
+    const { projetId } = await appeler(b.s, 'onboarding.terminer', { profil, slugs })
+    const r = await appeler(b.s, 'deploiement.apercu', { projetId, assistant: 'claude-code', racine: b.projet })
+    expect(r.apercu.lignes.length).toBeGreaterThan(0)
+    expect((await appeler(b.s, 'deploiement.appliquer', { projetId, assistant: 'claude-code' })).statut).toBe('applique')
+    return { b, slug: slugs[0]! }
+  }
+
+  it('en anglais, la fiche, l’analyse et le fichier écrit sur le disque sont en anglais', async () => {
+    const { b, slug } = await installer('en')
+    try {
+      const detail = await appeler(b.s, 'catalogue.detail', { slug })
+      expect(detail.content).toBe(CONTENUS_EN[slug])
+      expect(detail.description).not.toMatch(/[àâçéèêëîïôùûœ]/i)
+      const ecrit = await lireFichier(b.projet, `.claude/skills/${slug}/SKILL.md`)
+      expect(ecrit).toContain(CONTENUS_EN[slug]!.split('\n').find((l) => l.startsWith('# '))!)
+      expect(ecrit).not.toMatch(/[àâçéèêëîïôùûœ]/i)
+    } finally {
+      await b.nettoyer()
+    }
+  })
+
+  it('en français, rien ne change : le fichier écrit garde le texte d’origine', async () => {
+    const { b, slug } = await installer('fr')
+    try {
+      const origine = skills.find((k) => k.slug === slug)!
+      const detail = await appeler(b.s, 'catalogue.detail', { slug })
+      expect(detail.content).toBe(origine.content)
+      const ecrit = await lireFichier(b.projet, `.claude/skills/${slug}/SKILL.md`)
+      expect(ecrit).toContain(origine.content.split('\n').find((l) => l.startsWith('# '))!)
     } finally {
       await b.nettoyer()
     }
