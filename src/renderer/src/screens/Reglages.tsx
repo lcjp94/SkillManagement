@@ -197,13 +197,6 @@ export function Reglages() {
         <h2 id="titre-maj">{t('Mises à jour')}</h2>
         <SectionMiseAJour />
       </section>
-      <section aria-labelledby="titre-apropos" className="carte flex flex-col gap-2">
-        <h2 id="titre-apropos">{t('À propos')}</h2>
-        <p>
-          {t('{0} version {1}. Licence MIT.', info.nom, info.version)}
-        </p>
-        <p className="text-doux">{t('Vos projets, votre profil et vos réglages restent sur cet ordinateur. L’application ne se connecte à internet que si vous le demandez : pour une rédaction avec le service d’IA que vous avez choisi, ou pour chercher des skills sur GitHub.')}</p>
-      </section>
     </div>
   )
 }

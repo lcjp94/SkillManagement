@@ -14,6 +14,7 @@ export type Route =
   | { nom: 'etat' }
   | { nom: 'mesure' }
   | { nom: 'reglages' }
+  | { nom: 'a-propos' }
 
 export function lireRoute(hash: string): Route {
   const [chemin = '', requete = ''] = hash.replace(/^#\/?/, '').split('?')
@@ -30,6 +31,8 @@ export function lireRoute(hash: string): Route {
       return { nom: 'mesure' }
     case 'reglages':
       return { nom: 'reglages' }
+    case 'a-propos':
+      return { nom: 'a-propos' }
     case 'projets': {
       if (morceaux[1] === 'nouveau') return { nom: 'nouveau-projet' }
       if (morceaux[1]) {
@@ -54,6 +57,7 @@ export const lien = {
   etat: '#/etat-des-lieux',
   mesure: '#/tableau-de-bord',
   reglages: '#/reglages',
+  aPropos: '#/a-propos',
   demarrage: '#/demarrage',
   projet: (id: string, onglet: Onglet = 'skills', installer = false): string =>
     `#/projets/${encodeURIComponent(id)}/${onglet}${installer ? '?installer' : ''}`

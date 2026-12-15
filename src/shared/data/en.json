@@ -1532,5 +1532,9 @@
  "Les changements sont trop nombreux pour être tous affichés.": "There are too many changes to show them all.",
  "Votre version actuelle est gardée : vous pourrez y revenir. Les copies déjà installées dans vos projets ne changent pas tant que vous ne les réinstallez pas.": "Your current version is kept: you will be able to go back to it. Copies already installed in your projects do not change until you reinstall them.",
  "Nouvelle version à installer": "New version to install",
- "Ces skills sont déjà installés ici, dans une version plus ancienne que celle de votre bibliothèque. Les fichiers remplacés sont gardés en sauvegarde.": "These skills are already installed here, in an older version than the one in your library. Replaced files are kept as backups."
+ "Ces skills sont déjà installés ici, dans une version plus ancienne que celle de votre bibliothèque. Les fichiers remplacés sont gardés en sauvegarde.": "These skills are already installed here, in an older version than the one in your library. Replaced files are kept as backups.",
+ "Auteur": "Author",
+ "SkillManagement est une application créée par {0}.": "SkillManagement is an application created by {0}.",
+ "Voir son profil LinkedIn": "View the LinkedIn profile",
+ "L’application": "The application"
 }

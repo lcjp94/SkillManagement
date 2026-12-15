@@ -11,7 +11,8 @@ Code : `src/renderer/src/` (écrans dans `screens/`, composants dans `ui.tsx`, t
 | Nouveau projet (4 étapes) | nom → besoins (+ « autre besoin ») → assistants et dossier (sélecteur natif, mémorisé) → proposition avec couverture, lacunes, arborescence et espace ; « Enregistrer » ou « Enregistrer et appliquer » |
 | Fiche projet | onglets *Skills* (cocher/écarter, couverture, ajouter, suggestions d'ajouts et de retraits sans rien appliquer), *Arborescence*, *Déploiements* (aperçu, installation, désinstallation, annulation, ouvrir le dossier), *Historique* ; modifier, dupliquer, exporter, archiver, supprimer (propose de désinstaller d'abord) |
 | Bibliothèque | recherche, catégorie, badges *Installé* / *Sélectionné*, « Ajouter à un projet » puis message avec le bouton « Installer » |
-| Réglages | profil, thème (automatique, clair, sombre), à propos |
+| Réglages | profil, thème (automatique, clair, sombre) |
+| À propos | auteur et lien LinkedIn, copyright, version, licence |
 
 Conventions d'interface : tout le texte est en français, vouvoiement neutre. Les noms de skills et de projets sont des **données** (`data-donnee`), pas des libellés. Le détail technique (taille en tokens, liste des fichiers) n'apparaît que dans « Voir le détail ». Un message, en bas, annonce chaque résultat ; une zone `aria-live` annonce chaque étape d'un parcours.
 

@@ -286,8 +286,9 @@ test('mise à jour : vérifiée, téléchargée et installée seulement sur dema
     try {
       const page = await app2.firstWindow()
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projets')
-      await page.getByRole('link', { name: 'Réglages' }).click()
+      await page.getByRole('link', { name: 'À propos' }).click()
       await expect(page.getByText(/SkillManagement version 0\.1\.1/)).toBeVisible()
+      await page.getByRole('link', { name: 'Réglages' }).click()
       await expect(page.getByLabel('Prénom')).toHaveValue('Camille')
     } finally {
       await app2.close()
