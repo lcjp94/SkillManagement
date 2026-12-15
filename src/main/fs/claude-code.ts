@@ -1,6 +1,6 @@
 // Où se trouvent Claude Code et l'application Claude sur ce poste. Constats : docs/R0-VERIFICATIONS.md.
 import { readdir } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, posix } from 'node:path'
 import { existe } from './lecture'
 import { developper, lirePathInscrit, type Registre } from './path-windows'
 import { trouverExecutable, type Lancer } from './processus'
@@ -25,7 +25,7 @@ export interface Poste {
 /** Lancée depuis le Finder, une application reçoit un PATH réduit à /usr/bin:/bin… : Homebrew et ~/.local/bin en sont absents. */
 export function completerPathMac(path: string, accueil: string): string {
   const dossiers = path.split(':').filter(Boolean)
-  for (const d of ['/opt/homebrew/bin', '/usr/local/bin', join(accueil, '.local', 'bin')]) if (!dossiers.includes(d)) dossiers.push(d)
+  for (const d of ['/opt/homebrew/bin', '/usr/local/bin', posix.join(accueil, '.local', 'bin')]) if (!dossiers.includes(d)) dossiers.push(d)
   return dossiers.join(':')
 }
 

@@ -45,7 +45,8 @@ describe('le poste sous macOS', () => {
     expect(await trouverExecutable('rg', join(accueil, 'bin'), 'darwin', ['.exe'])).toBeNull()
   })
 
-  it('un fichier non exécutable n’est pas un programme', async () => {
+  // Windows n'a pas de bit d'exécution : « X_OK » y vaut « le fichier existe »
+  it.skipIf(process.platform === 'win32')('un fichier non exécutable n’est pas un programme', async () => {
     await mkdir(join(accueil, 'bin'))
     await writeFile(join(accueil, 'bin', 'gh'), 'texte')
     expect(await trouverExecutable('gh', join(accueil, 'bin'), 'darwin')).toBeNull()
