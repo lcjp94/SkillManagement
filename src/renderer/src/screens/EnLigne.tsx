@@ -3,7 +3,7 @@ import { Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ApercuImportVue, Sortie } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
-import { Alerte, Btn, Chargement, Dialogue, Donnee, Pastille, pluriel, useNotifs } from '../ui'
+import { Alerte, Btn, Chargement, dateJour, Dialogue, Donnee, Pastille, pluriel, useNotifs } from '../ui'
 import { ProblemesAnalyse } from './Analyse'
 import { NomDistantAvecResume } from './ResumeSkill'
 import { t } from '../i18n'
@@ -89,12 +89,13 @@ export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?:
         <legend className="mb-1 font-semibold">{t('Où chercher')}</legend>
         {sources.donnees && (
           <ul className="flex flex-col gap-1.5">
-            {[...sources.donnees.defaut.map((d) => ({ repo: d.repo, libelle: d.libelle, perso: false })), ...sources.donnees.perso.map((r) => ({ repo: r, libelle: r, perso: true }))].map((s) => (
+            {[...sources.donnees.defaut.map((d) => ({ repo: d.repo, libelle: d.libelle, perso: false, info: `${d.licence ? t('licence {0}', d.licence) : t('aucune licence déclarée')} · ${t('vue le {0}', dateJour(`${d.verifieLe}T12:00:00`))}` })), ...sources.donnees.perso.map((r) => ({ repo: r, libelle: r, perso: true, info: null }))].map((s) => (
               <li key={s.repo} className="flex items-center gap-2">
                 <label className="flex items-center gap-2">
                   <input type="checkbox" className="size-4" checked={actives.includes(s.repo)} onChange={(e) => setChoisies(e.target.checked ? [...actives, s.repo] : actives.filter((r) => r !== s.repo))} />
                   <Donnee>{s.libelle}</Donnee>
                 </label>
+                {s.info && <span className="text-sm text-doux">({s.info})</span>}
                 {s.perso && (
                   <button type="button" aria-label={t('Retirer {0} de la liste', s.repo)} className="rounded-full p-1 text-doux hover:text-texte" onClick={() => retirer(s.repo)}>
                     <X size={14} aria-hidden="true" />
@@ -157,6 +158,11 @@ export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?:
       {resultats && !occupe && (
         <section aria-live="polite" className="flex flex-col gap-3">
           <p className="text-sm text-doux">{pluriel(resultats.total, t('skill trouvé'), t('skills trouvés'))}{resultats.total > resultats.resultats.length ? t(' (les {0} premiers sont affichés)', resultats.resultats.length) : ''}.</p>
+          {resultats.incomplets.length > 0 && (
+            <Alerte ton="attention">
+              {t('GitHub n’a pas rendu tous les fichiers de :')} <Donnee>{resultats.incomplets.join(', ')}</Donnee>. {t('La recherche y est partielle.')}
+            </Alerte>
+          )}
           {resultats.erreurs.map((e) => (
             <Alerte key={e.repo} ton="attention">
               <Donnee>{e.repo}</Donnee> : {e.message}

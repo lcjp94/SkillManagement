@@ -215,6 +215,10 @@ test('recherche en ligne : dépôt ajouté, résultats, licence, analyse avant i
     await page.getByRole('link', { name: 'Bibliothèque' }).click()
     await page.getByRole('tab', { name: 'Chercher en ligne' }).click()
     await verifierEcran(page, 'Bibliothèque – en ligne')
+    // Les cinq sources par défaut disent leur licence et le jour où elle a été relevée
+    await expect(page.getByText('(licence MIT · vue le 15 décembre 2026)')).toHaveCount(3)
+    await expect(page.getByText('(aucune licence déclarée · vue le 15 décembre 2026)')).toHaveCount(2)
+    await expect(page.getByRole('checkbox', { name: 'obra : superpowers' })).toBeChecked()
 
     // Ajouter un dépôt, puis chercher
     await page.getByLabel('Ajouter un dépôt ou un fichier').fill('acme/skills')

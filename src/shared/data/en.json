@@ -1477,5 +1477,8 @@
  "version du dépôt {0}": "repository version {0}",
  "version du dépôt inconnue": "repository version unknown",
  "Contient :": "Contains:",
- "Le contenu est lu et analysé quand vous cliquez sur « Voir et importer ».": "The content is read and checked when you click “View and import”."
+ "Le contenu est lu et analysé quand vous cliquez sur « Voir et importer ».": "The content is read and checked when you click “View and import”.",
+ "vue le {0}": "checked on {0}",
+ "GitHub n’a pas rendu tous les fichiers de :": "GitHub did not return every file of:",
+ "La recherche y est partielle.": "Search there is partial."
 }

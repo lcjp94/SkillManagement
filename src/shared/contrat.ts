@@ -731,13 +731,22 @@ export const CONTRAT = {
   'skills.analyser': { entree: NouveauSkillSchema, sortie: AnalyseSkillVueSchema },
   'skills.creer': { entree: NouveauSkillSchema.extend({ confirme: z.boolean().optional() }), sortie: z.object({ slug: SlugSchema }) },
   'skills.supprimer': { entree: z.object({ slug: SlugSchema }), sortie: Rien },
-  'sources.liste': { entree: Vide, sortie: z.object({ defaut: z.array(z.object({ repo: z.string(), libelle: z.string() })), perso: z.array(z.string()) }) },
+  'sources.liste': {
+    entree: Vide,
+    sortie: z.object({ defaut: z.array(z.object({ repo: z.string(), libelle: z.string(), licence: z.string().nullable(), verifieLe: z.string() })), perso: z.array(z.string()) })
+  },
   'sources.ajouter': { entree: z.object({ repo: z.string().max(200) }), sortie: z.object({ perso: z.array(z.string()) }) },
   'sources.retirer': { entree: z.object({ repo: z.string().max(200) }), sortie: z.object({ perso: z.array(z.string()) }) },
   'sources.adresse': { entree: z.object({ adresse: z.string().max(600) }), sortie: ReferenceSkillSchema.nullable() },
   'sources.rechercher': {
-    entree: z.object({ requete: z.string().max(200), repos: z.array(z.string().max(200)).max(12) }),
-    sortie: z.object({ resultats: z.array(SkillDistantVueSchema), total: z.number(), erreurs: z.array(z.object({ repo: z.string(), message: z.string() })) })
+    entree: z.object({ requete: z.string().max(200), repos: z.array(z.string().max(200)).max(20) }),
+    sortie: z.object({
+      resultats: z.array(SkillDistantVueSchema),
+      total: z.number(),
+      erreurs: z.array(z.object({ repo: z.string(), message: z.string() })),
+      /** Dépôts dont GitHub n'a pas rendu tous les fichiers : la recherche y est partielle. */
+      incomplets: z.array(z.string())
+    })
   },
   'sources.apercu': { entree: ReferenceSkillSchema, sortie: ApercuImportVueSchema },
   'maj.etat': { entree: Vide, sortie: MiseAJourVueSchema },

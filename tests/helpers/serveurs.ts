@@ -91,6 +91,8 @@ export interface FixturesGithub {
   licences?: Record<string, string>
   /** repo → empreinte de commit rendue pour sa version courante (sans elle, l'API répond 404 : « version inconnue »). */
   commits?: Record<string, string>
+  /** Dépôts dont l'arbre est annoncé comme « tronqué » par GitHub (trop gros pour être rendu en entier). */
+  tronques?: string[]
   /** Réponse forcée de l'API (ex. 403 pour la limite de requêtes). */
   statutApi?: number
 }
@@ -112,7 +114,7 @@ export async function demarrerServeurGithub(f: FixturesGithub): Promise<ServeurG
       if (arbre) {
         const depot = f.depots[arbre[1]!]
         if (!depot) return void res.writeHead(404).end('{}')
-        return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ tree: Object.keys(depot).map((path) => ({ path, type: 'blob' })), truncated: false }))
+        return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ tree: Object.keys(depot).map((path) => ({ path, type: 'blob' })), truncated: f.tronques?.includes(arbre[1]!) ?? false }))
       }
       const commit = /^\/api\/repos\/([^/]+\/[^/]+)\/commits\/[^/]+$/.exec(chemin)
       if (commit) {

@@ -35,7 +35,7 @@ L'import garde le dépôt, le chemin et l'empreinte du contenu ; la licence est 
 - Les anciens imports restent valides (champs facultatifs) et affichent « version inconnue ».
 - Aucune étiquette sur les skills intégrés (décision).
 
-## S2. Sources (à faire)
+## S2. Sources — FAIT le 15 décembre 2026
 
 - Libellé, licence vérifiée et date de vérification par source.
 - Ajouter `obra/superpowers` et `mattpocock/skills`.
@@ -66,4 +66,6 @@ Textes `t(...)` et `en.json`, tests unitaires et de parcours, aucun texte techni
 
 - **S1 et S4 faits** (15 décembre 2026) : `src/shared/schemas/catalog.ts` (champs de provenance), `src/main/sources/github.ts` (`Sources.commit`), `src/main/services/enligne.ts` (`lireAvecProvenance`), `src/main/core/skillmd.ts` (`version` de l'en-tête, `titresDuSkill`), `src/renderer/src/ui.tsx` (`InfoBulle`), `src/renderer/src/screens/ResumeSkill.tsx` (contenu), Bibliothèque, onglet Skills d'un projet et résultats en ligne. Tests : `tests/sources.test.ts`, `tests/skillmd.test.ts`, parcours « recherche en ligne ».
 - **Non vérifié** : l'import contre le vrai GitHub avec résolution du commit (seul un faux serveur GitHub a servi aux tests ; la forme de la réponse « commits » avec l'en-tête `application/vnd.github.sha` suit la documentation de GitHub mais n'a pas été essayée en vrai). L'info-bulle n'a pas été essayée avec un lecteur d'écran (seulement le contrôle automatique d'accessibilité et le clavier).
-- **À faire** : S2 (sources, limite de 400 fichiers), S3 (mises à jour).
+- **S2 fait** (15 décembre 2026) : cinq sources par défaut (`src/main/sources/github.ts`), chacune avec sa licence et le jour où elle a été relevée, affichés dans la liste « Où chercher » ; `obra/superpowers` (15 skills) et `mattpocock/skills` (39) ajoutés ; limite de 400 fichiers portée à 5 000, et un dépôt que GitHub ne rend pas en entier est signalé (« La recherche y est partielle ») ; limite de 12 dépôts par recherche portée à 20 (5 par défaut + 10 ajoutés ne tenaient pas) ; la recherche d'un nom avec tiret (« seo-local ») ne trouvait rien : corrigé.
+- **Vérifié contre le vrai GitHub** le 15 décembre 2026, avec le code de l'application : les cinq dépôts sont listés en entier (20, 864, 494, 15 et 39 skills, aucun tronqué), les licences relevées correspondent à celles de GitHub, la version de chaque dépôt est résolue (en-tête `application/vnd.github.sha`) et un fichier se lit à une version précise. Un import complet dans l'application n'a pas été fait contre le vrai GitHub.
+- **À faire** : S3 (mises à jour).

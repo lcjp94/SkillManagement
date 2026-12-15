@@ -7,14 +7,22 @@ import { ReseauError, requeteBornee, type Fetch } from '../ai/http'
 export interface SourceDefaut {
   repo: string
   libelle: string
+  /** Licence déclarée par le dépôt lui-même (API GitHub) ; `null` : le dépôt n'en déclare aucune. */
+  licence: string | null
+  /** Jour où cette licence a été relevée, au format AAAA-MM-JJ : elle peut avoir changé depuis. */
+  verifieLe: string
 }
 
-// Reprise de la première version. Aucun de ces dépôts n'est redistribué : leurs skills ne sont téléchargés que sur
-// demande de la personne, qui voit la licence déclarée avant d'importer.
+// Aucun de ces dépôts n'est redistribué avec l'application : leurs skills ne sont téléchargés que sur demande de la
+// personne, qui voit la licence déclarée (relue à ce moment-là) avant d'importer. La licence notée ici ne sert qu'à
+// l'information de la liste. Anthropic, Composio et awesome-copilot viennent de la première version ; les deux autres
+// ont été ajoutés le 15 décembre 2026 après vérification (dépôt existant, skills présents, licence relevée).
 export const SOURCES_PAR_DEFAUT: SourceDefaut[] = [
-  { repo: 'anthropics/skills', libelle: 'Anthropic (officiel)' },
-  { repo: 'ComposioHQ/awesome-claude-skills', libelle: 'Composio : awesome-claude-skills' },
-  { repo: 'github/awesome-copilot', libelle: 'GitHub : awesome-copilot' }
+  { repo: 'anthropics/skills', libelle: 'Anthropic (officiel)', licence: null, verifieLe: '2026-12-15' },
+  { repo: 'ComposioHQ/awesome-claude-skills', libelle: 'Composio : awesome-claude-skills', licence: null, verifieLe: '2026-12-15' },
+  { repo: 'github/awesome-copilot', libelle: 'GitHub : awesome-copilot', licence: 'MIT', verifieLe: '2026-12-15' },
+  { repo: 'obra/superpowers', libelle: 'obra : superpowers', licence: 'MIT', verifieLe: '2026-12-15' },
+  { repo: 'mattpocock/skills', libelle: 'mattpocock : skills', licence: 'MIT', verifieLe: '2026-12-15' }
 ]
 
 export interface ReferenceSkill {
@@ -46,7 +54,8 @@ const REPO = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/
 const CHEMIN = /^[A-Za-z0-9_. @()+,=~-]+(?:\/[A-Za-z0-9_. @()+,=~-]+)*$/
 const TAILLE_FICHIER_MAX = 200_000
 const DUREE_CACHE_MS = 60 * 60_000
-const LIMITE_DEPOT = 400
+// Plus grand dépôt connu : 864 skills. La liste de GitHub est de toute façon bornée, et la réponse l'annonce (« tronqué »).
+const LIMITE_DEPOT = 5000
 
 export const estDepotValide = (repo: string): boolean => REPO.test(repo) && !repo.split('/').some((p) => p === '.' || p === '..')
 
@@ -204,25 +213,33 @@ export class Sources {
   }
 
   /** Recherche par mots dans les chemins des dépôts choisis, puis décrit les meilleurs résultats. */
-  async rechercher(repos: string[], requete: string, limite = 24): Promise<{ resultats: SkillDistant[]; total: number; erreurs: { repo: string; message: string }[] }> {
+  async rechercher(
+    repos: string[],
+    requete: string,
+    limite = 24
+  ): Promise<{ resultats: SkillDistant[]; total: number; erreurs: { repo: string; message: string }[]; incomplets: string[] }> {
     const erreurs: { repo: string; message: string }[] = []
+    const incomplets: string[] = []
     const tous: ReferenceSkill[] = []
     await Promise.all(
       repos.map(async (repo) => {
         try {
-          for (const path of (await this.lister(repo)).chemins) tous.push({ repo, path })
+          const liste = await this.lister(repo)
+          if (liste.tronque) incomplets.push(repo)
+          for (const path of liste.chemins) tous.push({ repo, path })
         } catch (e) {
           erreurs.push({ repo, message: e instanceof Error ? e.message : 'Dépôt inaccessible.' })
         }
       })
     )
-    const mots = requete.toLowerCase().split(/\s+/).filter(Boolean)
+    // Les chemins sont comparés avec des espaces à la place de « - », « _ » et « / » : les mots saisis aussi (« seo-local »)
+    const mots = requete.toLowerCase().replace(/[-_/]/g, ' ').split(/\s+/).filter(Boolean)
     const note = (r: ReferenceSkill): number => {
       const texte = r.path.toLowerCase().replace(/[-_/]/g, ' ')
       return mots.reduce((s, m) => s + (texte.includes(m) ? (dossierDe(r.path).toLowerCase().includes(m) ? 3 : 1) : 0), 0)
     }
     const retenus = mots.length > 0 ? tous.map((r) => ({ r, n: note(r) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => x.r) : tous
     const resultats = await Promise.all(retenus.slice(0, limite).map((r) => this.decrire(r)))
-    return { resultats, total: retenus.length, erreurs: erreurs.sort((a, b) => a.repo.localeCompare(b.repo)) }
+    return { resultats, total: retenus.length, erreurs: erreurs.sort((a, b) => a.repo.localeCompare(b.repo)), incomplets: incomplets.sort() }
   }
 }

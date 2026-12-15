@@ -86,6 +86,12 @@ describe('recherche', () => {
     expect(r.total).toBe(2)
   })
 
+  it('un nom écrit avec un tiret (« seo-local ») trouve le skill', async () => {
+    await appel('sources.ajouter', { repo: 'acme/skills' })
+    const r = await appel('sources.rechercher', { requete: 'seo-local', repos: ['acme/skills'] })
+    expect(r.resultats[0]!.name).toBe('seo-local')
+  })
+
   it('sans mot, rend tous les skills du dépôt (jamais le README)', async () => {
     await appel('sources.ajouter', { repo: 'acme/skills' })
     const r = await appel('sources.rechercher', { requete: '', repos: ['acme/skills'] })
@@ -116,9 +122,55 @@ describe('recherche', () => {
   })
 })
 
+describe('sources par défaut', () => {
+  it('chacune dit sa licence (ou son absence) et le jour où elle a été relevée', async () => {
+    const { defaut } = await appel('sources.liste')
+    expect(defaut).toHaveLength(5)
+    for (const d of defaut) expect(d.verifieLe, d.repo).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(Object.fromEntries(defaut.map((d) => [d.repo, d.licence]))).toEqual({
+      'anthropics/skills': null,
+      'ComposioHQ/awesome-claude-skills': null,
+      'github/awesome-copilot': 'MIT',
+      'obra/superpowers': 'MIT',
+      'mattpocock/skills': 'MIT'
+    })
+  })
+
+  it('un grand dépôt (plus de 400 skills) est cherché en entier', async () => {
+    const grand = Object.fromEntries(Array.from({ length: 864 }, (_, i) => [`skills/skill-${i}/SKILL.md`, skillMd(`skill-${i}`, `Skill numéro ${i}`)]))
+    await gh.fermer()
+    gh = await demarrerServeurGithub({ depots: { 'acme/grand': grand } })
+    b.s.sources = new Sources({ apiBase: `${gh.base}/api`, rawBase: `${gh.base}/raw` })
+    await appel('sources.ajouter', { repo: 'acme/grand' })
+    const tous = await appel('sources.rechercher', { requete: '', repos: ['acme/grand'] })
+    expect(tous.total).toBe(864)
+    expect(tous.incomplets).toEqual([])
+    // Un skill au-delà du 400e est trouvable par son nom
+    const un = await appel('sources.rechercher', { requete: 'skill-863', repos: ['acme/grand'] })
+    expect(un.resultats[0]!.name).toBe('skill-863')
+  })
+
+  it('un dépôt que GitHub ne rend pas en entier est signalé comme incomplet', async () => {
+    await gh.fermer()
+    gh = await demarrerServeurGithub({ depots: DEPOTS, tronques: ['acme/skills'] })
+    b.s.sources = new Sources({ apiBase: `${gh.base}/api`, rawBase: `${gh.base}/raw` })
+    await appel('sources.ajouter', { repo: 'acme/skills' })
+    const r = await appel('sources.rechercher', { requete: 'seo', repos: ['acme/skills', 'autre/depot'] })
+    expect(r.incomplets).toEqual(['acme/skills'])
+    expect(r.resultats.length).toBeGreaterThan(0)
+  })
+
+  it('on peut chercher dans les cinq sources par défaut et dix dépôts ajoutés à la fois', async () => {
+    const quinze = [...(await appel('sources.liste')).defaut.map((d) => d.repo), ...Array.from({ length: 10 }, (_, i) => `acme/depot${i}`)]
+    expect(quinze).toHaveLength(15)
+    const r = await appel('sources.rechercher', { requete: 'seo', repos: quinze }).catch((e: Error) => e)
+    expect(r).not.toBeInstanceOf(Error)
+  })
+})
+
 describe('sources ajoutées', () => {
   it('ajoute un dépôt qui existe et contient des skills, le retrouve, le retire', async () => {
-    expect((await appel('sources.liste')).defaut.map((d) => d.repo)).toEqual(['anthropics/skills', 'ComposioHQ/awesome-claude-skills', 'github/awesome-copilot'])
+    expect((await appel('sources.liste')).defaut.map((d) => d.repo)).toEqual(['anthropics/skills', 'ComposioHQ/awesome-claude-skills', 'github/awesome-copilot', 'obra/superpowers', 'mattpocock/skills'])
     expect(await appel('sources.ajouter', { repo: 'https://github.com/acme/skills.git' })).toEqual({ perso: ['acme/skills'] })
     expect((await appel('sources.liste')).perso).toEqual(['acme/skills'])
     expect(await appel('sources.retirer', { repo: 'acme/skills' })).toEqual({ perso: [] })
