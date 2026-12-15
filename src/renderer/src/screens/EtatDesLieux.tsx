@@ -1,11 +1,13 @@
 // État des lieux : ce qui est installé pour Claude Code et l'application Claude. Il ne lit que ; les seuls changements
 // sont ceux que la personne demande (sommeil, extensions, connexions), et ils se défont.
-import { useId, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ChangementVue, DossierInventaire, EtatVerification, InventaireVue } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, Champ, Chargement, Donnee, Pastille, dateCourte, pluriel, useNotifs } from '../ui'
+import { RubriquesApplication } from './ApplicationClaude'
 import { AjouterConnexion, SuiteVerification, VERIFICATIONS } from './Connexions'
 import { AjouterOutil, RetirerOutil } from './Outils'
+import { Ligne, Rubrique } from './Rubrique'
 import { AjouterExtension, DialogueOu, JournalChangements, PRISE_EN_COMPTE, type Ou } from './Changements'
 
 type Portee = InventaireVue['skills'][number]['portee']
@@ -227,40 +229,6 @@ function useGestes(dossier: DossierInventaire, onChange: () => void) {
 }
 
 /** Une rubrique repliable : dépliée tant que la liste reste courte. */
-function Rubrique({ titre, nombre, aide, pied, children }: { titre: string; nombre: number; aide: string; pied?: ReactNode; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className="carte flex flex-col gap-2">
-      <h2 id={id}>
-        {titre} <span className="text-doux">({nombre})</span>
-      </h2>
-      <p className="text-sm text-doux">{aide}</p>
-      {nombre === 0 ? (
-        <p>Rien à signaler ici.</p>
-      ) : (
-        <details open={nombre <= 8}>
-          <summary className="cursor-pointer font-semibold">Voir la liste</summary>
-          <ul className="mt-2 flex flex-col divide-y divide-separateur">{children}</ul>
-        </details>
-      )}
-      {pied}
-    </section>
-  )
-}
-
-function Ligne({ nom, detail, suite, children }: { nom: ReactNode; detail?: ReactNode; suite?: ReactNode; children?: ReactNode }) {
-  return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
-      <span className="min-w-0 flex-1">
-        <span className="font-semibold break-words">{nom}</span>
-        {detail && <span className="block text-sm break-words text-doux">{detail}</span>}
-      </span>
-      <span className="flex flex-wrap gap-1.5">{children}</span>
-      {suite && <div className="w-full">{suite}</div>}
-    </li>
-  )
-}
-
 function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: DossierInventaire; ajouts: ChangementVue[]; onChange: () => void }) {
   const gestes = useGestes(dossier, onChange)
   const origines = { commande: 'en terminal', application: 'dans l’application Claude' }
@@ -390,15 +358,7 @@ function Releve({ v, dossier, ajouts, onChange }: { v: InventaireVue; dossier: D
 
       <RubriqueOutils v={v} ajouts={ajouts} onChange={onChange} />
 
-      {v.application.presente && (
-        <Rubrique titre="Application Claude (discussion)" nombre={v.application.connexions.length} aide="Les connexions réglées pour la discussion dans l’application Claude.">
-          {v.application.connexions.map((c) => (
-            <Ligne key={c.nom} nom={<Donnee>{c.nom}</Donnee>} detail={<Donnee>{c.cible}</Donnee>}>
-              {c.cleEnClair && <Pastille ton="attention">Clé écrite en clair</Pastille>}
-            </Ligne>
-          ))}
-        </Rubrique>
-      )}
+      <RubriquesApplication v={v} onChange={onChange} />
 
       <DialogueOu
         key={gestes.aSituer ? 'ouvert' : 'ferme'}

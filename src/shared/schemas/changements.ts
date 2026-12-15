@@ -14,14 +14,14 @@ export const ChangementSchema = z.object({
   /** « en-cours » resté : coupure au milieu. « laisse » : modifié depuis par quelqu'un d'autre, on n'y touche plus. */
   etat: z.enum(['en-cours', 'fait', 'defait', 'laisse']),
   defaitLe: z.iso.datetime().optional(),
-  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil']),
-  /** Nom du skill, de la connexion, commande de l'outil, ou identifiant « nom@place-de-marché » de l'extension. */
+  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil', 'connexion-application', 'archive-skill']),
+  /** Nom du skill, de la connexion, commande de l'outil, ou identifiant « nom@place-de-marché » de l'extension. Archive de skill : le skill ; le fichier est « <nom>.zip » dans `dossier`. */
   nom: z.string().min(1).max(200),
   portee: PorteeReglageSchema,
   /** Null quand la portée est « partout ». Propre à cet ordinateur. */
   dossier: z.string().nullable(),
   avant: Valeur,
-  /** Connexion : empreinte de la configuration posée, jamais la configuration. Outil : version installée. */
+  /** Connexion : empreinte de la configuration posée, jamais la configuration. Outil : version installée. Archive de skill : empreinte du fichier écrit. */
   apres: Valeur,
   /** Ce qui n'existait pas avant : à faire disparaître en défaisant, si plus rien d'autre ne s'y trouve. */
   fichierCree: z.boolean(),

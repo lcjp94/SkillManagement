@@ -19,7 +19,14 @@ const Commun = {
 const FicheSchema = z.discriminatedUnion('type', [
   z.object({ ...Commun, type: z.literal('en-ligne'), url: z.url({ protocol: /^https$/ }) }),
   // La version est exacte : « la dernière » ferait exécuter un code que personne n'a regardé
-  z.object({ ...Commun, type: z.literal('programme'), paquet: z.string().regex(/^(@[a-z0-9-]+\/)?[a-z0-9][a-z0-9.-]*$/), version: z.string().regex(/^\d+\.\d+\.\d+$/) })
+  z.object({
+    ...Commun,
+    type: z.literal('programme'),
+    paquet: z.string().regex(/^(@[a-z0-9-]+\/)?[a-z0-9][a-z0-9.-]*$/),
+    version: z.string().regex(/^\d+\.\d+\.\d+$/),
+    /** Version de Node.js qu'il demande : l'application Claude lance ces programmes avec celle de l'ordinateur. */
+    nodeMinimum: z.string().regex(/^\d+\.\d+\.\d+$/).optional()
+  })
 ])
 export type FicheConnexion = z.infer<typeof FicheSchema>
 

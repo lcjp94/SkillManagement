@@ -17,7 +17,7 @@ Reproduire : `npm run essai:claude -- [chemin\vers\claude.exe]`. Tout se passe d
 | Outil par `winget` | `winget install --id` | `winget list --id` (code 0x8A150014 si absent) | `winget uninstall --id` | oui, avec `jq` ; l'entrée que `winget` laisse dans le `PATH` est retirée par l'application |
 | Garde-fou (règle de refus) | | | | **non** (demande une session connectée, R3) |
 | Barre d'état | | | | **non** (R2) ; terminal seulement, voir plus bas |
-| Serveur pour l'application Claude (chat) | édition de la configuration | | | emplacement trouvé, **écriture non essayée** (R7) |
+| Serveur pour l'application Claude (chat) | édition de la configuration | | | emplacement trouvé ; écriture et retrait essayés sur un faux dossier personnel seulement (R7), **jamais sur l'application réelle** |
 
 ## Ce que les essais imposent au code
 

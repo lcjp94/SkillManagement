@@ -171,6 +171,34 @@ export const ElementEquipementSchema = z.object({
 })
 export type ElementEquipement = z.infer<typeof ElementEquipementSchema>
 
+export const ServeurApplicationSchema = z.object({
+  id: z.string(),
+  nom: z.string(),
+  editeur: z.string(),
+  description: z.string(),
+  destination: z.string(),
+  remarque: z.string().nullable(),
+  documentation: z.string(),
+  dejaLa: z.boolean(),
+  /** Le changement par lequel l'application l'a ajouté, pour le retirer. */
+  changementId: z.string().nullable(),
+  /** Ce qui manque pour qu'il se lance, ou null. */
+  manque: z.string().nullable()
+})
+export type ServeurApplication = z.infer<typeof ServeurApplicationSchema>
+
+export const ArchivePrepareeSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  nom: z.string(),
+  fichier: z.string(),
+  dossier: z.string(),
+  le: z.string(),
+  /** Le fichier est toujours dans ce dossier. */
+  present: z.boolean()
+})
+export type ArchivePreparee = z.infer<typeof ArchivePrepareeSchema>
+
 export const PropositionProjetSchema = z.object({
   conseil: ConseilVueSchema,
   couvertures: z.array(CouvertureVueSchema),
@@ -481,7 +509,7 @@ const Message = z.object({ message: z.string().nullable() })
 export const ChangementVueSchema = z.object({
   id: z.string(),
   le: z.string(),
-  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil']),
+  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil', 'connexion-application', 'archive-skill']),
   nom: z.string(),
   portee: PorteeReglageSchema,
   dossier: z.string().nullable(),
@@ -574,6 +602,28 @@ export const CONTRAT = {
     sortie: z.object({ nom: z.string() })
   },
   'connexions.verifier': { entree: z.object({ dossier: DossierInventaireSchema, nom: z.string().max(100), portee: PorteeReglageSchema }), sortie: z.object({ etat: EtatVerificationSchema }) },
+  'application.etat': {
+    entree: Vide,
+    sortie: z.object({
+      /** L'application Claude est installée pour cette personne : son fichier de serveurs a été trouvé. */
+      presente: z.boolean(),
+      /** Ouverte en ce moment ; null quand on ne peut pas le savoir. */
+      ouverte: z.boolean().nullable(),
+      serveurs: z.array(ServeurApplicationSchema),
+      archives: z.array(ArchivePrepareeSchema)
+    })
+  },
+  'application.ajouterServeur': { entree: z.object({ id: z.string().max(50), accord: z.literal(true) }), sortie: z.object({ nom: z.string() }) },
+  'application.ouvrirDossier': { entree: z.object({ id: z.string().max(80) }), sortie: Rien },
+  'application.preparerSkills': {
+    entree: z.object({ slugs: z.array(SlugSchema).min(1).max(20), dossier: z.string().min(1).max(1000), confirmes: z.array(SlugSchema).max(20).optional() }),
+    sortie: z.object({
+      prepares: z.array(z.string()),
+      dejaPrets: z.array(z.string()),
+      refus: z.array(z.object({ slug: z.string(), raison: z.string() })),
+      aConfirmer: z.array(z.object({ slug: z.string(), name: z.string(), problemes: z.array(ProblemeSchema) }))
+    })
+  },
   'assistant.etat': {
     entree: z.object({ projetId: Id }),
     sortie: z.object({

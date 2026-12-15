@@ -4,42 +4,24 @@
 // - un fichier de réglages partagé n'est jamais remplacé : seule notre entrée change.
 import { mkdir, readdir, realpath, rmdir, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { Mutex } from 'async-mutex'
-import type { Changement, Changements, PorteeReglage } from '@shared/schemas/changements'
+import type { Changement, PorteeReglage } from '@shared/schemas/changements'
 import { analyser, formeDe, lireValeur, mettreEnForme, poser, type CleReglage, type ValeurReglage } from '../core/reglages-claude'
-import type { JsonStore } from '../store/json-store'
 import { ecrireAtomique } from './atomic'
-import { posteAJour, racineProjet, type Poste } from './claude-code'
+import { actif, ChangementError, marquer, noter, oublier, verrou, type ContexteChangements } from './journal'
+import { retirerArchive, retirerServeurApplication } from './application-claude'
+import { posteAJour, racineProjet } from './claude-code'
 import { adresseDe, ajouterParClaude, ConnexionError, deconnecterParClaude, duProjet, empreinte, lireDeclarees, retirerParClaude, type Declarees } from './connexions'
 import { ExtensionError, installerParClaude, listerInstallees, retirerParClaude as retirerExtension, type Installee, type ScopeClaude } from './extensions'
 import { existe, lireTexte } from './lecture'
 import { declare, desinstallerPar, installerPar, OutilError, reference, temoin, trouverCommande, voieDe, type Moyens, type Voie } from './outils'
 import { lirePathInscrit, retirerDossiersDisparus } from './path-windows'
-import { memeChemin, resoudreDansRacine, verifierRacine, type Environnement } from './perimetre'
-import type { Lancer } from './processus'
+import { memeChemin, resoudreDansRacine, verifierRacine } from './perimetre'
 
-export class ChangementError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'ChangementError'
-  }
-}
+export { actif, ChangementError, type ContexteChangements } from './journal'
 
-export interface ContexteChangements {
-  poste: Poste
-  env: Environnement
-  lancer: Lancer
-  journal: JsonStore<Changements>
-  maintenant: () => Date
-  nouvelId: () => string
-}
-
-export type NatureReglage = Exclude<Changement['nature'], 'connexion' | 'outil'>
+export type NatureReglage = Exclude<Changement['nature'], 'connexion' | 'outil' | 'connexion-application' | 'archive-skill'>
 export const CLE_DE: Record<NatureReglage, CleReglage> = { skill: 'skillOverrides', 'extension-etat': 'enabledPlugins', 'extension-installee': 'enabledPlugins' }
 export const SCOPE_DE: Record<PorteeReglage, ScopeClaude> = { partout: 'user', equipe: 'project', ici: 'local' }
-
-/** Un seul changement à la fois : chacun relit, écrit et note, sans se croiser avec un autre. */
-const verrou = new Mutex()
 
 export interface FichierReglages {
   chemin: string
@@ -105,11 +87,6 @@ async function photographier(f: FichierReglages, cle: CleReglage, nom: string) {
     dossierCree: !(await existe(f.dossier))
   }
 }
-
-const noter = (c: ContexteChangements, entree: Changement) => c.journal.update((j) => void j.changements.push(entree))
-const oublier = (c: ContexteChangements, id: string) => c.journal.update((j) => ({ ...j, changements: j.changements.filter((x) => x.id !== id) }))
-const marquer = (c: ContexteChangements, id: string, modification: Partial<Changement>) =>
-  c.journal.update((j) => ({ ...j, changements: j.changements.map((x) => (x.id === id ? { ...x, ...modification } : x)) }))
 
 export interface DemandeReglage {
   nature: 'skill' | 'extension-etat'
@@ -208,7 +185,7 @@ export function installerExtension(c: ContexteChangements, claude: string, d: { 
   })
 }
 
-const objetDe = (e: Changement): string => (e.nature === 'connexion' || e.nature === 'outil' ? e.nature : CLE_DE[e.nature])
+const objetDe = (e: Changement): string => (e.nature in CLE_DE ? CLE_DE[e.nature as NatureReglage] : e.nature)
 
 // --- Connexions à des services ------------------------------------------------------------------------------
 
@@ -415,11 +392,11 @@ async function retirerOutil(c: ContexteChangements, e: Changement): Promise<'fai
 const memeReglage = (a: Changement, b: Changement): boolean =>
   objetDe(a) === objetDe(b) && a.nom === b.nom && a.portee === b.portee && (a.dossier === null ? b.dossier === null : b.dossier !== null && memeChemin(a.dossier, b.dossier))
 
-export const actif = (e: Changement): boolean => e.etat === 'fait' || e.etat === 'en-cours'
-
 async function defaireUn(c: ContexteChangements, claude: string | null, e: Changement): Promise<'fait' | 'laisse'> {
   let resultat: 'fait' | 'laisse'
   if (e.nature === 'outil') resultat = await retirerOutil(c, e)
+  else if (e.nature === 'connexion-application') resultat = await retirerServeurApplication(c, e)
+  else if (e.nature === 'archive-skill') resultat = await retirerArchive(c, e)
   else if (e.nature === 'connexion') {
     if (claude === null) throw new ChangementError('Claude Code est introuvable : la connexion ne peut pas être retirée pour le moment.')
     resultat = await retirerConnexion(c, claude, e)

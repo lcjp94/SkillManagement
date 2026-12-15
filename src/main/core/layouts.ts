@@ -61,12 +61,12 @@ const uneLigne = (texte: string): string => texte.replace(/\s+/g, ' ').trim()
 /** Texte entre guillemets doubles, valide en YAML (un JSON valide est un scalaire YAML valide). */
 const guillemets = (texte: string): string => JSON.stringify(uneLigne(texte))
 
-interface SkillPret extends SkillAEcrire {
+export interface SkillPret extends SkillAEcrire {
   corps: string
 }
 
 // Écarte ce qui ne peut être écrit sans risque, avant même de choisir les fichiers
-function preparer(skills: SkillAEcrire[]): { prets: SkillPret[]; refus: SkillRefuse[] } {
+export function preparer(skills: SkillAEcrire[]): { prets: SkillPret[]; refus: SkillRefuse[] } {
   const prets: SkillPret[] = []
   const refus: SkillRefuse[] = []
   for (const skill of skills) {
@@ -81,7 +81,7 @@ function preparer(skills: SkillAEcrire[]): { prets: SkillPret[]; refus: SkillRef
 }
 
 /** SKILL.md normalisé : le nom du dossier et le nom déclaré concordent. */
-const skillMarkdown = (s: SkillPret): string =>
+export const skillMarkdown = (s: SkillPret): string =>
   `---\nname: ${s.slug}\ndescription: ${guillemets(s.description)}\n---\n\n${s.corps}\n`
 
 function unFichierParSkill(construire: (s: SkillPret) => { chemin: string; contenu: string } | { refus: string }) {

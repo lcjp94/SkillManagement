@@ -129,7 +129,7 @@ Durées en jours de travail : estimations, à recaler après R2.
 | R4 · Serveurs MCP (**fait**, voir `CONNEXIONS.md`) | Trois portées, connexion, retrait complet | Idem, avec vérification « le serveur répond » | 6 à 9 |
 | R5 · Outils et prérequis (**fait**, voir `OUTILS.md`) | `winget`, `npm`, détection du déjà présent | Rien de préexistant n'est retiré | 5 à 7 |
 | R6 · Assistant (**fait**, voir `ASSISTANT-GUIDE.md` ; durée non chronométrée) | Objectif, proposition, première session, conseils | « Métier + SEO + réseaux » en moins de 10 minutes | 8 à 12 |
-| R7 · Application Claude (chat) | Serveurs locaux, ZIP de skills guidé | Retrait manuel clairement listé | 3 à 5 |
+| R7 · Application Claude (chat) (**fait**, voir `APPLICATION-CLAUDE.md` ; jamais essayé dans l'application réelle) | Serveurs locaux, ZIP de skills guidé | Retrait manuel clairement listé | 3 à 5 |
 | R8 · Essais | 5 personnes débutantes | 5 sur 5 sans aide | 3 à 5 |
 
 Total : **45 à 68 jours**. R1 et R2 ne modifient rien sur le poste et sont utiles dès leur livraison.

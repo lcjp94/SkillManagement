@@ -101,8 +101,9 @@
       "type": "programme",
       "paquet": "@playwright/mcp",
       "version": "0.0.87",
+      "nodeMinimum": "20.0.0",
       "compte": false,
-      "remarque": "Demande Node.js 20 ou plus récent. Le programme est téléchargé depuis internet à sa première utilisation.",
+      "remarque": "Demande Node.js 20 ou plus récent. Le programme est téléchargé depuis internet au premier lancement.",
       "documentation": "https://github.com/microsoft/playwright-mcp"
     }
   ]

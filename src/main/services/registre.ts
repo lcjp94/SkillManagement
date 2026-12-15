@@ -42,6 +42,7 @@ import { ConnexionError } from '../fs/connexions'
 import { OutilError } from '../fs/outils'
 import { ajouterOutil, outilsProposes } from './outils'
 import { etatMiseEnPlace, toutRetirer } from './assistant'
+import { ajouterServeurApplication, etatApplication, ouvrirDossierArchives, preparerSkills } from './application-claude'
 import { ajouterConnexion, connexionsProposees, verifierConnexion } from './connexions'
 
 /** Préfixe des messages destinés à la personne : le reste des erreurs ne traverse jamais l'IPC. */
@@ -106,6 +107,10 @@ export const REGISTRE: Registre = {
   'connexions.proposees': (s, e) => connexionsProposees(s, e),
   'connexions.ajouter': (s, e) => ajouterConnexion(s, e),
   'connexions.verifier': (s, e) => verifierConnexion(s, e),
+  'application.etat': (s) => etatApplication(s),
+  'application.ajouterServeur': (s, e) => ajouterServeurApplication(s, e),
+  'application.preparerSkills': (s, e) => preparerSkills(s, e),
+  'application.ouvrirDossier': (s, e) => ouvrirDossierArchives(s, e.id),
   'assistant.etat': (s, e) => etatMiseEnPlace(s, e.projetId),
   'assistant.retirer': (s, e) => toutRetirer(s, e.projetId),
   'deploiement.portee': (s, e) => choisirPortee(s, e),
