@@ -51,6 +51,13 @@ async function arreterProcessus(dossier: string): Promise<void> {
   await lancerCommande('powershell.exe', ['-NoProfile', '-Command', script]).catch(() => undefined)
 }
 
+/** Vrai si un processus lancé depuis ce dossier d'installation a démarré après l'instant donné (millisecondes). */
+async function relanceeDepuis(dossier: string, depuis: number): Promise<boolean> {
+  const script = `$d = [DateTimeOffset]::FromUnixTimeMilliseconds(${Math.floor(depuis)}).LocalDateTime; @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith('${dossier.replaceAll("'", "''")}', [StringComparison]::OrdinalIgnoreCase) -and $_.StartTime -gt $d }).Count`
+  const { stdout } = await lancerCommande('powershell.exe', ['-NoProfile', '-Command', script]).catch(() => ({ stdout: '0' }))
+  return Number(stdout.trim()) > 0
+}
+
 async function desinstaller(dossier: string): Promise<void> {
   await arreterProcessus(dossier)
   const exe = join(dossier, 'Uninstall SkillManagement.exe')
@@ -190,8 +197,10 @@ test('mise à jour : vérifiée, téléchargée et installée seulement sur dema
   test.setTimeout(20 * 60_000)
   test.skip((await entreesDeDesinstallation()).length > 0, 'SkillManagement est déjà installé sur ce poste : le test ne le touche pas')
 
-  // L'application relancée par la mise à jour n'a pas nos arguments : elle crée le dossier de données par défaut.
-  // On le supprime ensuite seulement s'il n'existait pas avant le test.
+  // L'application relancée par la mise à jour n'a pas nos arguments : elle utilise le dossier de données par défaut. Il n'est
+  // pas redirigeable d'ici : l'installeur la relance par le bureau de Windows, qui ignore l'environnement de ce test
+  // (essayé avec APPDATA, sans effet). On le supprime ensuite seulement s'il n'existait pas avant le test ; s'il existait,
+  // la relance se prouve par le processus et non par le journal, que l'application ne réécrit pas toujours au démarrage.
   const donneesParDefaut = join(process.env['APPDATA'] ?? '', 'SkillManagement')
   const existaitAvant = existsSync(donneesParDefaut)
   const travail = mkdtempSync(join(tmpdir(), 'sm-maj-'))
@@ -254,13 +263,15 @@ test('mise à jour : vérifiée, téléchargée et installée seulement sur dema
 
     // L'installation silencieuse remplace l'application puis la relance ; on attend la nouvelle version sur le disque
     await expect.poll(() => versionDuFichier(exe), { timeout: 180_000, intervals: [2000] }).toBe('0.1.1')
-    // Le relancement automatique est prouvé par le journal du dossier de données par défaut, récrit à chaque démarrage
-    // (l'application relancée n'a pas nos arguments). Sur un poste sans bureau, elle peut démarrer puis s'arrêter aussitôt :
-    // le processus n'est donc pas un témoin fiable (vu sur le poste GitHub).
+    // Le relancement automatique est prouvé par l'un ou l'autre de deux témoins : un processus de l'installation démarré
+    // après le clic, ou le journal du dossier de données par défaut réécrit (l'application relancée n'a pas nos
+    // arguments). Sur un poste sans bureau, elle peut démarrer puis s'arrêter aussitôt, donc le processus seul n'est pas
+    // fiable (vu sur le poste GitHub) ; et le journal n'est réécrit que si le démarrage a quelque chose à noter.
     const journal = join(donneesParDefaut, 'logs', 'main.log')
+    const journalRecrit = () => existsSync(journal) && statSync(journal).mtimeMs > avantRelance
     await expect
-      .poll(() => (existsSync(journal) ? statSync(journal).mtimeMs : 0), { timeout: 60_000, intervals: [1000], message: 'L’application n’a pas été relancée après la mise à jour (journal non récrit)' })
-      .toBeGreaterThan(avantRelance)
+      .poll(async () => journalRecrit() || (await relanceeDepuis(dossier, avantRelance)), { timeout: 60_000, intervals: [500], message: 'L’application n’a pas été relancée après la mise à jour (ni processus, ni journal récrit)' })
+      .toBe(true)
     await arreterProcessus(dossier)
 
     // La nouvelle version démarre et retrouve les données de la personne
