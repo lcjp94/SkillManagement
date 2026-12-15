@@ -3,7 +3,8 @@
 import type { ApercuImportVue, Entree, Sortie } from '@shared/contrat'
 import { SLUG_RE, type Skill } from '@shared/schemas/catalog'
 import { lireSkillMd, slugifier } from '../core/skillmd'
-import { sha256 as empreinte } from '../core/empreinte'
+import { sha256 as empreinte, shaGit } from '../core/empreinte'
+import { versionDe } from '../core/versions'
 import { estDepotValide, lireAdresseGithub, SOURCES_PAR_DEFAUT, type ReferenceSkill } from '../sources/github'
 import { analyserSkill } from './analyse'
 import { ErreurUtilisateur, tousLesSkills, type Services } from './contexte'
@@ -44,6 +45,13 @@ export async function rechercher(s: Services, e: Entree<'sources.rechercher'>): 
   return s.sources.rechercher(repos, e.requete)
 }
 
+/** Retient qu'un skill vient d'être mis à jour : l'ancienne alerte « modifié » ne doit plus s'afficher. */
+async function noterAJour(s: Services, slug: string): Promise<void> {
+  const enregistre = s.reglages.get().verificationSkills
+  if (!enregistre || enregistre.etats[slug] === undefined) return
+  await s.reglages.update((r) => (r.verificationSkills ? { ...r, verificationSkills: { ...r.verificationSkills, etats: { ...r.verificationSkills.etats, [slug]: 'a-jour' as const } } } : r))
+}
+
 export const lireAdresse = (adresse: string): ReferenceSkill | null => lireAdresseGithub(adresse)
 
 interface Candidat {
@@ -71,14 +79,15 @@ async function lireCandidat(s: Services, ref: ReferenceSkill): Promise<Candidat>
  * version (le contenu gardé est donc bien celui de la version notée). Si GitHub ne la donne pas, on importe quand même :
  * le skill est alors marqué « version inconnue ».
  */
-async function lireAvecProvenance(s: Services, ref: ReferenceSkill) {
+export async function lireAvecProvenance(s: Services, ref: ReferenceSkill) {
   const commit = await s.sources.commit(ref.repo, ref.ref).catch(() => null)
   const c = await lireCandidat(s, commit ? { ...ref, ref: commit } : ref)
   const licence = await s.sources.licence(ref.repo).catch(() => undefined)
   const provenance = {
     sourceCommit: commit ?? undefined,
     sourceLicence: licence,
-    sourceVersion: c.version
+    sourceVersion: c.version,
+    sourceBlob: shaGit(c.texte)
   }
   return { c, provenance }
 }
@@ -122,9 +131,10 @@ export async function importer(s: Services, e: Entree<'sources.importer'>): Prom
     await s.etat.update((etat) => ({
       ...etat,
       userSkills: etat.userSkills.map((k) =>
-        k.slug === existant.slug ? { ...k, name: c.name, description: c.description, content: c.texte, tokenEstimate: Math.ceil(c.texte.length / 4), sourceHash: empreinte(c.texte), ...provenance, misAJourLe: maintenant, scan: analyse.analyse } : k
+        k.slug === existant.slug ? { ...k, precedente: versionDe(k), name: c.name, description: c.description, content: c.texte, tokenEstimate: Math.ceil(c.texte.length / 4), sourceHash: empreinte(c.texte), ...provenance, misAJourLe: maintenant, scan: analyse.analyse } : k
       )
     }))
+    await noterAJour(s, existant.slug)
     return { slug: existant.slug }
   }
   const owner = ref.repo.split('/')[0]!.toLowerCase()

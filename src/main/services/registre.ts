@@ -13,6 +13,7 @@ import { AdresseRefuseeError } from '../ai/garde-adresse'
 import { ReseauError } from '../ai/http'
 import { analyserNouveau, creerSkill, supprimerSkill } from './skills'
 import { apercu as apercuImport, ajouterSource, importer, lireAdresse, listeSources, rechercher, retirerSource } from './enligne'
+import { apercuMiseAJour, figer, misesAJourEnregistrees, reglerVerificationAuto, revenir, verifierMisesAJour } from './misesajour'
 import * as ia from './ia'
 import { apercuArborescence, apercuDeploiement, appliquerArborescence, appliquerDeploiement, annulerInstallation, desinstallerSkills, historique, ouvrirDossierProjet, retirerArborescenceProjet, choisirPortee } from './deploiement'
 import { ErreurUtilisateur, referentiels, vueSkill, tousLesSkills, type Services } from './contexte'
@@ -136,6 +137,12 @@ export const REGISTRE: Registre = {
   'maj.verifier': (s) => s.miseAJour.verifier(),
   'maj.telecharger': (s) => s.miseAJour.telecharger(),
   'maj.installer': (s) => s.miseAJour.installer(),
+  'skills.verifierMisesAJour': (s) => verifierMisesAJour(s),
+  'skills.misesAJour': (s) => misesAJourEnregistrees(s),
+  'skills.apercuMiseAJour': (s, e) => apercuMiseAJour(s, e.slug),
+  'skills.revenir': (s, e) => revenir(s, e.slug),
+  'skills.figer': (s, e) => figer(s, e.slug, e.fige),
+  'skills.verificationAuto': (s, e) => reglerVerificationAuto(s, e.actif),
   'sources.liste': (s) => listeSources(s),
   'sources.ajouter': (s, e) => ajouterSource(s, e.repo),
   'sources.retirer': (s, e) => retirerSource(s, e.repo),

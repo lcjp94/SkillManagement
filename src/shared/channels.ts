@@ -78,5 +78,11 @@ export const CANAUX = [
   'maj.verifier',
   'maj.telecharger',
   'maj.installer',
+  'skills.verifierMisesAJour',
+  'skills.misesAJour',
+  'skills.apercuMiseAJour',
+  'skills.revenir',
+  'skills.figer',
+  'skills.verificationAuto',
   'sources.importer'
 ] as const

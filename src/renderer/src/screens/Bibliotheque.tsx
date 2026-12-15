@@ -7,6 +7,7 @@ import { aller, lien } from '../routes'
 import { Alerte, Analyse, Btn, Chargement, Dialogue, Donnee, Onglets, Pastille, Poids, pluriel, useNotifs } from '../ui'
 import { EnLigne } from './EnLigne'
 import { NomAvecResume, Origine } from './ResumeSkill'
+import { ActionsMiseAJour, BarreMisesAJour, PastilleMiseAJour } from './MisesAJourSkills'
 import { DialogueRediger } from './Ia'
 import { t } from '../i18n'
 
@@ -33,7 +34,7 @@ function Detail({ slug }: { slug: string }) {
 
 const ORIGINE = { integre: null, genere: t('Rédigé avec une IA'), importe: t('Importé de GitHub') } as const
 
-function LigneSkill({ skill, onAjouter, onSupprimer }: { skill: BibliothequeSkill; onAjouter: (s: BibliothequeSkill) => void; onSupprimer: (s: BibliothequeSkill) => void }) {
+function LigneSkill({ skill, onAjouter, onSupprimer, onChange }: { skill: BibliothequeSkill; onAjouter: (s: BibliothequeSkill) => void; onSupprimer: (s: BibliothequeSkill) => void; onChange: () => void }) {
   const [detail, setDetail] = useState(false)
   return (
     <li className="carte flex flex-col gap-2">
@@ -44,6 +45,7 @@ function LigneSkill({ skill, onAjouter, onSupprimer }: { skill: BibliothequeSkil
         <div className="flex flex-wrap items-center gap-1.5">
           {ORIGINE[skill.source] && <Pastille ton="info">{ORIGINE[skill.source]}</Pastille>}
           {skill.installe && <Pastille ton="ok">{t('Installé')}</Pastille>}
+          <PastilleMiseAJour skill={skill} />
           {skill.selectionneDans.length > 0 && <Pastille ton="info">{t('Sélectionné')}</Pastille>}
           <Analyse statut={skill.analyse} />
         </div>
@@ -75,6 +77,7 @@ function LigneSkill({ skill, onAjouter, onSupprimer }: { skill: BibliothequeSkil
         <Btn petit ton="discret" aria-expanded={detail} onClick={() => setDetail(!detail)}>
           {detail ? t('Masquer le détail') : t('Voir le détail')}
         </Btn>
+        <ActionsMiseAJour skill={skill} onChange={onChange} />
         {skill.source !== 'integre' && (
           <Btn petit ton="discret" onClick={() => onSupprimer(skill)}>
             <Trash2 size={14} aria-hidden="true" />
@@ -93,6 +96,11 @@ export function Bibliotheque({ enLigne }: { enLigne: string | null }) {
   const { donnees, erreur, chargement, recharger } = useDonnees('catalogue.liste')
   const projets = useDonnees('projets.liste', {})
   const ia = useDonnees('ia.etat')
+  const misesAJour = useDonnees('skills.misesAJour')
+  const rafraichir = () => {
+    recharger()
+    misesAJour.recharger()
+  }
   const [onglet, setOnglet] = useState<'catalogue' | 'en-ligne'>(enLigne !== null ? 'en-ligne' : 'catalogue')
   const [recherche, setRecherche] = useState('')
   const [categorie, setCategorie] = useState('')
@@ -166,6 +174,7 @@ export function Bibliotheque({ enLigne }: { enLigne: string | null }) {
           />
         ) : (
           <div className="flex flex-col gap-5">
+            {misesAJour.donnees && (donnees ?? []).some((s) => s.provenance) && <BarreMisesAJour etat={misesAJour.donnees} onChange={rafraichir} />}
             <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="recherche" className="font-semibold">
@@ -202,7 +211,7 @@ export function Bibliotheque({ enLigne }: { enLigne: string | null }) {
             )}
             <ul className="grid gap-3 md:grid-cols-2">
               {resultats.map((s) => (
-                <LigneSkill key={s.slug} skill={s} onAjouter={setAjout} onSupprimer={supprimer} />
+                <LigneSkill key={s.slug} skill={s} onAjouter={setAjout} onSupprimer={supprimer} onChange={rafraichir} />
               ))}
             </ul>
           </div>

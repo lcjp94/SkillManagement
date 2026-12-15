@@ -28,6 +28,22 @@ export const BuiltinSkillSchema = z.object({
 })
 export type BuiltinSkill = z.infer<typeof BuiltinSkillSchema>
 
+// Version qu'une mise à jour a remplacée : de quoi y revenir (une seule est gardée)
+export const VersionPrecedenteSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  content: z.string().min(1),
+  tokenEstimate: z.number(),
+  sourceHash: z.string().optional(),
+  sourceBlob: z.string().optional(),
+  sourceCommit: z.string().regex(/^[0-9a-f]{40}$/).optional(),
+  sourceLicence: z.string().max(100).nullable().optional(),
+  sourceVersion: z.string().max(40).optional(),
+  misAJourLe: z.string().optional(),
+  scan: z.enum(['clean', 'warning', 'danger']).optional()
+})
+export type VersionPrecedente = z.infer<typeof VersionPrecedenteSchema>
+
 // Skill complet : intégré (lecture seule), généré ou importé
 export const SkillSchema = BuiltinSkillSchema.extend({
   source: z.enum(['integre', 'genere', 'importe']),
@@ -40,8 +56,14 @@ export const SkillSchema = BuiltinSkillSchema.extend({
   sourceLicence: z.string().max(100).nullable().optional(),
   /** Numéro de version écrit dans l'en-tête du fichier du dépôt, s'il y en a un. */
   sourceVersion: z.string().max(40).optional(),
+  /** Empreinte « Git » du fichier du dépôt à l'import : permet de voir qu'il n'a pas changé sans le télécharger. */
+  sourceBlob: z.string().regex(/^[0-9a-f]{40}$/).optional(),
   importeLe: z.string().optional(),
   misAJourLe: z.string().optional(),
+  /** La personne ne veut plus de proposition de mise à jour pour ce skill. */
+  fige: z.boolean().optional(),
+  /** La version remplacée par la dernière mise à jour. */
+  precedente: VersionPrecedenteSchema.optional(),
   scan: z.enum(['clean', 'warning', 'danger']).optional()
 })
 export type Skill = z.infer<typeof SkillSchema>

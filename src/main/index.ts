@@ -25,6 +25,7 @@ import { SkillSpector } from './securite/skillspector'
 import { CONFIG_PAR_DEFAUT, Sources } from './sources/github'
 import { identifiant, type Services } from './services/contexte'
 import { MARQUE_MESSAGE, appeler } from './services/registre'
+import { verifierAuDemarrage } from './services/misesajour'
 import { VersionFutureError, JsonStore } from './store/json-store'
 import { creerStoreEtat } from './store/state-store'
 
@@ -182,6 +183,8 @@ if (!app.requestSingleInstanceLock()) {
     }
     enregistrerIpc(services)
     creerFenetre()
+    // Seulement si la personne l'a demandé dans les Réglages ; ne fait que relever ce qui a changé, jamais de remplacement
+    void verifierAuDemarrage(services)
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) creerFenetre()
     })

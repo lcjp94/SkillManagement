@@ -2,6 +2,7 @@
 // par le vrai client, la vraie garde d'adresse et les vraies limites de taille et de délai.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { shaGit } from '../../src/main/core/empreinte'
 
 export interface Requete {
   methode: string
@@ -114,7 +115,7 @@ export async function demarrerServeurGithub(f: FixturesGithub): Promise<ServeurG
       if (arbre) {
         const depot = f.depots[arbre[1]!]
         if (!depot) return void res.writeHead(404).end('{}')
-        return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ tree: Object.keys(depot).map((path) => ({ path, type: 'blob' })), truncated: f.tronques?.includes(arbre[1]!) ?? false }))
+        return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ tree: Object.keys(depot).map((path) => ({ path, type: 'blob', sha: shaGit(depot[path]!) })), truncated: f.tronques?.includes(arbre[1]!) ?? false }))
       }
       const commit = /^\/api\/repos\/([^/]+\/[^/]+)\/commits\/[^/]+$/.exec(chemin)
       if (commit) {

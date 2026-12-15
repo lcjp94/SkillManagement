@@ -96,15 +96,31 @@ export const CouvertureVueSchema = z.object({
 })
 export type CouvertureVue = z.infer<typeof CouvertureVueSchema>
 
+/** Où en est un skill importé par rapport à son dépôt. « modifie » : le dépôt a une autre version que la nôtre. */
+export const EtatMajSkillSchema = z.enum(['a-jour', 'modifie', 'supprime', 'inaccessible', 'fige'])
+export type EtatMajSkill = z.infer<typeof EtatMajSkillSchema>
+
 export const BibliothequeSkillSchema = SkillVueSchema.extend({
   selectionneDans: z.array(z.object({ id: Id, nom: z.string() })),
-  installe: z.boolean()
+  installe: z.boolean(),
+  /** La personne ne veut plus de proposition de mise à jour pour ce skill. */
+  fige: z.boolean(),
+  /** Une version précédente est gardée : on peut y revenir. */
+  precedente: z.boolean(),
+  /** Résultat de la dernière vérification (absent : jamais vérifié). */
+  verification: EtatMajSkillSchema.optional()
 })
 export type BibliothequeSkill = z.infer<typeof BibliothequeSkillSchema>
 
 // --- Projets -------------------------------------------------------------------------------------
 
-export const EtatProjetSchema = z.object({ type: z.enum(['jamais', 'a-jour', 'a-installer']), nombre: z.number().int().nonnegative() })
+export const EtatProjetSchema = z.object({
+  type: z.enum(['jamais', 'a-jour', 'a-installer']),
+  /** Skills à écrire : ceux qui manquent, et ceux qui sont installés dans une version plus ancienne. */
+  nombre: z.number().int().nonnegative(),
+  /** Parmi eux, ceux qui sont déjà installés mais pas dans leur version actuelle. */
+  misesAJour: z.number().int().nonnegative()
+})
 export type EtatProjet = z.infer<typeof EtatProjetSchema>
 
 export const ProjetCarteSchema = z.object({
@@ -134,6 +150,8 @@ export const DeploiementVueSchema = z.object({
   partout: z.boolean(),
   installes: z.array(z.object({ slug: SlugSchema, etat: z.enum(['installe', 'modifie']) })),
   aInstaller: z.array(SlugSchema),
+  /** Installés dans ce dossier, mais dans une version plus ancienne que celle du skill aujourd'hui. */
+  misesAJour: z.array(SlugSchema),
   /** Texte du bouton d'installation : « Installer 3 nouveaux skills », « Tout est déjà installé »… */
   libelleInstaller: z.string(),
   /** Dernière installation de cet assistant dans ce dossier ; annulable seulement si aucune plus récente n'existe dans le dossier. */
@@ -252,7 +270,7 @@ export const ApercuSchema = z.object({
 })
 export type ApercuVue = z.infer<typeof ApercuSchema>
 
-export const ChoixSkillsSchema = z.object({ aEcrire: z.array(z.string()), dejaInstalles: z.array(z.string()), libelle: z.string() })
+export const ChoixSkillsSchema = z.object({ aEcrire: z.array(z.string()), dejaInstalles: z.array(z.string()), misesAJour: z.array(z.string()), libelle: z.string() })
 
 export const DemandeDeploiementSchema = z.object({
   projetId: Id,
@@ -409,6 +427,39 @@ export const NouveauSkillSchema = z.object({
 // --- Sources en ligne ----------------------------------------------------------------------------
 
 export const ReferenceSkillSchema = z.object({ repo: z.string().max(200), path: z.string().max(300), ref: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/).optional() })
+
+export const VerificationSkillVueSchema = z.object({ slug: SlugSchema, name: z.string(), repo: z.string(), etat: EtatMajSkillSchema, message: z.string().optional() })
+export const MisesAJourSkillsVueSchema = z.object({
+  /** Date de la dernière vérification (null : jamais). */
+  verifieLe: z.string().nullable(),
+  /** La vérification automatique à l'ouverture est-elle activée ? Désactivée par défaut. */
+  auto: z.boolean(),
+  etats: z.record(SlugSchema, EtatMajSkillSchema)
+})
+export type MisesAJourSkillsVue = z.infer<typeof MisesAJourSkillsVueSchema>
+
+const VersionDistanteVueSchema = z.object({
+  commit: z.string().optional(),
+  version: z.string().optional(),
+  licence: z.string().nullable().optional(),
+  date: z.string().optional()
+})
+export const ApercuMiseAJourVueSchema = z.object({
+  slug: SlugSchema,
+  name: z.string(),
+  /** Le dépôt a exactement la même version que la nôtre. */
+  identique: z.boolean(),
+  actuelle: VersionDistanteVueSchema,
+  nouvelle: VersionDistanteVueSchema,
+  /** La licence déclarée par le dépôt n'est plus celle de l'import. */
+  licenceChangee: z.boolean(),
+  analyse: AnalyseSkillVueSchema,
+  ajoutees: z.number().int(),
+  retirees: z.number().int(),
+  lignes: z.array(z.object({ type: z.enum(['+', '-', ' ']), texte: z.string() })),
+  tronque: z.boolean()
+})
+export type ApercuMiseAJourVue = z.infer<typeof ApercuMiseAJourVueSchema>
 
 export const SkillDistantVueSchema = ReferenceSkillSchema.extend({ name: z.string(), description: z.string(), url: z.string() })
 export type SkillDistantVue = z.infer<typeof SkillDistantVueSchema>
@@ -753,6 +804,12 @@ export const CONTRAT = {
   'maj.verifier': { entree: Vide, sortie: MiseAJourVueSchema },
   'maj.telecharger': { entree: Vide, sortie: Rien },
   'maj.installer': { entree: Vide, sortie: Rien },
+  'skills.verifierMisesAJour': { entree: Vide, sortie: z.object({ verifieLe: z.string(), skills: z.array(VerificationSkillVueSchema) }) },
+  'skills.misesAJour': { entree: Vide, sortie: MisesAJourSkillsVueSchema },
+  'skills.apercuMiseAJour': { entree: z.object({ slug: SlugSchema }), sortie: ApercuMiseAJourVueSchema },
+  'skills.revenir': { entree: z.object({ slug: SlugSchema }), sortie: Rien },
+  'skills.figer': { entree: z.object({ slug: SlugSchema, fige: z.boolean() }), sortie: Rien },
+  'skills.verificationAuto': { entree: z.object({ actif: z.boolean() }), sortie: Rien },
   'sources.importer': { entree: ReferenceSkillSchema.extend({ confirme: z.boolean().optional(), remplacer: z.boolean().optional() }), sortie: z.object({ slug: SlugSchema }) }
 } as const satisfies Record<string, { entree: z.ZodType; sortie: z.ZodType }>
 

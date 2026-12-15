@@ -140,17 +140,35 @@ export class Sources {
     const cle = `arbre:${repo}`
     const deja = this.enCache<{ chemins: string[]; tronque: boolean }>(cle)
     if (deja) return deja
-    const arbre = await this.api<{ tree?: { path?: string; type?: string }[]; truncated?: boolean }>(
+    const arbre = await this.lireArbre(repo)
+    const chemins = arbre.fichiers.map((f) => f.path).slice(0, LIMITE_DEPOT)
+    const valeur = { chemins, tronque: arbre.tronque || arbre.fichiers.length > LIMITE_DEPOT }
+    this.cache.set(cle, { a: this.maintenant(), valeur })
+    return valeur
+  }
+
+  /** Les SKILL.md de la version courante du dépôt, chacun avec son empreinte Git. */
+  private async lireArbre(repo: string): Promise<{ fichiers: { path: string; sha: string | undefined }[]; tronque: boolean }> {
+    const arbre = await this.api<{ tree?: { path?: string; type?: string; sha?: string }[]; truncated?: boolean }>(
       `/repos/${repo}/git/trees/HEAD?recursive=1`,
       'Dépôt introuvable. Vérifiez le nom, ou le dépôt est privé.'
     )
-    const chemins = (arbre.tree ?? [])
+    const fichiers = (arbre.tree ?? [])
       .filter((n) => n.type === 'blob' && typeof n.path === 'string' && /(^|\/)skill\.md$/i.test(n.path) && estCheminValide(n.path))
-      .map((n) => n.path!)
-      .slice(0, LIMITE_DEPOT)
-    const valeur = { chemins, tronque: Boolean(arbre.truncated) || chemins.length >= LIMITE_DEPOT }
-    this.cache.set(cle, { a: this.maintenant(), valeur })
-    return valeur
+      .map((n) => ({ path: n.path!, sha: typeof n.sha === 'string' && /^[0-9a-f]{40}$/.test(n.sha) ? n.sha : undefined }))
+    return { fichiers, tronque: Boolean(arbre.truncated) }
+  }
+
+  /**
+   * Empreinte Git actuelle de chaque SKILL.md du dépôt, lue à neuf (jamais depuis la mémoire) : un seul appel suffit à
+   * savoir lesquels ont changé. `tronque` : GitHub n'a pas rendu toute la liste, un fichier absent n'est donc pas forcément supprimé.
+   */
+  async empreintes(repo: string): Promise<{ parChemin: Map<string, string>; tronque: boolean }> {
+    if (!estDepotValide(repo)) throw new ReseauError('Ce nom de dépôt n’est pas valide : écrivez « propriétaire/nom ».')
+    const arbre = await this.lireArbre(repo)
+    const parChemin = new Map<string, string>()
+    for (const f of arbre.fichiers) if (f.sha) parChemin.set(f.path, f.sha)
+    return { parChemin, tronque: arbre.tronque }
   }
 
   /** Texte d'un fichier du dépôt, limité à 200 Ko. */

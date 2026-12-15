@@ -273,7 +273,7 @@ describe('installer un projet de bout en bout', () => {
     expect(await readdir(b.projet)).toEqual([])
     d = (await appel('projets.fiche', { id })).deploiements[0]!
     expect(d.installes.length).toBeGreaterThan(1)
-    expect((await premier()).etat).toEqual({ type: 'a-jour', nombre: 0 })
+    expect((await premier()).etat).toEqual({ type: 'a-jour', nombre: 0, misesAJour: 0 })
 
     // Un second projet pose un autre skill pour tous les projets : il n'est pas emporté par le premier
     const [garde] = d.installes.map((i) => i.slug)

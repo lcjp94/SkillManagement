@@ -108,30 +108,42 @@ export function octetsAEcrire(fichiers: FichierCalcule[]): number {
 export interface ChoixSkills {
   /** Skills à écrire. */
   aEcrire: string[]
-  /** Sélectionnés et déjà installés dans ce dossier : décochés par défaut. */
+  /** Sélectionnés et déjà installés dans ce dossier, à jour : décochés par défaut. */
   dejaInstalles: string[]
+  /** Installés, mais dans une version plus ancienne que celle du skill aujourd'hui : écrits par défaut, après aperçu. */
+  misesAJour: string[]
   libelle: string
 }
 
 /**
- * Par défaut, seulement ce qui manque dans ce dossier. `reinstaller` coche explicitement des skills déjà installés ;
- * `tout` écrit toute la sélection.
+ * Par défaut, ce qui manque dans ce dossier et ce qui y est installé dans une ancienne version (`obsoletes`).
+ * `reinstaller` coche explicitement des skills déjà installés ; `tout` écrit toute la sélection.
  */
-export function choisirSkills(selectionnes: string[], installes: string[], options: { reinstaller?: string[]; tout?: boolean } = {}): ChoixSkills {
+export function choisirSkills(
+  selectionnes: string[],
+  installes: string[],
+  options: { reinstaller?: string[]; tout?: boolean; obsoletes?: string[] } = {}
+): ChoixSkills {
   const uniques = Array.from(new Set(selectionnes))
   const presents = new Set(installes)
-  const dejaInstalles = uniques.filter((s) => presents.has(s))
+  const obsoletes = new Set((options.obsoletes ?? []).filter((s) => presents.has(s)))
+  const dejaInstalles = uniques.filter((s) => presents.has(s) && !obsoletes.has(s))
   const reinstaller = new Set(options.reinstaller ?? [])
   const explicite = options.tout === true || [...reinstaller].some((s) => presents.has(s))
   const aEcrire = options.tout
     ? uniques
-    : uniques.filter((slug) => !presents.has(slug) || reinstaller.has(slug))
+    : uniques.filter((slug) => !presents.has(slug) || reinstaller.has(slug) || obsoletes.has(slug))
+  const misesAJour = aEcrire.filter((slug) => obsoletes.has(slug))
+  const nouveaux = aEcrire.length - misesAJour.length
   let libelle: string
   if (uniques.length === 0) libelle = 'Aucun skill sélectionné'
   else if (aEcrire.length === 0) libelle = 'Tout est déjà installé'
   else if (explicite) libelle = `Installer ${aEcrire.length} skill${aEcrire.length > 1 ? 's' : ''}`
-  else libelle = `Installer ${aEcrire.length} ${aEcrire.length > 1 ? 'nouveaux skills' : 'nouveau skill'}`
-  return { aEcrire, dejaInstalles, libelle }
+  else if (misesAJour.length > 0 && nouveaux === 0) libelle = misesAJour.length > 1 ? `Mettre à jour ${misesAJour.length} skills installés` : `Mettre à jour ${misesAJour.length} skill installé`
+  else if (misesAJour.length > 0) libelle = `Installer ${aEcrire.length} skills, dont ${misesAJour.length} à mettre à jour`
+  // Une phrase entière par cas : en anglais, « nouveaux skills » ne se traduit pas en remplissant un emplacement
+  else libelle = aEcrire.length > 1 ? `Installer ${aEcrire.length} nouveaux skills` : `Installer ${aEcrire.length} nouveau skill`
+  return { aEcrire, dejaInstalles, misesAJour, libelle }
 }
 
 /** Arborescence lisible des chemins relatifs (un « / » final désigne un dossier) : un dossier par ligne, ses fichiers en dessous. */

@@ -43,7 +43,7 @@ L'import garde le dépôt, le chemin et l'empreinte du contenu ; la licence est 
 - Les listes de liens : pas dans cette étape.
 - Rien n'est redistribué avec l'application : les skills sont téléchargés sur demande.
 
-## S3. Mises à jour (à faire)
+## S3. Mises à jour — FAIT le 15 décembre 2026
 
 - Manuel : bouton « Vérifier les mises à jour » ; un appel par dépôt, comparaison de l'empreinte Git du fichier sans le télécharger.
 - Par skill : à jour, modifié en amont, supprimé en amont, inaccessible.
@@ -68,4 +68,5 @@ Textes `t(...)` et `en.json`, tests unitaires et de parcours, aucun texte techni
 - **Non vérifié** : l'import contre le vrai GitHub avec résolution du commit (seul un faux serveur GitHub a servi aux tests ; la forme de la réponse « commits » avec l'en-tête `application/vnd.github.sha` suit la documentation de GitHub mais n'a pas été essayée en vrai). L'info-bulle n'a pas été essayée avec un lecteur d'écran (seulement le contrôle automatique d'accessibilité et le clavier).
 - **S2 fait** (15 décembre 2026) : cinq sources par défaut (`src/main/sources/github.ts`), chacune avec sa licence et le jour où elle a été relevée, affichés dans la liste « Où chercher » ; `obra/superpowers` (15 skills) et `mattpocock/skills` (39) ajoutés ; limite de 400 fichiers portée à 5 000, et un dépôt que GitHub ne rend pas en entier est signalé (« La recherche y est partielle ») ; limite de 12 dépôts par recherche portée à 20 (5 par défaut + 10 ajoutés ne tenaient pas) ; la recherche d'un nom avec tiret (« seo-local ») ne trouvait rien : corrigé.
 - **Vérifié contre le vrai GitHub** le 15 décembre 2026, avec le code de l'application : les cinq dépôts sont listés en entier (20, 864, 494, 15 et 39 skills, aucun tronqué), les licences relevées correspondent à celles de GitHub, la version de chaque dépôt est résolue (en-tête `application/vnd.github.sha`) et un fichier se lit à une version précise. Un import complet dans l'application n'a pas été fait contre le vrai GitHub.
-- **À faire** : S3 (mises à jour).
+- **S3 fait** (15 décembre 2026) : `src/main/services/misesajour.ts` (vérification, aperçu, retour en arrière, version figée, vérification à l'ouverture), `src/main/core/diff.ts`, `src/main/core/versions.ts`, `src/renderer/src/screens/MisesAJourSkills.tsx`. Une seule version précédente est gardée. Une copie installée dans une ancienne version est détectée (`skillsEnAncienneVersion`, `services/deploiement.ts`) : le projet affiche « à mettre à jour » et le bouton d'installation la remplace après aperçu ; un fichier modifié à la main n'est pas concerné. Seuls les skills importés ou rédigés sont comparés (un skill intégré change de texte avec la langue de l'interface). Tests : `tests/misesajour.test.ts`, `e2e/mises-a-jour.spec.ts`.
+- **Vérifié contre le vrai GitHub** : l'empreinte Git calculée par l'application est identique à celle de GitHub sur 45 fichiers de trois dépôts. Le parcours complet (changement dans le dépôt, mise à jour, réinstallation) n'a été joué qu'avec un faux serveur GitHub. La vérification à l'ouverture est testée au niveau du service, pas en lançant l'application un autre jour.

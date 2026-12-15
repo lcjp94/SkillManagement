@@ -10,7 +10,8 @@ import { selectionnes, remplacerProjet, trouverProjet } from '../core/projets'
 import { planArborescence } from '../core/tree'
 import { appliquer, apercu, type Apercu, type DemandeDeploiement } from '../fs/deploiement'
 import { lireManifestes } from '../fs/manifestes'
-import { annulerDerniere, desinstaller, listerInstalles, retirerArborescence } from '../fs/retrait'
+import { annulerDerniere, desinstaller, listerInstalles, retirerArborescence, type SkillInstalle } from '../fs/retrait'
+import type { Skill } from '@shared/schemas/catalog'
 import { markdownDuSkill } from './analyse'
 import { destination, ErreurUtilisateur, libelleAssistant, peutPartout, reprendre, tousLesSkills, type Services } from './contexte'
 
@@ -48,14 +49,56 @@ async function memoriser(s: Services, projetId: string, assistant: AssistantId, 
   })
 }
 
+/**
+ * Skills installés dans ce dossier dans une version plus ancienne : le fichier est bien celui que l'application avait
+ * écrit, mais ce n'est plus ce qu'elle écrirait aujourd'hui. Un fichier modifié par la personne n'en fait pas partie.
+ * Seuls les skills importés ou rédigés sont regardés : un skill intégré change de texte avec la langue de l'interface.
+ */
+export async function skillsEnAncienneVersion(
+  s: Services,
+  projetId: string,
+  assistant: AssistantId,
+  ou: { portee: 'projet' | 'global'; racine: string },
+  installes: SkillInstalle[],
+  retenus: string[],
+  parSlug: ReadonlyMap<string, Skill>
+): Promise<string[]> {
+  const candidats = installes.flatMap((i) => {
+    const k = parSlug.get(i.slug)
+    return i.etat === 'installe' && retenus.includes(i.slug) && k && k.source !== 'integre' ? [k] : []
+  })
+  if (candidats.length === 0) return []
+  try {
+    const a = await apercu(s.ctx, {
+      cible: assistant,
+      ...ou,
+      projetId,
+      skills: candidats.map((k) => ({ slug: k.slug, name: k.name, description: k.description, content: k.content })),
+      // Un skill déjà installé avec un avertissement accepté reste comparé
+      avertissementsConfirmes: candidats.map((k) => k.slug)
+    })
+    const change = new Set(
+      a.lignes
+        .filter((l) => l.action === 'modify')
+        .flatMap((l) => l.skills.filter((slug) => !a.ecrasements.includes(l.chemin) && !a.ecrasements.includes(`${l.chemin}#${slug}`)))
+    )
+    return candidats.map((k) => k.slug).filter((slug) => change.has(slug))
+  } catch {
+    // Dossier devenu inaccessible ou refusé : l'aperçu d'installation le dira ; ici on n'annonce rien
+    return []
+  }
+}
+
 async function preparer(s: Services, e: Entree<'deploiement.apercu'>) {
   const etat = s.etat.get()
   const projet = trouverProjet(etat, e.projetId)
   const ou = destinationDe(s, projet, e.assistant, e.racine)
   const parSlug = new Map(tousLesSkills(s, etat).map((k) => [k.slug, k]))
   const retenus = selectionnes(projet).filter((slug) => parSlug.has(slug))
-  const presents = (await listerInstalles(s.ctx, { ...ou, cible: e.assistant })).map((i) => i.slug)
-  const options = { reinstaller: e.reinstaller, tout: e.tout }
+  const installes = await listerInstalles(s.ctx, { ...ou, cible: e.assistant })
+  const presents = installes.map((i) => i.slug)
+  const obsoletes = await skillsEnAncienneVersion(s, projet.id, e.assistant, ou, installes, retenus, parSlug)
+  const options = { reinstaller: e.reinstaller, tout: e.tout, obsoletes }
   let choix = choisirSkills(retenus, presents, options)
   let skills: SkillAEcrire[] = choix.aEcrire.map((slug) => {
     const k = parSlug.get(slug)!
