@@ -43,7 +43,9 @@ export async function trouverExecutable(
   extensions: string[] = ['.exe']
 ): Promise<string | null> {
   const noms = plateforme === 'win32' ? extensions.map((e) => `${nom}${e}`) : [nom]
-  for (const dossier of (pathEnv ?? '').split(delimiter).filter(Boolean)) {
+  // Le séparateur suit la plateforme demandée, pas celle qui exécute le code : un PATH de Windows se coupe sur « ; »
+  const separateur = plateforme === 'win32' ? ';' : delimiter
+  for (const dossier of (pathEnv ?? '').split(separateur).filter(Boolean)) {
     for (const fichier of noms) {
       const chemin = join(dossier, fichier)
       try {

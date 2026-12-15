@@ -1,4 +1,4 @@
-// Installer et retirer des outils de l'ordinateur, avec « winget » (source de Microsoft) ou « npm ».
+// Installer et retirer des outils de l'ordinateur, avec « winget » (source de Microsoft), « brew » (Homebrew, sous macOS) ou « npm ».
 // Au moindre doute sur la présence d'un outil, rien n'est installé ni retiré.
 import { stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -18,13 +18,13 @@ export interface Moyens {
   lancer: Lancer
 }
 
-export type Voie = { type: 'winget'; paquet: string } | { type: 'npm'; paquet: string }
+export type Voie = { type: 'winget' | 'brew' | 'npm'; paquet: string }
 
 /** Ce que le journal garde pour retrouver l'outil, même si la liste proposée change ensuite. */
 export const reference = (v: Voie): string => `${v.type}:${v.paquet}`
 export function voieDe(ref: string | undefined): Voie {
   const [type, paquet] = (ref ?? '').split(':')
-  if ((type !== 'winget' && type !== 'npm') || !paquet) throw new OutilError('Cette entrée du journal est illisible : l’outil n’est pas retiré.')
+  if ((type !== 'winget' && type !== 'brew' && type !== 'npm') || !paquet) throw new OutilError('Cette entrée du journal est illisible : l’outil n’est pas retiré.')
   return { type, paquet }
 }
 
@@ -38,7 +38,7 @@ const executer = (m: Moyens, fichier: string, args: string[], timeoutMs: number)
 
 /** Le programme derrière une commande, ou null. */
 export async function trouverCommande(poste: Poste, lancer: Lancer | null, commande: string): Promise<string | null> {
-  const chemin = await trouverExecutable(commande, poste.path, 'win32', ['.exe', '.cmd'])
+  const chemin = await trouverExecutable(commande, poste.path, poste.plateforme, ['.exe', '.cmd'])
   // Windows pose un faux « python.exe » qui ouvre la boutique : seul un lancement réussi prouve qu'il est là
   if (chemin === null || commande !== 'python' || !/[\\/]WindowsApps[\\/]/i.test(chemin)) return chemin
   const r = lancer === null ? null : await lancer(chemin, ['--version'], { timeoutMs: 15_000 }).catch(() => null)
@@ -46,8 +46,14 @@ export async function trouverCommande(poste: Poste, lancer: Lancer | null, comma
 }
 
 async function winget(m: Moyens): Promise<string> {
-  const chemin = await trouverExecutable('winget', m.poste.path, 'win32', ['.exe'])
+  const chemin = await trouverExecutable('winget', m.poste.path, m.poste.plateforme, ['.exe'])
   if (chemin === null) throw new OutilError('L’installateur de Windows (winget) n’a pas été trouvé. Installez « Programme d’installation d’application » depuis le Microsoft Store, puis réessayez.')
+  return chemin
+}
+
+async function brew(m: Moyens): Promise<string> {
+  const chemin = await trouverExecutable('brew', m.poste.path, m.poste.plateforme)
+  if (chemin === null) throw new OutilError('Homebrew n’a pas été trouvé. Installez-le depuis brew.sh, puis réessayez.')
   return chemin
 }
 
@@ -60,7 +66,7 @@ export interface Node {
 
 /** Node.js et son npm, s'ils sont là. npm est lancé par Node : son lanceur « .cmd » demanderait un interpréteur. */
 export async function trouverNode(m: Moyens): Promise<Node | null> {
-  const node = await trouverExecutable('node', m.poste.path, 'win32', ['.exe'])
+  const node = await trouverExecutable('node', m.poste.path, m.poste.plateforme, ['.exe'])
   if (node === null) return null
   const npm = join(dirname(node), 'node_modules', 'npm', 'bin', 'npm-cli.js')
   const version = /^v(\d+\.\d+\.\d+)/.exec((await m.lancer(node, ['--version'], { timeoutMs: 15_000 }).catch(() => null))?.stdout ?? '')?.[1]
@@ -87,6 +93,14 @@ export async function declare(m: Moyens, v: Voie): Promise<string | null> {
     // Plusieurs versions, ou une ligne illisible : l'outil est là, mais aucune version n'est « la nôtre »
     return versions.length === 1 ? versions[0]! : versions.join(' ')
   }
+  if (v.type === 'brew') {
+    const r = await executer(m, await brew(m), ['list', '--versions', v.paquet], DELAI_LECTURE).catch(() => null)
+    // Absent : « brew list » sort en erreur sans rien dire
+    if (r !== null && r.code === 1 && r.stdout.trim() === '') return null
+    if (r === null || r.code !== 0) throw doute
+    const versions = r.stdout.trim().split(/\s+/).slice(1)
+    return versions.join(' ')
+  }
   const lancerNpm = await npm(m)
   const r = await lancerNpm(['ls', '--global', '--depth=0', '--json', v.paquet], DELAI_LECTURE).catch(() => null)
   try {
@@ -98,19 +112,23 @@ export async function declare(m: Moyens, v: Voie): Promise<string | null> {
   }
 }
 
-/** Sans mode muet : l'installateur montre son avancement, et la demande d'autorisation de Windows reste à la personne. */
+/** Sans mode muet : l'installateur montre son avancement, et la demande d'autorisation du système reste à la personne. */
 export async function installerPar(m: Moyens, v: Voie, version?: string): Promise<void> {
   const r =
-    v.type === 'winget'
+    v.type === 'brew'
+      ? await executer(m, await brew(m), ['install', v.paquet], DELAI_INSTALLATION).catch(() => null)
+      : v.type === 'winget'
       ? await executer(m, await winget(m), ['install', '--id', v.paquet, ...COMMUNS, '--accept-package-agreements'], DELAI_INSTALLATION).catch(() => null)
       : await (await npm(m))(['install', '--global', `${v.paquet}@${version}`, '--no-fund', '--no-audit'], DELAI_INSTALLATION).catch(() => null)
   if (r === null) throw new OutilError('L’installation n’a pas répondu à temps. Relisez l’état des lieux dans quelques minutes.')
-  if (r.code !== 0) throw new OutilError('L’installation n’a pas abouti. Si Windows a demandé une autorisation, acceptez-la ; vérifiez aussi votre accès à internet.')
+  if (r.code !== 0) throw new OutilError('L’installation n’a pas abouti. Si le système a demandé une autorisation, acceptez-la ; vérifiez aussi votre accès à internet.')
 }
 
 export async function desinstallerPar(m: Moyens, v: Voie): Promise<void> {
   const r =
-    v.type === 'winget'
+    v.type === 'brew'
+      ? await executer(m, await brew(m), ['uninstall', v.paquet], DELAI_INSTALLATION).catch(() => null)
+      : v.type === 'winget'
       ? await executer(m, await winget(m), ['uninstall', '--id', v.paquet, ...COMMUNS], DELAI_INSTALLATION).catch(() => null)
       : await (await npm(m))(['uninstall', '--global', v.paquet], DELAI_INSTALLATION).catch(() => null)
   if (r === null || r.code !== 0) throw new OutilError('Le retrait n’a pas abouti : fermez les programmes qui utilisent cet outil, puis réessayez.')
@@ -131,7 +149,7 @@ export async function seLance(m: Moyens, v: Voie, commande: string): Promise<boo
   try {
     let fichier: string | null
     let args = ['--version']
-    if (v.type === 'winget') fichier = await trouverCommande(m.poste, m.lancer, commande)
+    if (v.type !== 'npm') fichier = await trouverCommande(m.poste, m.lancer, commande)
     else {
       const racine = (await (await npm(m))(['root', '--global'], DELAI_LECTURE)).stdout.trim()
       const fiche = JSON.parse((await lireTexte(join(racine, v.paquet, 'package.json'))) ?? 'null') as { bin?: string | Record<string, string> } | null

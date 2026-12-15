@@ -12,7 +12,7 @@ import type { Lancer } from './processus'
 const TAILLE_MAX_CONFIG = 50_000_000
 const TAILLE_MAX_TEXTE = 500_000
 const MAX_FICHIERS = 500
-export const OUTILS_SUIVIS = ['git', 'gh', 'node', 'npm', 'python', 'uv', 'winget', 'jq', 'rg', 'pandoc', 'netlify', 'vercel', 'docker', 'skillspector']
+export const OUTILS_SUIVIS = ['git', 'gh', 'node', 'npm', 'python', 'uv', 'winget', 'brew', 'jq', 'rg', 'pandoc', 'netlify', 'vercel', 'docker', 'skillspector']
 
 /** Lecture sans écriture : les liens sont suivis (on lit ce que Claude Code lit). Absent : null. */
 async function texte(chemin: string, max: number): Promise<string | null | 'illisible'> {
@@ -129,7 +129,7 @@ export async function relever({ poste, dossier, lancer, maintenant, poses, progr
   const configuration = dossierApp ? await json(join(dossierApp, 'claude_desktop_config.json'), 'configuration de l’application Claude') : undefined
 
   const outils = []
-  for (const nom of OUTILS_SUIVIS) outils.push({ nom, present: (await trouverCommande(poste, programmes ? lancer : null, nom)) !== null })
+  for (const nom of OUTILS_SUIVIS.filter((n) => (n !== 'winget' || poste.plateforme === 'win32') && (n !== 'brew' || poste.plateforme === 'darwin'))) outils.push({ nom, present: (await trouverCommande(poste, programmes ? lancer : null, nom)) !== null })
 
   return {
     luLe: maintenant().toISOString(),

@@ -558,7 +558,7 @@ export const OutilProposeSchema = z.object({
   editeur: z.string(),
   description: z.string(),
   commande: z.string(),
-  avec: z.enum(['winget', 'npm']),
+  avec: z.enum(['winget', 'brew', 'npm']),
   paquet: z.string(),
   licence: z.string(),
   licenceUrl: z.string(),

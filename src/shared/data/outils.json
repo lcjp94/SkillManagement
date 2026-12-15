@@ -11,7 +11,8 @@
       "paquet": "Git.Git",
       "licence": "GPL-2.0",
       "licenceUrl": "https://github.com/git-for-windows/build-extra/blob/HEAD/LICENSE.txt",
-      "documentation": "https://gitforwindows.org/"
+      "documentation": "https://gitforwindows.org/",
+      "brew": "git"
     },
     {
       "id": "gh",
@@ -24,7 +25,8 @@
       "licence": "MIT",
       "licenceUrl": "https://github.com/cli/cli/blob/HEAD/LICENSE",
       "documentation": "https://cli.github.com/",
-      "connexion": "gh auth login"
+      "connexion": "gh auth login",
+      "brew": "gh"
     },
     {
       "id": "node",
@@ -36,7 +38,8 @@
       "paquet": "OpenJS.NodeJS.LTS",
       "licence": "MIT",
       "licenceUrl": "https://github.com/nodejs/node/blob/HEAD/LICENSE",
-      "documentation": "https://nodejs.org/"
+      "documentation": "https://nodejs.org/",
+      "brew": "node"
     },
     {
       "id": "python",
@@ -48,7 +51,8 @@
       "paquet": "Python.Python.3.14",
       "licence": "PSF-2.0",
       "licenceUrl": "https://docs.python.org/3/license.html",
-      "documentation": "https://www.python.org/"
+      "documentation": "https://www.python.org/",
+      "brew": "python@3.14"
     },
     {
       "id": "uv",
@@ -60,7 +64,8 @@
       "paquet": "astral-sh.uv",
       "licence": "Apache-2.0 ou MIT",
       "licenceUrl": "https://github.com/astral-sh/uv/blob/HEAD/README.md#license",
-      "documentation": "https://docs.astral.sh/uv/"
+      "documentation": "https://docs.astral.sh/uv/",
+      "brew": "uv"
     },
     {
       "id": "jq",
@@ -72,7 +77,8 @@
       "paquet": "jqlang.jq",
       "licence": "MIT",
       "licenceUrl": "https://github.com/jqlang/jq/blob/master/COPYING",
-      "documentation": "https://jqlang.org/"
+      "documentation": "https://jqlang.org/",
+      "brew": "jq"
     },
     {
       "id": "ripgrep",
@@ -84,7 +90,8 @@
       "paquet": "BurntSushi.ripgrep.MSVC",
       "licence": "MIT ou Unlicense",
       "licenceUrl": "https://github.com/BurntSushi/ripgrep/blob/master/COPYING",
-      "documentation": "https://github.com/BurntSushi/ripgrep"
+      "documentation": "https://github.com/BurntSushi/ripgrep",
+      "brew": "ripgrep"
     },
     {
       "id": "pandoc",
@@ -96,7 +103,8 @@
       "paquet": "JohnMacFarlane.Pandoc",
       "licence": "GPL-2.0",
       "licenceUrl": "https://github.com/jgm/pandoc/blob/master/COPYRIGHT",
-      "documentation": "https://pandoc.org/"
+      "documentation": "https://pandoc.org/",
+      "brew": "pandoc"
     },
     {
       "id": "netlify",
