@@ -3,7 +3,7 @@
 // si SkillManagement est déjà installé sur ce poste, les tests d'installation sont ignorés.
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
 import { execFile, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -36,8 +36,15 @@ async function versionDuFichier(exe: string): Promise<string> {
   return stdout.trim().replace(/^(\d+\.\d+\.\d+)\.0$/, '$1')
 }
 
+// L'application empaquetée ignore les crochets de test et suit la langue de Windows : on fixe le français dans les réglages
+// du dossier de données jetable, pour que les parcours ne dépendent pas du poste.
+function fixerLangue(donnees: string): string {
+  writeFileSync(join(donnees, 'settings.json'), JSON.stringify({ version: 1, theme: 'auto', langue: 'fr' }))
+  return donnees
+}
+
 async function lancerExe(exe: string, donnees: string): Promise<ElectronApplication> {
-  return electron.launch({ executablePath: exe, args: [`--user-data-dir=${donnees}`] })
+  return electron.launch({ executablePath: exe, args: [`--user-data-dir=${fixerLangue(donnees)}`] })
 }
 
 async function installer(setup: string, dossier: string): Promise<void> {
@@ -77,7 +84,7 @@ test('application empaquetée : démarre, est vraiment empaquetée, et ignore le
   const donnees = mkdtempSync(join(tmpdir(), 'sm-pack-donnees-'))
   const app = await electron.launch({
     executablePath: exe,
-    args: [`--user-data-dir=${donnees}`],
+    args: [`--user-data-dir=${fixerLangue(donnees)}`],
     // Ces crochets ne sont lus que par une application non empaquetée : ici, ils doivent être sans effet
     env: { ...process.env, SKILLMANAGEMENT_TEST_SKILLSPECTOR: 'aucun', SKILLMANAGEMENT_TEST_GITHUB: 'http://localhost:1', SKILLMANAGEMENT_TEST_DOSSIERS: tmpdir() }
   })
