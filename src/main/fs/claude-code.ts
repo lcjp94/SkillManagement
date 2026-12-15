@@ -16,6 +16,8 @@ export interface Poste {
   path: string
   /** Le système simulé ou réel : les recherches de programmes et les installateurs en dépendent. */
   plateforme: NodeJS.Platform
+  /** Vrai pour le poste réel : un poste simulé (essais) ne doit pas interroger les vrais processus de l'ordinateur. */
+  processusReels: boolean
   /** De quoi relire et corriger le PATH de Windows ; absent pour un poste simulé. */
   registre?: Registre
 }
@@ -37,6 +39,7 @@ export function posteReel(accueil: string, env: NodeJS.ProcessEnv = process.env,
     localAppData: env['LOCALAPPDATA'] || join(accueil, 'AppData', 'Local'),
     path: plateforme === 'darwin' && env === process.env ? completerPathMac(env['PATH'] || '', accueil) : env['PATH'] || env['Path'] || '',
     plateforme,
+    processusReels: env === process.env,
     registre: plateforme === 'win32' && env === process.env && env['SystemRoot'] ? { powershell: join(env['SystemRoot'], 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), rubrique: 'Environment' } : undefined
   }
 }

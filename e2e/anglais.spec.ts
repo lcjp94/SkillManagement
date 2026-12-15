@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { cocher, lancer, lire, poserFauxClaude, poserFauxWinget, texteInterface, verifierEcran } from './aide'
+import { cocher, lancer, lire, poserFauxClaude, poserFauxInstallateur, texteInterface, verifierEcran, exe, dossierApplicationClaude } from './aide'
 
 test.setTimeout(240_000)
 
@@ -103,14 +103,14 @@ test('l\'application s\'utilise entièrement en anglais, et la langue se règle 
 
 test('en anglais : inventaire, outils, connexions, application Claude, mise en place, retrait et réglages d\'IA', async () => {
   const accueil = mkdtempSync(join(tmpdir(), 'sm-e2e-en-'))
-  poserFauxWinget(accueil)
+  poserFauxInstallateur(accueil)
   poserFauxClaude(accueil)
   // Les réglages de l'application Claude et Node.js, comme dans le parcours en français
-  const config = join(accueil, 'AppData', 'Local', 'Claude-Data', 'claude_pzs8sxrjxfjjc', 'claude_desktop_config.json')
+  const config = join(dossierApplicationClaude(accueil), 'claude_desktop_config.json')
   mkdirSync(join(config, '..'), { recursive: true })
   writeFileSync(config, '{\n  "preferences": {\n    "menuBarEnabled": false\n  }\n}\n')
   mkdirSync(join(accueil, 'bin', 'node_modules', 'npm', 'bin'), { recursive: true })
-  copyFileSync(process.execPath, join(accueil, 'bin', 'node.exe'))
+  copyFileSync(process.execPath, join(accueil, 'bin', exe('node')))
   writeFileSync(join(accueil, 'bin', 'node_modules', 'npm', 'bin', 'npm-cli.js'), '')
   const s = await lancer({ accueil, langue: 'en', dossiers: 1 })
   const { page } = s

@@ -37,6 +37,7 @@ const LISTER = "$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.U
 /** L'application est-elle ouverte ? null quand on ne peut pas le savoir. */
 export async function applicationOuverte(poste: Poste, lancer: Lancer): Promise<boolean | null> {
   if (poste.plateforme === 'darwin') {
+    if (!poste.processusReels) return null
     try {
       const { code, stdout } = await lancer('/bin/ps', ['-axo', 'comm='], { timeoutMs: 20_000 })
       return code === 0 ? stdout.split('\n').some((l) => PROGRAMME_APPLICATION_MAC.test(l.trim())) : null
