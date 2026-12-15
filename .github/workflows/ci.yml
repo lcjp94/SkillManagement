@@ -50,8 +50,12 @@ jobs:
         run: npm run test:installeur -- --reporter=github,list
 
       # --- macOS : .dmg et .zip arm64, signature ad hoc sans certificat (voir docs/DISTRIBUTION.md)
+      # electron-builder saute toute signature sur une demande de fusion, même « ad hoc », et la vérification suivante
+      # échouerait. Cette étape ne reçoit aucun secret : ne pas lui en ajouter sans retirer CSC_FOR_PULL_REQUEST.
       - name: Disque macOS (Apple Silicon)
         if: runner.os == 'macOS'
+        env:
+          CSC_FOR_PULL_REQUEST: 'true'
         run: npm run package:mac
 
       - name: Signature et disque macOS valides
