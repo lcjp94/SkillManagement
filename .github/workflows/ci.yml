@@ -1,6 +1,7 @@
 name: CI
 
-# Windows seulement : décision du porteur du projet (26 octobre 2026). macOS et Linux ne sont ni construits ni testés.
+# Windows x64 et macOS Apple Silicon (décision du 15 décembre 2026). Linux n'est ni construit ni testé.
+# macOS : « macos-latest » est un poste arm64. Ces étapes n'ont pas encore tourné sur GitHub : ne pas supposer qu'elles passent.
 on:
   push:
     branches: [main]
@@ -8,8 +9,12 @@ on:
 
 jobs:
   verifier:
-    name: windows-latest
-    runs-on: windows-latest
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
 
@@ -35,27 +40,52 @@ jobs:
       - name: Parcours de bout en bout (application compilée)
         run: npx playwright test --reporter=github,list
 
-      # Installeur NSIS non signé : aucun certificat n'est requis (voir docs/DISTRIBUTION.md)
+      # --- Windows : installeur NSIS non signé, aucun certificat n'est requis (voir docs/DISTRIBUTION.md)
       - name: Installeur Windows
+        if: runner.os == 'Windows'
         run: npm run package
 
       - name: Application empaquetée, installation et désinstallation silencieuses, mise à jour
+        if: runner.os == 'Windows'
         run: npm run test:installeur -- --reporter=github,list
+
+      # --- macOS : .dmg et .zip arm64, signature ad hoc sans certificat (voir docs/DISTRIBUTION.md)
+      - name: Disque macOS (Apple Silicon)
+        if: runner.os == 'macOS'
+        run: npm run package:mac
+
+      - name: Signature et disque macOS valides
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --deep --strict release/mac-arm64/SkillManagement.app
+          hdiutil verify release/SkillManagement-*-arm64.dmg
+          lipo -archs release/mac-arm64/SkillManagement.app/Contents/MacOS/SkillManagement | grep -qx arm64
 
       # Les détails d'un échec (captures, contexte) restent consultables
       - name: Conserver les résultats des tests en cas d'échec
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: resultats-tests
+          name: resultats-tests-${{ runner.os }}
           path: test-results/
           if-no-files-found: ignore
 
-      - name: Conserver l'installeur
+      - name: Conserver l'installeur Windows
+        if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: installeur-windows
           path: |
             release/SkillManagement-Setup-*.exe
             release/SkillManagement-Setup-*.exe.blockmap
+          if-no-files-found: error
+
+      - name: Conserver le disque macOS
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: disque-macos-arm64
+          path: |
+            release/SkillManagement-*-arm64.dmg
+            release/SkillManagement-*-arm64.zip
           if-no-files-found: error
