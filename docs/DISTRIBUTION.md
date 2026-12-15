@@ -1,10 +1,10 @@
-# Distribution — état M7 (Windows)
+# Distribution — état M7 (Windows, macOS)
 
-Seule la version **Windows x64** est produite (décision du 26 octobre 2026). Aucun installeur macOS ou Linux n'est construit.
+Deux versions sont produites : **Windows x64** (décision du 26 octobre 2026) et **macOS Apple Silicon (arm64)** (décision du 15 décembre 2026, voir la section macOS ci-dessous). Aucun installeur Linux ni macOS Intel n'est construit.
 
 Fichiers : `electron-builder.config.cjs` (installeur), `build/icon.png` (icône, générée par `scripts/icone.cjs`), `src/main/mises-a-jour.ts`, `src/renderer/src/screens/MiseAJour.tsx`, `e2e-installeur/installeur.spec.ts`, `playwright.installeur.config.ts`.
 
-## Produire l'installeur
+## Produire l'installeur (Windows)
 
 ```
 npm run package        # compile, puis construit release/SkillManagement-Setup-<version>.exe
@@ -16,7 +16,27 @@ Mesuré ici : environ 40 secondes ; installeur de **119 Mio** (Electron et son n
 
 Installeur NSIS **par utilisateur** (pas d'élévation administrateur), assisté, en **français**, avec choix du dossier, raccourcis, entrée dans « Applications » de Windows. La désinstallation **conserve les données** de la personne (`%APPDATA%\SkillManagement`) : projets, profil, réglages, clés chiffrées, sauvegardes.
 
-## Signature de code : facultative
+## macOS (Apple Silicon seulement)
+
+```
+npm run package:mac      # compile, puis release/SkillManagement-<version>-arm64.dmg et .zip
+npm run package:dir:mac  # seulement release/mac-arm64/SkillManagement.app (pour essayer)
+```
+
+Se construit **sur un Mac** uniquement. Mesuré ici : environ 50 secondes ; `.dmg` de 119 Mo, `.zip` de 115 Mo (le `.zip` sert aux mises à jour automatiques, `electron-updater` ne met pas à jour depuis un `.dmg`). Le programme est arm64 seul (`lipo -archs`). Configuration : bloc `mac` de `electron-builder.config.cjs`, `build/entitlements.mac.plist`.
+
+**Signature : non faite.** Sans certificat « Developer ID Application », l'application reçoit une signature *ad hoc* (valide, `codesign --verify` passe, mais sans éditeur). À la première ouverture d'un `.dmg` téléchargé, Gatekeeper la bloque : la personne doit aller dans Réglages Système, Confidentialité et sécurité, puis « Ouvrir quand même ». Pour signer et notariser, sans changer le code :
+- certificat dans le trousseau (`SM_SIGNER=1`), ou `CSC_LINK` et `CSC_KEY_PASSWORD` ;
+- notarisation si `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` et `APPLE_TEAM_ID` sont définis ; l'environnement renforcé est alors activé (entitlements JIT).
+Rien de cela n'a été essayé : il faut un compte Apple Developer payant.
+
+**Constaté** : une première construction (signature d'Electron devenue invalide, avant la signature ad hoc) a démarré et ouvert sa fenêtre (`app.isPackaged` vrai, langue du système française, menu installé) ; `hdiutil verify` valide le `.dmg`. La construction finale, signée ad hoc, démarre mais **son ouverture de fenêtre n'a pas pu être confirmée** : elle attendait une réponse à une demande d'accès au trousseau (voir plus bas). **Non essayé** : l'ouverture depuis un `.dmg` téléchargé (quarantaine), les mises à jour (`latest-mac.yml`, source GitHub), l'application sur un autre Mac.
+
+**Trousseau** : au premier lancement, `safeStorage` crée l'élément « SkillManagement Safe Storage » dans le trousseau de session. Une application dont l'identité de signature change (essai non signé, puis signé) peut déclencher une demande d'accès au trousseau et attendre la réponse avant d'ouvrir sa fenêtre : c'est arrivé pendant les essais de construction.
+
+**Langue des menus** : `CFBundleLocalizations` déclare le français et l'anglais, mais les menus Édition et Fenêtre s'affichaient encore en anglais ; à traiter si la personne le demande.
+
+## Signature de code (Windows) : facultative
 
 Aucun certificat n'est utilisé : l'installeur n'est **pas signé**. Windows affiche donc l'alerte SmartScreen (« Windows a protégé votre ordinateur ») au premier lancement ; la personne choisit « Informations complémentaires » puis « Exécuter quand même ». C'est le comportement attendu par le porteur du projet.
 
@@ -48,7 +68,7 @@ Pour signer plus tard, sans changer le code : définir `CSC_LINK` (fichier ou co
 - **Source GitHub des mises à jour non essayée** : le test utilise un serveur local ; une vraie release GitHub n'a pas été publiée.
 - **Aucune signature** : alerte SmartScreen, et pas de vérification de l'éditeur à la mise à jour.
 - **Fusibles Electron non durcis** (par exemple l'inspection par ligne de commande reste active) : nécessaire pour que Playwright pilote l'application empaquetée ; un durcissement demanderait de tester une autre construction que celle qui est livrée.
-- **x64 seulement** (pas d'ARM64) ; Windows 10 ou 11 supposé, seul Windows 11 est essayé.
+- **Windows : x64 seulement** (pas d'ARM64) ; Windows 10 ou 11 supposé, seul Windows 11 est essayé.
 - **Mise à jour silencieuse** : elle suppose que l'installation par utilisateur reste au même emplacement ; un dossier d'installation déplacé à la main n'est pas géré.
 - Le test d'installation ne vérifie pas visuellement l'assistant de l'installeur (il est lancé en mode silencieux) : le texte français de l'assistant n'a jamais été relu par un humain.
 - L'icône est un dessin simple généré par script, pas un travail de graphiste.
