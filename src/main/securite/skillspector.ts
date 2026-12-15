@@ -9,7 +9,6 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { lancerReel, trouverExecutable, type Lancer } from '../fs/processus'
 
-export type Recommandation = 'SAFE' | 'CAUTION' | 'DO_NOT_INSTALL'
 
 export interface ProblemeApprofondi {
   severity: 'high' | 'medium' | 'low'

@@ -54,7 +54,7 @@ Elles viennent du porteur du projet et de ce qui a mal tourné dans la première
 
 ## 3. Dépôt historique à consulter (lecture seule)
 
-Chemin : `C:\Users\jp\OneDrive\Documents\Dev\Claude\SkillForge\skillforge-oss` (Next.js + Prisma + Electron ; ne **pas** le modifier).
+Chemin : `<dossier des projets>\SkillForge\skillforge-oss` (Next.js + Prisma + Electron ; ne **pas** le modifier).
 
 **À reprendre** (copier dans le nouveau dépôt, sous `src/shared/data/` ou équivalent) :
 

@@ -1,6 +1,6 @@
 // Clés d'API : chiffrées par le système (safeStorage : DPAPI sous Windows) dans secrets.bin, jamais en clair,
 // jamais renvoyées à l'interface, jamais journalisées.
-import { readFile } from 'node:fs/promises'
+import { readFile, rename } from 'node:fs/promises'
 import { z } from 'zod'
 import { ecrireAtomique } from '../fs/atomic'
 import { exclusif } from '../fs/verrou'
@@ -28,20 +28,28 @@ export class CoffreCles {
     private readonly chiffrement: Chiffrement
   ) {}
 
-  private async lire(): Promise<Record<string, string>> {
+  /** Les clés chiffrées du fichier ; `illisible` si le fichier existe mais est abîmé ou d'une version qu'on ne connaît pas. */
+  private async lire(): Promise<{ cles: Record<string, string>; illisible: boolean }> {
     let brut: string
     try {
       brut = await readFile(this.fichier, 'utf8')
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return {}
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { cles: {}, illisible: false }
       throw e
     }
     try {
       const lu = FichierSchema.safeParse(JSON.parse(brut))
-      return lu.success ? lu.data.cles : {}
+      return lu.success ? { cles: lu.data.cles, illisible: false } : { cles: {}, illisible: true }
     } catch {
-      return {} // fichier abîmé : traité comme vide, jamais écrasé tant qu'on n'enregistre rien
+      return { cles: {}, illisible: true }
     }
+  }
+
+  /** Les clés à modifier : un fichier illisible est mis de côté (jamais écrasé), pour ne pas perdre des clés qu'une autre version saurait lire. */
+  private async lirePourModifier(): Promise<Record<string, string>> {
+    const { cles, illisible } = await this.lire()
+    if (illisible) await rename(this.fichier, `${this.fichier}.illisible-${Date.now()}`)
+    return cles
   }
 
   private verifierId(id: string): void {
@@ -55,7 +63,7 @@ export class CoffreCles {
 
   async lireCle(id: string): Promise<string | null> {
     this.verifierId(id)
-    const octets = (await this.lire())[id]
+    const octets = (await this.lire()).cles[id]
     if (!octets) return null
     try {
       return await this.chiffrement.dechiffrer(Buffer.from(octets, 'base64'))
@@ -70,7 +78,7 @@ export class CoffreCles {
     if (propre === '' || propre.length > CLE_MAX || /[\u0000-\u001f\u007f]/.test(propre)) throw new CoffreError('Cette clé n’est pas valide : collez-la telle que le service vous l’a donnée.')
     if (!(await this.chiffrement.disponible())) throw new CoffreError('Le stockage sécurisé de votre ordinateur n’est pas disponible : la clé ne peut pas être enregistrée.')
     await exclusif(async () => {
-      const cles = await this.lire()
+      const cles = await this.lirePourModifier()
       cles[id] = (await this.chiffrement.chiffrer(propre)).toString('base64')
       await ecrireAtomique(this.fichier, JSON.stringify({ version: 1, cles }), { mode: 0o600 })
     })
@@ -79,7 +87,7 @@ export class CoffreCles {
   async supprimer(id: string): Promise<void> {
     this.verifierId(id)
     await exclusif(async () => {
-      const cles = await this.lire()
+      const { cles } = await this.lire()
       if (!(id in cles)) return
       delete cles[id]
       await ecrireAtomique(this.fichier, JSON.stringify({ version: 1, cles }), { mode: 0o600 })

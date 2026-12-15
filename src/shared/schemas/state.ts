@@ -1,10 +1,8 @@
 import { z } from 'zod'
+import { CARACTERES_INTERDITS, RESERVES_WINDOWS } from '../noms-fichiers'
 import { AssistantIdSchema, LevelIdSchema, SkillSchema, SlugSchema } from './catalog'
 
 export const STATE_VERSION = 1
-
-const RESERVES_WINDOWS = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
-const CARACTERES_INTERDITS = /[<>:"/\\|?*\u0000-\u001f]/
 
 // Le nom d'un projet peut servir de nom de dossier : il doit être valable sur les trois systèmes.
 export const ProjectNameSchema = z

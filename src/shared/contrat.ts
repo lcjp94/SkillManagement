@@ -247,7 +247,6 @@ export const DemandeDeploiementSchema = z.object({
   /** Lance l'analyse approfondie (si disponible) sur les skills à écrire. */
   analyseApprofondie: z.boolean().optional()
 })
-export type DemandeDeploiementVue = z.infer<typeof DemandeDeploiementSchema>
 
 export const ApprofondieVueSchema = z.object({
   disponible: z.boolean(),
@@ -269,7 +268,6 @@ export const ResultatApplicationSchema = ApercuDeploiementSchema.extend({
   statut: z.enum(['applique', 'confirmation-requise', 'rien-a-faire']),
   id: z.string().optional()
 })
-export type ResultatApplicationVue = z.infer<typeof ResultatApplicationSchema>
 
 export const RapportRetraitSchema = z.object({
   retires: z.array(z.string()),
@@ -341,7 +339,6 @@ export const FournisseurVueSchema = z.object({
   consentement: z.string().optional(),
   local: z.boolean()
 })
-export type FournisseurVue = z.infer<typeof FournisseurVueSchema>
 
 export const IaEtatSchema = z.object({
   fournisseurs: z.array(FournisseurVueSchema),
@@ -392,7 +389,7 @@ export const NouveauSkillSchema = z.object({
 
 // --- Sources en ligne ----------------------------------------------------------------------------
 
-export const ReferenceSkillSchema = z.object({ repo: z.string().max(200), path: z.string().max(300) })
+export const ReferenceSkillSchema = z.object({ repo: z.string().max(200), path: z.string().max(300), ref: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/).optional() })
 
 export const SkillDistantVueSchema = ReferenceSkillSchema.extend({ name: z.string(), description: z.string(), url: z.string() })
 

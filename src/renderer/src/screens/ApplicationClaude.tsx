@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react'
 import type { ArchivePreparee, InventaireVue, ServeurApplication, Sortie } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, CaseCarte, Champ, Chargement, Dialogue, Donnee, Pastille, dateCourte, pluriel, useNotifs } from '../ui'
+import { useGeste } from '../geste'
 import { Ligne, Rubrique } from './Rubrique'
 
 const REDEMARRAGE = 'Fermez complètement l’application Claude, puis rouvrez-la : elle ne relit ses connexions qu’au démarrage.'
@@ -375,19 +376,9 @@ function PreparerSkills({ onChange }: { onChange: () => void }) {
 }
 
 function LigneArchive({ a, onChange }: { a: ArchivePreparee; onChange: () => void }) {
-  const { toast } = useNotifs()
-  const [occupe, setOccupe] = useState(false)
-  const agir = async (tache: () => Promise<unknown>) => {
-    setOccupe(true)
-    try {
-      await tache()
-    } catch (e) {
-      toast(messageErreur(e))
-    } finally {
-      setOccupe(false)
-      onChange()
-    }
-  }
+  const { occupe: occupeCle, agir: geste } = useGeste(onChange)
+  const occupe = occupeCle !== null
+  const agir = (tache: () => Promise<unknown>) => geste(a.id, async () => void (await tache()))
   return (
     <Ligne nom={<Donnee>{a.nom}</Donnee>} detail={<>Préparé le {dateCourte(a.le)} : <Donnee>{a.fichier}</Donnee></>}>
       {a.present ? <Pastille ton="info">Fichier présent</Pastille> : <Pastille>Fichier absent</Pastille>}
@@ -407,27 +398,19 @@ function LigneArchive({ a, onChange }: { a: ArchivePreparee; onChange: () => voi
 
 /** Les deux rubriques de l'application Claude : ses connexions, et les skills préparés pour elle. */
 export function RubriquesApplication({ v, onChange }: { v: InventaireVue; onChange: () => void }) {
-  const { toast } = useNotifs()
   const etat = useDonnees('application.etat')
-  const [occupe, setOccupe] = useState<string | null>(null)
   const recharger = () => {
     etat.recharger()
     onChange()
   }
+  const { occupe, agir } = useGeste(recharger)
   const d = etat.donnees
 
-  const retirer = async (nom: string, id: string) => {
-    setOccupe(nom)
-    try {
+  const retirer = (nom: string, id: string) =>
+    agir(nom, async () => {
       const bilan = await appeler('changements.defaire', { id })
-      toast(bilan.laisses[0]?.raison ?? `Connexion retirée. ${REDEMARRAGE}`)
-    } catch (e) {
-      toast(messageErreur(e))
-    } finally {
-      setOccupe(null)
-      recharger()
-    }
-  }
+      return bilan.laisses[0]?.raison ?? `Connexion retirée. ${REDEMARRAGE}`
+    })
 
   return (
     <>

@@ -2,6 +2,7 @@
 // Les messages disent quoi faire ; ils ne citent jamais un code d'erreur du système.
 import { lstat, readdir, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join, parse, relative, resolve } from 'node:path'
+import { CARACTERES_INTERDITS, RESERVES_WINDOWS } from '@shared/noms-fichiers'
 import { existe } from './lecture'
 
 export class PerimetreError extends Error {
@@ -40,8 +41,6 @@ export function estDans(parent: string, enfant: string): boolean {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
 }
 
-const RESERVES_WINDOWS = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i
-const CARACTERES_INTERDITS = /[<>:"/\\|?*\u0000-\u001f]/
 // Nom court 8.3 (« PROGRA~1 ») : peut désigner un autre dossier que celui qu'il semble nommer
 const NOM_COURT = /~\d/
 /** Marge pour le fichier temporaire de l'écriture atomique et la limite de 260 caractères de Windows. */
@@ -113,11 +112,13 @@ export async function verifierRacine(dossier: string, env: Environnement, portee
   for (const systeme of env.systeme) {
     if (estDans(systeme, reel)) throw new PerimetreError('Ce dossier appartient au système : choisissez un dossier de projet.')
   }
-  if (estDans(env.donneesApp, reel) || estDans(reel, env.donneesApp)) {
-    throw new PerimetreError('Ce dossier contient ou fait partie des données de SkillManagement : choisissez-en un autre.')
-  }
   if (portee === 'projet' && memeChemin(reel, env.dossierPersonnel)) {
     throw new PerimetreError('Ce dossier est votre dossier personnel entier : choisissez un sous-dossier propre au projet.')
+  }
+  // Les données de l'application vivent dans le dossier personnel (AppData) : en portée globale, ce dossier les contient
+  // forcément et reste permis, car la disposition n'y écrit que son sous-dossier dédié (.claude/skills).
+  if (estDans(env.donneesApp, reel) || (portee === 'projet' && estDans(reel, env.donneesApp))) {
+    throw new PerimetreError('Ce dossier contient ou fait partie des données de SkillManagement : choisissez-en un autre.')
   }
   return reel
 }

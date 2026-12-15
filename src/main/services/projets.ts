@@ -133,7 +133,7 @@ async function etatDe(s: Services, projet: Project, manifestes: Manifeste[]): Pr
     const ou = destination(s, projet, assistant)
     if (!ou) continue
     avecDossier++
-    const presents = new Set((await listerInstalles(s.ctx, { ...ou, cible: assistant })).map((i) => i.slug))
+    const presents = new Set((await listerInstalles(s.ctx, { ...ou, cible: assistant, manifestes })).map((i) => i.slug))
     installes += retenus.filter((slug) => presents.has(slug)).length
     manquants += retenus.filter((slug) => !presents.has(slug)).length
   }
@@ -179,7 +179,7 @@ export async function obtenirFiche(s: Services, id: string): Promise<FicheProjet
     const ou = destination(s, projet, assistant)
     const partout = ou?.portee === 'global'
     const dossier = ou?.racine ?? null
-    const installes = ou ? await listerInstalles(s.ctx, { ...ou, cible: assistant }) : []
+    const installes = ou ? await listerInstalles(s.ctx, { ...ou, cible: assistant, manifestes }) : []
     const presents = new Set(installes.map((i) => i.slug))
     const ici = manifestes.filter((m) => m.etat === 'termine' && dossier !== null && m.cible === assistant && m.projetId === projet.id && m.portee === ou?.portee)
     const derniere = ici.at(-1)

@@ -52,9 +52,9 @@ const importer = (analyse: AnalyseImport, etat = etatInitial(), confirmes: strin
 
 describe('export', () => {
   it('ne contient ni dossier, ni identifiant, ni date, ni clé', () => {
-    const p = projet({ dossiers: { 'claude-code': 'C:\\Users\\jp\\Documents\\Cabinet', cursor: '/home/jp/cabinet' } })
+    const p = projet({ dossiers: { 'claude-code': 'C:\\Users\\camille\\Documents\\Cabinet', cursor: '/home/camille/cabinet' } })
     const texte = exporterProjet(p, [])
-    for (const interdit of ['Cabinet\\', 'Users', '/home/jp', 'dossiers', '"id"', 'creeLe', 'modifieLe', 'archiveLe', 'apiKey']) {
+    for (const interdit of ['Cabinet\\', 'Users', '/home/camille', 'dossiers', '"id"', 'creeLe', 'modifieLe', 'archiveLe', 'apiKey']) {
       expect(texte, interdit).not.toContain(interdit)
     }
     expect(texte).toContain(FORMAT_PROJET)
@@ -169,6 +169,23 @@ describe('import : analyse de chaque skill embarqué', () => {
     const analyse = analyser(avecPerso(perso('mon-skill', 'Version du fichier')), etat)
     expect(analyse.refuses.map((r) => r.slug)).toEqual(['mon-skill'])
     expect(importer(analyse, etat).etat.userSkills).toEqual([existant])
+  })
+
+  it('deux contenus pour le même identifiant : aucun n\'est retenu', () => {
+    const texte = fichier({ skillsPerso: [perso('double', 'Premier texte'), perso('double', 'Second texte')] }, { skills: [{ slug: 'double', origine: 'ia', ecarte: false }] })
+    const analyse = analyser(texte)
+    expect(analyse.refuses.map((r) => r.slug)).toEqual(['double'])
+    expect(analyse.propres).toEqual([])
+    expect(importer(analyse).etat.userSkills).toEqual([])
+  })
+
+  it('un skill de même identifiant créé entre l\'analyse et la confirmation n\'est ni écrasé ni doublé', () => {
+    const analyse = analyser(fichier({ skillsPerso: [perso('course', 'Texte du fichier')] }, { skills: [{ slug: 'course', origine: 'ia', ecarte: false }] }))
+    const entre = perso('course', 'Créé entre-temps')
+    const etat: State = { ...etatInitial(), userSkills: [entre] }
+    const { etat: apres, rapport } = importer(analyse, etat)
+    expect(apres.userSkills).toEqual([entre])
+    expect(rapport.laisses).toEqual([{ slug: 'course', raison: expect.stringMatching(/entre-temps/) }])
   })
 
   it('un skill identique à celui que vous avez déjà est réutilisé sans doublon', () => {

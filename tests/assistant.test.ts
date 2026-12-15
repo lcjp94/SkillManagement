@@ -1,6 +1,6 @@
 // Assistant guidé : ce qu'il propose et écarte, la mise en place, puis « Tout retirer » sans toucher au reste.
 import { existsSync } from 'node:fs'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { choisirEquipement, premiereDemande, type DemandeEquipement } from '../src/main/core/assistant'
@@ -163,6 +163,20 @@ describe('de la proposition au retrait', () => {
     expect(bilan.conserves.map((c) => c.nom)).toEqual([expect.stringContaining(skills[0]!), 'Pandoc'])
     expect(await lireFichier(banc.projet, `.claude/skills/${skills[0]}/SKILL.md`)).toBe('retouché')
     expect(present('pandoc.exe')).toBe(true)
+  })
+
+  it('un dossier supprimé depuis l’installation est signalé, et les outils et connexions partent quand même', async () => {
+    const projetId = await creerProjet('Cabinet', skills)
+    await mettreEnPlace(projetId)
+    await appel('arborescence.appliquer', { projetId, racine: banc.projet, gabarit: 'juridique', extras: [], readme: false })
+    // Le dossier du projet disparaît : les dossiers créés ne peuvent plus être relus
+    await rm(banc.projet, { recursive: true, force: true })
+
+    const bilan = await appel('assistant.retirer', { projetId })
+    expect(bilan.conserves.map((c) => c.nom)).toEqual([expect.stringContaining('Dossiers de')])
+    expect(bilan.retires).toEqual(expect.arrayContaining(['Outil « Pandoc »', expect.stringContaining('Notion')]))
+    expect(present('pandoc.exe')).toBe(false)
+    expect(await connexionsDe()).toEqual([])
   })
 
   it('n’ajoute jamais un élément absent des listes, ni pour un projet inconnu', async () => {

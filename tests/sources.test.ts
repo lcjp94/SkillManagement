@@ -46,10 +46,31 @@ describe('validation des noms', () => {
   it.each(['skills/a/SKILL.md', 'README.md', 'dossier avec espace/SKILL.md'])('chemin valide : %s', (c) => expect(estCheminValide(c)).toBe(true))
   it.each(['', '../x.md', 'a/../b.md', '/etc/passwd.md', 'a//b.md', 'a/b.txt', 'a\\b.md', 'x?.md', `${'a/'.repeat(200)}x.md`, 'a/%2e%2e/b.md'])('chemin refusé : %j', (c) => expect(estCheminValide(c)).toBe(false))
 
+  it('un lien vers un commit précis garde ce commit, et le fichier est demandé à cette version', async () => {
+    const sha = 'a'.repeat(40)
+    expect(lireAdresseGithub(`https://github.com/acme/skills/blob/${sha}/skills/x/SKILL.md`)).toEqual({ repo: 'acme/skills', path: 'skills/x/SKILL.md', ref: sha })
+    expect(lireAdresseGithub('https://github.com/acme/skills/blob/%2e%2e/skills/x/SKILL.md')).toBeNull()
+    const demandees: string[] = []
+    const sources = new Sources({
+      apiBase: 'https://api.github.com',
+      rawBase: 'https://raw.githubusercontent.com',
+      fetchImpl: async (url) => {
+        demandees.push(String(url))
+        return new Response('# x', { status: 200 })
+      }
+    })
+    await sources.lireFichier({ repo: 'acme/skills', path: 'skills/x/SKILL.md', ref: sha })
+    await sources.lireFichier({ repo: 'acme/skills', path: 'skills/x/SKILL.md' })
+    expect(demandees).toEqual([`https://raw.githubusercontent.com/acme/skills/${sha}/skills/x/SKILL.md`, 'https://raw.githubusercontent.com/acme/skills/HEAD/skills/x/SKILL.md'])
+    await expect(sources.lireFichier({ repo: 'acme/skills', path: 'skills/x/SKILL.md', ref: '../autre' })).rejects.toThrow(/pas accepté/)
+  })
+
   it('reconnaît une adresse GitHub collée et la convertit en dépôt et chemin validés', () => {
-    expect(lireAdresseGithub('https://github.com/acme/skills/blob/main/skills/seo-local/SKILL.md')).toEqual({ repo: 'acme/skills', path: 'skills/seo-local/SKILL.md' })
-    expect(lireAdresseGithub('https://github.com/acme/skills/tree/main/skills/seo-local')).toEqual({ repo: 'acme/skills', path: 'skills/seo-local/SKILL.md' })
-    expect(lireAdresseGithub('https://raw.githubusercontent.com/acme/skills/main/skills/a/SKILL.md?token=1#L3')).toEqual({ repo: 'acme/skills', path: 'skills/a/SKILL.md' })
+    expect(lireAdresseGithub('https://github.com/acme/skills/blob/main/skills/seo-local/SKILL.md')).toEqual({ repo: 'acme/skills', path: 'skills/seo-local/SKILL.md', ref: 'main' })
+    expect(lireAdresseGithub('https://github.com/acme/skills/tree/main/skills/seo-local')).toEqual({ repo: 'acme/skills', path: 'skills/seo-local/SKILL.md', ref: 'main' })
+    expect(lireAdresseGithub('https://raw.githubusercontent.com/acme/skills/main/skills/a/SKILL.md?token=1#L3')).toEqual({ repo: 'acme/skills', path: 'skills/a/SKILL.md', ref: 'main' })
+    // « HEAD » est la version courante : aucune version à retenir
+    expect(lireAdresseGithub('https://github.com/acme/skills/blob/HEAD/skills/a/SKILL.md')).toEqual({ repo: 'acme/skills', path: 'skills/a/SKILL.md' })
     for (const mauvaise of ['http://github.com/a/b/blob/main/x.md', 'https://evil.example/a/b/blob/main/x.md', 'https://github.com/a/b/blob/main/../../x.md', 'https://github.com/a/b', 'pas une adresse', 'https://github.com/a/b/blob/main/%E0%A4%A.md']) {
       expect(lireAdresseGithub(mauvaise), mauvaise).toBeNull()
     }
@@ -114,7 +135,7 @@ describe('sources ajoutées', () => {
   })
 
   it('reconnaît une adresse GitHub collée', async () => {
-    expect(await appel('sources.adresse', { adresse: 'https://github.com/acme/skills/blob/main/skills/seo-local/SKILL.md' })).toEqual(ref('skills/seo-local/SKILL.md'))
+    expect(await appel('sources.adresse', { adresse: 'https://github.com/acme/skills/blob/main/skills/seo-local/SKILL.md' })).toEqual({ ...ref('skills/seo-local/SKILL.md'), ref: 'main' })
     expect(await appel('sources.adresse', { adresse: 'https://evil.example/x' })).toBeNull()
   })
 })

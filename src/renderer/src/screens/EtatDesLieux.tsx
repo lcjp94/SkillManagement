@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import type { ChangementVue, DossierInventaire, EtatVerification, InventaireVue } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, Champ, Chargement, Donnee, Pastille, dateCourte, pluriel, useNotifs } from '../ui'
+import { useGeste } from '../geste'
 import { RubriquesApplication } from './ApplicationClaude'
 import { AjouterConnexion, SuiteVerification, VERIFICATIONS } from './Connexions'
 import { AjouterOutil, RetirerOutil } from './Outils'
@@ -183,22 +184,10 @@ type Demande = { genre: 'skill'; skill: Skill } | { genre: 'extension'; extensio
 
 /** Les gestes « sommeil » et « désactiver », avec la question « où ? » quand les deux réponses ont un sens. */
 function useGestes(dossier: DossierInventaire, onChange: () => void) {
-  const { toast } = useNotifs()
-  const [occupe, setOccupe] = useState<string | null>(null)
+  const { occupe, agir: geste } = useGeste(onChange)
   const [aSituer, setASituer] = useState<Demande | null>(null)
 
-  const agir = async (cle: string, action: () => Promise<{ message: string | null }>) => {
-    setOccupe(cle)
-    try {
-      const { message } = await action()
-      toast(message ?? `C’est fait. ${PRISE_EN_COMPTE}`)
-    } catch (e) {
-      toast(messageErreur(e))
-    } finally {
-      setOccupe(null)
-      onChange()
-    }
-  }
+  const agir = (cle: string, action: () => Promise<{ message: string | null }>) => geste(cle, async () => (await action()).message ?? `C’est fait. ${PRISE_EN_COMPTE}`)
 
   const endormir = (skill: Skill, ou: Ou) => void agir(`skill-${skill.nom}`, () => appeler('changements.skill', { dossier, nom: skill.nom, action: 'sommeil', ou }))
   const desactiver = (x: Extension, ou: Ou) => void agir(`ext-${x.nom}@${x.marche}`, () => appeler('changements.extension', { dossier, id: `${x.nom}@${x.marche}`, action: 'desactiver', ou }))

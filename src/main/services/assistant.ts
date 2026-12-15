@@ -15,8 +15,8 @@ import { trouverClaude } from '../fs/claude-code'
 import { existe } from '../fs/lecture'
 import { lireManifestes } from '../fs/manifestes'
 import { trouverCommande, type Moyens } from '../fs/outils'
-import { memeChemin, verifierRacine } from '../fs/perimetre'
-import { desinstaller, listerInstalles, retirerArborescence } from '../fs/retrait'
+import { memeChemin, PerimetreError, verifierRacine } from '../fs/perimetre'
+import { desinstaller, listerInstalles, RetraitError, retirerArborescence } from '../fs/retrait'
 import { defaireListe } from './changements'
 import { releverDossier } from './inventaire'
 import { dejaBranchees, memeService } from './connexions'
@@ -155,6 +155,16 @@ export async function toutRetirer(s: Services, projetId: string): Promise<Sortie
   const bilan: Sortie<'assistant.retirer'> = { retires: [], conserves: [], aFaire: [] }
   const conserver = (rapport: { conserves: { chemin: string; raison: string }[] }): void => void bilan.conserves.push(...rapport.conserves.map((c) => ({ nom: c.chemin, raison: c.raison })))
 
+  // Un dossier supprimé ou déplacé depuis l'installation ne doit pas arrêter le reste : il est signalé, et la suite continue
+  const essayer = async (nom: string, tache: () => Promise<void>): Promise<void> => {
+    try {
+      await tache()
+    } catch (erreur) {
+      if (!(erreur instanceof RetraitError || erreur instanceof PerimetreError)) throw erreur
+      bilan.conserves.push({ nom, raison: erreur.message })
+    }
+  }
+
   // Les skills : là où le projet en a posé, et là où il est réglé aujourd'hui
   const { manifestes } = await lireManifestes(s.ctx.dossierDonnees)
   const siens = manifestes.filter((m) => m.projetId === projetId && m.etat === 'termine')
@@ -174,25 +184,29 @@ export async function toutRetirer(s: Services, projetId: string): Promise<Sortie
     if (ou) lieu({ cible, ...ou })
   }
   for (const { ou, slugs } of lieux) {
-    const avant = (await listerInstalles(s.ctx, ou)).map((i) => i.slug).filter((slug) => slugs.has(slug))
-    const retirer = avant.filter((slug) => {
-      const autre = autres.find((p) => {
-        const sienne = destination(s, p, ou.cible)
-        return sienne !== null && memeDestination({ cible: ou.cible, ...sienne }, ou) && selectionnes(p).includes(slug)
+    await essayer(`Skills de ${ou.racine}`, async () => {
+      const avant = (await listerInstalles(s.ctx, ou)).map((i) => i.slug).filter((slug) => slugs.has(slug))
+      const retirer = avant.filter((slug) => {
+        const autre = autres.find((p) => {
+          const sienne = destination(s, p, ou.cible)
+          return sienne !== null && memeDestination({ cible: ou.cible, ...sienne }, ou) && selectionnes(p).includes(slug)
+        })
+        if (autre) bilan.conserves.push({ nom: noms.get(slug) ?? slug, raison: `Utilisé aussi par le projet « ${autre.nom} ».` })
+        return !autre
       })
-      if (autre) bilan.conserves.push({ nom: noms.get(slug) ?? slug, raison: `Utilisé aussi par le projet « ${autre.nom} ».` })
-      return !autre
+      if (retirer.length === 0) return
+      conserver(await desinstaller(s.ctx, { ...ou, slugs: retirer }))
+      const restants = new Set((await listerInstalles(s.ctx, ou)).map((i) => i.slug))
+      bilan.retires.push(...retirer.filter((slug) => !restants.has(slug)).map((slug) => `Skill « ${noms.get(slug) ?? slug} »`))
     })
-    if (retirer.length === 0) continue
-    conserver(await desinstaller(s.ctx, { ...ou, slugs: retirer }))
-    const restants = new Set((await listerInstalles(s.ctx, ou)).map((i) => i.slug))
-    bilan.retires.push(...retirer.filter((slug) => !restants.has(slug)).map((slug) => `Skill « ${noms.get(slug) ?? slug} »`))
   }
 
   for (const m of siens.filter((x) => x.cible === 'arborescence').reverse()) {
-    const rapport = await retirerArborescence(s.ctx, m.id)
-    conserver(rapport)
-    if (rapport.dossiersRetires.length > 0) bilan.retires.push(`Dossiers vides créés par l’application : ${rapport.dossiersRetires.length}`)
+    await essayer(`Dossiers de ${m.racine}`, async () => {
+      const rapport = await retirerArborescence(s.ctx, m.id)
+      conserver(rapport)
+      if (rapport.dossiersRetires.length > 0) bilan.retires.push(`Dossiers vides créés par l’application : ${rapport.dossiersRetires.length}`)
+    })
   }
 
   // Les outils et connexions, du plus récent au plus ancien (Node.js part ainsi après ce qui en dépend)

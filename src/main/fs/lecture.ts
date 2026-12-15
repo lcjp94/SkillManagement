@@ -1,7 +1,5 @@
-import { createHash } from 'node:crypto'
 import { lstat, readFile } from 'node:fs/promises'
 
-export const sha256 = (donnees: string | Buffer): string => createHash('sha256').update(donnees).digest('hex')
 
 export class FichierIllisibleError extends Error {
   constructor(message: string) {

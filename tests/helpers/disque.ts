@@ -23,7 +23,8 @@ export async function creerBanc(plus: Partial<ContexteDisque> = {}): Promise<Ban
   const base = await realpath(await mkdtemp(join(tmpdir(), 'sm-test-')))
   const projet = join(base, 'projet')
   const home = join(base, 'home')
-  const donnees = join(base, 'donnees')
+  // Comme sous Windows : les données de l'application sont dans le dossier personnel (AppData\\Roaming)
+  const donnees = join(home, ...DONNEES_DANS_HOME.split('/'))
   const systeme = join(base, 'systeme')
   for (const d of [projet, home, donnees, systeme]) await mkdir(d, { recursive: true })
   let n = 0
@@ -48,7 +49,13 @@ export const skill = (slug: string, corps = `# ${slug}\n\nConsignes de ${slug}.`
 
 export const skills = (...slugs: string[]): SkillAEcrire[] => slugs.map((s) => skill(s))
 
-/** Contenu de tout un dossier : chemin relatif → empreinte (fichier) ou « dossier ». Sert à comparer un avant et un après. */
+/** Où sont les données de l'application dans le faux dossier personnel (comme sous Windows). */
+export const DONNEES_DANS_HOME = 'AppData/Roaming/SkillManagement'
+
+/**
+ * Contenu de tout un dossier : chemin relatif → empreinte (fichier) ou « dossier ». Sert à comparer un avant et un après.
+ * Les données de l'application (journal, manifestes) sont laissées de côté : elles changent à chaque action.
+ */
 export async function instantane(racine: string): Promise<Record<string, string>> {
   const resultat: Record<string, string> = {}
   async function parcourir(rel: string): Promise<void> {
@@ -56,7 +63,7 @@ export async function instantane(racine: string): Promise<Record<string, string>
       const chemin = rel === '' ? entree.name : `${rel}/${entree.name}`
       if (entree.isDirectory()) {
         resultat[`${chemin}/`] = 'dossier'
-        await parcourir(chemin)
+        if (!chemin.endsWith(DONNEES_DANS_HOME)) await parcourir(chemin)
       } else resultat[chemin] = createHash('sha256').update(await readFile(join(racine, chemin))).digest('hex')
     }
   }

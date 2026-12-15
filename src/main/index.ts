@@ -53,6 +53,10 @@ function creerFenetre(): void {
   })
   fenetre.once('ready-to-show', () => fenetre.show())
 
+  // L'interface n'a besoin d'aucune autorisation du système (caméra, micro, notifications, position…) : tout est refusé
+  fenetre.webContents.session.setPermissionRequestHandler((_contenu, _permission, repondre) => repondre(false))
+  fenetre.webContents.session.setPermissionCheckHandler(() => false)
+
   // Aucune navigation hors de l'application ; liens externes en https uniquement
   fenetre.webContents.on('will-navigate', (event, url) => {
     if (!isTrustedSender(url, { devOrigin, rendererFile })) event.preventDefault()

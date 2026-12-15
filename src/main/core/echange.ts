@@ -108,10 +108,24 @@ export function analyserImport(texte: string, deps: DependancesImport): Resultat
   const dejaLa = new Set<string>()
 
   const reference = new Set(projet.skills.map((s) => s.slug))
+  const vus = new Set<string>()
   for (const brutSkill of skillsPerso) {
     const { slug } = brutSkill
     // Un skill embarqué que le projet n'utilise pas n'entre pas dans les données
     if (!reference.has(slug)) continue
+    // Deux contenus pour un même identifiant : on ne sait pas lequel la personne a lu, aucun des deux n'est retenu
+    if (vus.has(slug)) {
+      if (!refuses.some((r) => r.slug === slug)) {
+        for (const liste of [propres, aConfirmer]) {
+          const i = liste.findIndex((a) => a.skill.slug === slug)
+          if (i >= 0) liste.splice(i, 1)
+        }
+        dejaLa.delete(slug)
+        refuses.push({ slug, raison: 'Le fichier contient ce skill deux fois, avec des contenus à départager : il est ignoré.', problemes: [] })
+      }
+      continue
+    }
+    vus.add(slug)
     if (integres.has(slug)) {
       // Un fichier ne peut pas remplacer un skill du catalogue : le projet utilisera l'original
       refuses.push({ slug, raison: 'Cet identifiant est déjà celui d’un skill intégré : son contenu dans le fichier est ignoré.', problemes: [], contenuIgnore: true })
@@ -156,9 +170,13 @@ export function integrerImport(
   profiles: Profiles
 ): { etat: State; projet: Project; rapport: RapportImport } {
   const confirme = new Set(confirmes)
-  const acceptes = [...analyse.propres, ...analyse.aConfirmer.filter((a) => confirme.has(a.skill.slug))]
+  // Un skill de même identifiant créé depuis l'analyse n'est pas écrasé, ni doublé : il est laissé de côté
+  const prisDepuis = new Set(etat.userSkills.map((s) => s.slug))
+  const accepteBrut = [...analyse.propres, ...analyse.aConfirmer.filter((a) => confirme.has(a.skill.slug))]
+  const acceptes = accepteBrut.filter((a) => !prisDepuis.has(a.skill.slug))
   const nouveauxPerso = acceptes.map((a) => a.skill)
   const laisses: RapportImport['laisses'] = [
+    ...accepteBrut.filter((a) => prisDepuis.has(a.skill.slug)).map((a) => ({ slug: a.skill.slug, raison: 'Un skill de même identifiant a été créé entre-temps.' })),
     ...analyse.refuses.map((r) => ({ slug: r.slug, raison: r.raison })),
     ...analyse.aConfirmer.filter((a) => !confirme.has(a.skill.slug)).map((a) => ({ slug: a.skill.slug, raison: 'Avertissement non confirmé.' })),
     ...analyse.inconnus.map((slug) => ({ slug, raison: 'Skill introuvable dans le catalogue.' }))

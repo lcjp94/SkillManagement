@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { FicheProjet } from '@shared/contrat'
 import type { AssistantId } from '@shared/schemas/catalog'
 import { appeler, messageErreur, useDonnees } from '../api'
+import { useGeste } from '../geste'
 import { useApp } from '../appContexte'
 import { aller, lien, type Onglet } from '../routes'
 import { Alerte, Btn, CaseCarte, Champ, Chargement, Dialogue, Donnee, Onglets, Pastille, pluriel, useNotifs } from '../ui'
@@ -142,6 +143,7 @@ function DialogueSupprimer({ fiche, ouvert, onFermer }: { fiche: FicheProjet; ou
 export function FicheProjetEcran({ id, onglet, installer }: { id: string; onglet: Onglet; installer: boolean }) {
   const { donnees: fiche, erreur, chargement, recharger } = useDonnees('projets.fiche', { id })
   const { toast } = useNotifs()
+  const { agir: geste } = useGeste(recharger)
   const [modifier, setModifier] = useState(false)
   const [supprimer, setSupprimer] = useState(false)
   const [suggestions, setSuggestions] = useState(false)
@@ -161,15 +163,11 @@ export function FicheProjetEcran({ id, onglet, installer }: { id: string; onglet
   if (!fiche) return chargement ? <Chargement /> : null
 
   const { projet } = fiche
-  const agir = async (fn: () => Promise<unknown>, message: string) => {
-    try {
+  const agir = (fn: () => Promise<unknown>, message: string) =>
+    geste('projet', async () => {
       await fn()
-      toast(message)
-      recharger()
-    } catch (e) {
-      toast(messageErreur(e))
-    }
-  }
+      return message
+    })
   const dupliquer = async () => {
     try {
       const { id: copie } = await appeler('projets.dupliquer', { id: projet.id })

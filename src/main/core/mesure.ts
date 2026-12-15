@@ -1,9 +1,9 @@
 // Consommation de Claude Code : extraction d'une ligne de journal, puis résumé. Aucun accès disque ici.
 // Le format des journaux n'est pas documenté : tout est lu avec méfiance, ce qui manque est ignoré, et aucun texte
 // de conversation n'est retenu.
-import { createHash } from 'node:crypto'
 import type { MesureDonnees, PeriodeMesure } from '@shared/contrat'
 import type { Historique, Requete } from '@shared/schemas/mesure'
+import { sha256 } from './empreinte'
 
 /** Au-delà, une conversation pèse lourd à chaque échange : seuil du conseil « repartir à neuf ». */
 export const SEUIL_CONVERSATION_LONGUE = 150_000
@@ -18,7 +18,7 @@ const chaine = (v: unknown, max = 200): string => (typeof v === 'string' ? v.sli
 export const ligneUtile = (ligne: string): boolean => ligne.includes('"usage"') || ligne.includes('"cost-state"')
 
 /** Ajoute à l'historique ce qu'apporte une ligne. Relire la même ligne ne change rien. */
-export function absorber(h: Historique, brut: unknown): void {
+export function absorber(h: Historique, brut: unknown, depuis = 0): void {
   const o = objet(brut)
   const session = chaine(o['sessionId'], 80)
   if (!session) return
@@ -27,13 +27,14 @@ export function absorber(h: Historique, brut: unknown): void {
     const usd = o['totalCostUSD']
     const debut = nombre(o['startTime'])
     // Cumul depuis le début de la session : la dernière valeur, la plus grande, l'emporte
-    if (typeof usd === 'number' && Number.isFinite(usd) && usd >= 0 && debut) h.couts[session] = [Math.max(usd, h.couts[session]?.[0] ?? 0), debut]
+    if (typeof usd === 'number' && Number.isFinite(usd) && usd >= 0 && debut && debut >= depuis) h.couts[session] = [Math.max(usd, h.couts[session]?.[0] ?? 0), debut]
     return
   }
   if (o['type'] !== 'assistant') return
 
   const t = Date.parse(chaine(o['timestamp'], 40))
-  if (!Number.isFinite(t)) return
+  // Au-delà de la durée de conservation, la ligne n'entre pas : elle serait retirée aussitôt, puis relue à chaque changement
+  if (!Number.isFinite(t) || t < depuis) return
   const message = objet(o['message'])
   const cwd = chaine(o['cwd'], 1000)
   const connue = h.sessions[session]
@@ -92,7 +93,7 @@ const jourLocal = (t: number): string => {
 }
 
 /** Identifiant d'un projet transmis à l'interface : jamais son chemin en retour. */
-export const cleProjet = (chemin: string): string => createHash('sha256').update(chemin.replaceAll('\\', '/').toLocaleLowerCase('fr')).digest('hex').slice(0, 16)
+export const cleProjet = (chemin: string): string => sha256(chemin.replaceAll('\\', '/').toLocaleLowerCase('fr')).slice(0, 16)
 
 const nomCourt = (chemin: string, niveaux = 1): string => chemin.replaceAll('\\', '/').replace(/\/+$/, '').split('/').slice(-niveaux).join('/')
 

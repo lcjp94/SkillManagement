@@ -1,9 +1,7 @@
 // Calcul pur de ce qu'un déploiement écrirait : aucune lecture ni écriture ici, le contenu existant est fourni.
-import { createHash } from 'node:crypto'
 import { extraireBloc, fusionnerBlocs } from './blocks'
+import { sha256 } from './empreinte'
 import type { FichierPlanifie } from './layouts'
-
-const sha = (texte: string): string => createHash('sha256').update(texte, 'utf8').digest('hex')
 
 export type ActionFichier = 'create' | 'modify' | 'unchanged'
 
@@ -53,8 +51,8 @@ export function calculerFichiers(
         action: existant === null ? 'create' : identique ? 'unchanged' : 'modify',
         existant,
         contenuApres: apres,
-        sha256Apres: sha(apres),
-        skills: identique ? [] : [{ slug: fichier.slug, sha256: sha(apres) }]
+        sha256Apres: sha256(apres),
+        skills: identique ? [] : [{ slug: fichier.slug, sha256: sha256(apres) }]
       })
       continue
     }
@@ -65,7 +63,7 @@ export function calculerFichiers(
       const nouveau = extraireBloc(apres, bloc.id)!
       const ancien = existant === null ? null : extraireBloc(existant, bloc.id)
       if (ancien === nouveau) continue
-      skills.push({ slug: bloc.id, sha256: sha(nouveau), ...(ancien === null ? {} : { avant: sha(ancien) }) })
+      skills.push({ slug: bloc.id, sha256: sha256(nouveau), ...(ancien === null ? {} : { avant: sha256(ancien) }) })
     }
     resultat.push({
       chemin: fichier.chemin,
@@ -73,7 +71,7 @@ export function calculerFichiers(
       action: existant === null ? 'create' : apres === existant ? 'unchanged' : 'modify',
       existant,
       contenuApres: apres,
-      sha256Apres: sha(apres),
+      sha256Apres: sha256(apres),
       skills,
       ...(existant === null ? { entete: fichier.entete } : {})
     })
@@ -88,7 +86,7 @@ export function calculerFichiers(
         action: existant === null ? 'create' : 'unchanged',
         existant,
         contenuApres: existant ?? reglage.contenu,
-        sha256Apres: sha(existant ?? reglage.contenu),
+        sha256Apres: sha256(existant ?? reglage.contenu),
         skills: [],
         ...(avertissement ? { avertissement } : {})
       })

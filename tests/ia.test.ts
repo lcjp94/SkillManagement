@@ -344,6 +344,8 @@ describe('rédaction en flux', () => {
     const { id } = await appel('ia.rediger', { sujet: 'sans fin' })
     const fin = await attendreFin(id)
     expect(fin.texte.length).toBeLessThanOrEqual(60_000)
+    // Coupé, donc jamais présenté comme terminé
+    expect(fin).toMatchObject({ etat: 'erreur', erreur: expect.stringMatching(/trop long/) })
   })
 
   it('une rédaction inconnue est signalée', async () => {

@@ -6,7 +6,8 @@ import { entreeProjet } from '../core/inventaire'
 import { analyser } from '../core/reglages-claude'
 import { executerClaude, type Poste } from './claude-code'
 import type { ScopeClaude } from './extensions'
-import { lireTexte, sha256 } from './lecture'
+import { sha256 } from '../core/empreinte'
+import { lireTexte } from './lecture'
 import type { Lancer } from './processus'
 
 export class ConnexionError extends Error {

@@ -3,7 +3,8 @@
 import type { ApercuImportVue, Entree, Sortie } from '@shared/contrat'
 import { SLUG_RE, type Skill } from '@shared/schemas/catalog'
 import { lireSkillMd, slugifier } from '../core/skillmd'
-import { estDepotValide, empreinte, lireAdresseGithub, SOURCES_PAR_DEFAUT, type ReferenceSkill } from '../sources/github'
+import { sha256 as empreinte } from '../core/empreinte'
+import { estDepotValide, lireAdresseGithub, SOURCES_PAR_DEFAUT, type ReferenceSkill } from '../sources/github'
 import { analyserSkill } from './analyse'
 import { ErreurUtilisateur, tousLesSkills, type Services } from './contexte'
 import { ajouterSkillPerso } from './skills'
@@ -80,7 +81,7 @@ export async function apercu(s: Services, ref: ReferenceSkill): Promise<ApercuIm
     slug: c.slug,
     description: c.description,
     extrait: c.corps.trim().slice(0, 6000),
-    url: `https://github.com/${ref.repo}/blob/HEAD/${ref.path}`,
+    url: `https://github.com/${ref.repo}/blob/${ref.ref ?? 'HEAD'}/${ref.path}`,
     licence,
     analyse,
     dejaImporte: dejaImporte(tousLesSkills(s), ref, c.texte)
@@ -88,7 +89,7 @@ export async function apercu(s: Services, ref: ReferenceSkill): Promise<ApercuIm
 }
 
 export async function importer(s: Services, e: Entree<'sources.importer'>): Promise<Sortie<'sources.importer'>> {
-  const ref: ReferenceSkill = { repo: e.repo, path: e.path }
+  const ref: ReferenceSkill = { repo: e.repo, path: e.path, ...(e.ref ? { ref: e.ref } : {}) }
   // Le contenu est relu et réanalysé ici : ce que l'interface a vu à l'aperçu ne compte pas
   const c = await lireCandidat(s, ref)
   const analyse = await analyserSkill(s, { name: c.name, description: c.description, content: c.texte, markdown: c.texte })

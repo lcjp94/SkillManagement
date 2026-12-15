@@ -1,7 +1,6 @@
 // Recherche et import de skills depuis des dépôts GitHub publics. Seuls api.github.com et raw.githubusercontent.com
 // sont contactés ; aucune adresse saisie par la personne n'est suivie telle quelle (un dépôt « propriétaire/nom » ou une
 // adresse GitHub reconnue, convertie en dépôt et chemin validés).
-import { createHash } from 'node:crypto'
 import { lireSkillMd, type SkillLu } from '../core/skillmd'
 import { ReseauError, requeteBornee, type Fetch } from '../ai/http'
 
@@ -21,7 +20,12 @@ export const SOURCES_PAR_DEFAUT: SourceDefaut[] = [
 export interface ReferenceSkill {
   repo: string
   path: string
+  /** Branche, étiquette ou empreinte de commit visée par l'adresse collée ; absent : la version courante du dépôt. */
+  ref?: string
 }
+
+/** Une branche, une étiquette ou une empreinte de commit, sans « / » (donc sans ambiguïté avec le chemin). */
+export const REF_GIT = /^[A-Za-z0-9._-]{1,100}$/
 
 export interface SkillDistant extends ReferenceSkill {
   name: string
@@ -50,21 +54,24 @@ export function estCheminValide(chemin: string): boolean {
   return chemin.length <= 300 && CHEMIN.test(chemin) && !chemin.split('/').some((p) => p === '.' || p === '..') && /\.md$/i.test(chemin)
 }
 
-export const empreinte = (texte: string): string => createHash('sha256').update(texte, 'utf8').digest('hex')
-
-/** Reconnaît une adresse GitHub (page d'un fichier ou fichier brut) et la convertit en dépôt et chemin validés. */
+/**
+ * Reconnaît une adresse GitHub (page d'un fichier ou fichier brut) et la convertit en dépôt, chemin et version validés.
+ * La version de l'adresse est gardée : un lien vers un commit précis importe ce commit, pas la version courante.
+ */
 export function lireAdresseGithub(adresse: string): ReferenceSkill | null {
-  const m = adresse.trim().match(/^https:\/\/(?:github\.com\/([^/]+\/[^/]+)\/(?:blob|tree)\/[^/]+\/(.+)|raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/[^/]+\/(.+))$/)
+  const m = adresse.trim().match(/^https:\/\/(?:github\.com\/([^/]+\/[^/]+)\/(?:blob|tree)\/([^/]+)\/(.+)|raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\/(.+))$/)
   if (!m) return null
-  const repo = (m[1] ?? m[3])!
+  const repo = (m[1] ?? m[4])!
+  const version = (m[2] ?? m[5])!
   let chemin: string
   try {
-    chemin = decodeURIComponent((m[2] ?? m[4])!.split(/[?#]/)[0]!).replace(/\/$/, '')
+    chemin = decodeURIComponent((m[3] ?? m[6])!.split(/[?#]/)[0]!).replace(/\/$/, '')
   } catch {
     return null
   }
   if (!/\.md$/i.test(chemin)) chemin = `${chemin}/SKILL.md`
-  return estDepotValide(repo) && estCheminValide(chemin) ? { repo, path: chemin } : null
+  if (!estDepotValide(repo) || !estCheminValide(chemin) || !REF_GIT.test(version)) return null
+  return version === 'HEAD' ? { repo, path: chemin } : { repo, path: chemin, ref: version }
 }
 
 const dossierDe = (chemin: string): string => {
@@ -139,9 +146,9 @@ export class Sources {
 
   /** Texte d'un fichier du dépôt, limité à 200 Ko. */
   async lireFichier(ref: ReferenceSkill): Promise<string> {
-    if (!estDepotValide(ref.repo) || !estCheminValide(ref.path)) throw new ReseauError('Ce fichier n’est pas accepté.')
+    if (!estDepotValide(ref.repo) || !estCheminValide(ref.path) || (ref.ref !== undefined && !REF_GIT.test(ref.ref))) throw new ReseauError('Ce fichier n’est pas accepté.')
     const chemin = ref.path.split('/').map(encodeURIComponent).join('/')
-    const { statut, corps } = await this.demander(`${this.config.rawBase}/${ref.repo}/HEAD/${chemin}`, 'text/plain', TAILLE_FICHIER_MAX)
+    const { statut, corps } = await this.demander(`${this.config.rawBase}/${ref.repo}/${ref.ref ?? 'HEAD'}/${chemin}`, 'text/plain', TAILLE_FICHIER_MAX)
     if (statut === 404) throw new ReseauError('Ce fichier est introuvable dans le dépôt.', 404)
     if (statut !== 200) throw new ReseauError('GitHub a répondu de façon inattendue. Réessayez plus tard.', statut)
     return corps
@@ -166,7 +173,7 @@ export class Sources {
   }
 
   async decrire(ref: ReferenceSkill): Promise<SkillDistant> {
-    const cle = `meta:${ref.repo}:${ref.path}`
+    const cle = `meta:${ref.repo}:${ref.ref ?? 'HEAD'}:${ref.path}`
     const deja = this.enCache<SkillDistant>(cle)
     if (deja) return deja
     let lu: SkillLu = { name: null, description: null, corps: '' }
@@ -179,7 +186,7 @@ export class Sources {
       ...ref,
       name: lu.name ?? dossierDe(ref.path),
       description: (lu.description ?? lu.corps.replace(/[#>*`]/g, '').trim()).slice(0, 240),
-      url: `https://github.com/${ref.repo}/blob/HEAD/${ref.path}`
+      url: `https://github.com/${ref.repo}/blob/${ref.ref ?? 'HEAD'}/${ref.path}`
     }
     this.cache.set(cle, { a: this.maintenant(), valeur })
     return valeur

@@ -4,6 +4,7 @@ import { Plus, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Bilan, ChangementVue, DossierInventaire, ExtensionProposee } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
+import { useGeste } from '../geste'
 import { RetirerOutil } from './Outils'
 import { Alerte, Btn, CaseCarte, Champ, Chargement, Dialogue, Donnee, Pastille, dateCourte, pluriel, useNotifs } from '../ui'
 
@@ -56,27 +57,20 @@ function LigneChangement({ c, onDefaire, occupe }: { c: ChangementVue; onDefaire
 }
 
 export function JournalChangements({ liste, onChange }: { liste: ChangementVue[]; onChange: () => void }) {
-  const { toast } = useNotifs()
-  const [occupe, setOccupe] = useState<string | null>(null)
+  const { occupe, agir } = useGeste(onChange)
   const [confirmer, setConfirmer] = useState(false)
   const [laisses, setLaisses] = useState<Bilan['laisses']>([])
   const enPlace = liste.filter((c) => c.etat === 'fait' || c.etat === 'en-cours')
   const anciens = liste.filter((c) => c.etat === 'defait' || c.etat === 'laisse')
   if (liste.length === 0) return null
 
-  const agir = async (cle: string, action: () => Promise<Bilan>) => {
-    setOccupe(cle)
+  const defaire = (cle: string, action: () => Promise<Bilan>) => {
     setLaisses([])
-    try {
+    return agir(cle, async () => {
       const bilan = await action()
       setLaisses(bilan.laisses)
-      if (bilan.defaits > 0) toast(`${pluriel(bilan.defaits, 'changement défait', 'changements défaits')}. ${PRISE_EN_COMPTE}`)
-    } catch (e) {
-      toast(messageErreur(e))
-    } finally {
-      setOccupe(null)
-      onChange()
-    }
+      if (bilan.defaits > 0) return `${pluriel(bilan.defaits, 'changement défait', 'changements défaits')}. ${PRISE_EN_COMPTE}`
+    })
   }
 
   return (
@@ -105,7 +99,7 @@ export function JournalChangements({ liste, onChange }: { liste: ChangementVue[]
       ) : (
         <ul className="flex flex-col divide-y divide-separateur">
           {enPlace.map((c) => (
-            <LigneChangement key={c.id} c={c} occupe={occupe === c.id} onDefaire={() => void agir(c.id, () => appeler('changements.defaire', { id: c.id }))} />
+            <LigneChangement key={c.id} c={c} occupe={occupe === c.id} onDefaire={() => void defaire(c.id, () => appeler('changements.defaire', { id: c.id }))} />
           ))}
         </ul>
       )}
@@ -130,7 +124,7 @@ export function JournalChangements({ liste, onChange }: { liste: ChangementVue[]
               ton="danger"
               onClick={() => {
                 setConfirmer(false)
-                void agir('tout', () => appeler('changements.defaireTout'))
+                void defaire('tout', () => appeler('changements.defaireTout'))
               }}
             >
               Tout défaire

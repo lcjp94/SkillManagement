@@ -156,9 +156,18 @@ describe('installation', () => {
 })
 
 describe('chemins hostiles venant des skills eux-mêmes', () => {
-  it.each(['../../evasion', 'con', 'aux', 'a:b', 'x?', 'lpt1', 'fin.', 'PROGRA~1', 'a/b', 'a\\b', 'x'.repeat(300)])('refuse un skill nommé %j sans rien écrire', async (slug) => {
+  it.each(['../../evasion', 'a:b', 'x?', 'fin.', 'PROGRA~1', 'a/b', 'a\\b', 'x'.repeat(300)])('refuse un skill nommé %j sans rien écrire', async (slug) => {
     const avant = await instantane(banc.base)
     await expect(appliquer(banc.ctx, demande('claude-code', [skill(slug)]))).rejects.toThrow(PerimetreError)
+    expect(await instantane(banc.base)).toEqual(avant)
+  })
+
+  // Un nom réservé est un identifiant valide : il est refusé seul, avec sa raison, sans faire échouer le reste du lot
+  it.each(['con', 'aux', 'lpt1'])('un skill nommé %j est écarté avec sa raison et rien n’est écrit', async (slug) => {
+    const avant = await instantane(banc.base)
+    const r = await appliquer(banc.ctx, demande('claude-code', [skill(slug)]))
+    expect(r.statut).toBe('rien-a-faire')
+    expect(r.apercu.refus).toEqual([expect.objectContaining({ slug, raison: expect.stringMatching(/Windows réserve/) })])
     expect(await instantane(banc.base)).toEqual(avant)
   })
 
@@ -527,11 +536,13 @@ describe('portée globale', () => {
   it('Claude Code écrit sous le dossier personnel, et seulement dans .claude/skills', async () => {
     const r = await appliquer(banc.ctx, { ...demande('claude-code'), portee: 'global', racine: 'ignoré' })
     expect(r.statut).toBe('applique')
-    expect(Object.keys(await instantane(banc.home)).filter((c) => !c.endsWith('/')).every((c) => c.startsWith('.claude/skills/'))).toBe(true)
+    expect(Object.keys(await instantane(banc.home)).filter((c) => !c.endsWith('/') && !c.startsWith('AppData/')).every((c) => c.startsWith('.claude/skills/'))).toBe(true)
     const installes = await listerInstalles(banc.ctx, { racine: 'ignoré', portee: 'global' })
     expect(installes).toHaveLength(3)
     await desinstaller(banc.ctx, { racine: 'ignoré', portee: 'global', cible: 'claude-code', slugs: 'tous' })
-    expect(await readdir(banc.home)).toEqual([])
+    // Il ne reste que les données de l'application, qui vivent dans le même dossier personnel (AppData) : l'installation
+    // globale y reste permise, et n'a laissé aucun dossier .claude
+    expect(await readdir(banc.home)).toEqual(['AppData'])
   })
 
   it('les autres assistants n\'ont pas de portée globale', async () => {
@@ -622,5 +633,17 @@ describe('accès simultanés', () => {
     await writeFile(join(banc.base, 'ok'), '')
     await desinstallerTout('copilot')
     expect(await readdir(banc.projet)).toEqual([])
+  })
+})
+
+describe('noms réservés par Windows', () => {
+  it('un skill nommé « con » est refusé seul : les autres du lot s’installent', async () => {
+    const lot = demande('claude-code', skills('con', 'redaction-seo'))
+    const vue = await apercu(banc.ctx, lot)
+    expect(vue.refus.map((r) => r.slug)).toEqual(['con'])
+    expect(vue.refus[0]!.raison).toMatch(/Windows réserve/)
+    const r = await appliquer(banc.ctx, lot)
+    expect(r.statut).toBe('applique')
+    expect(await instantane(banc.projet)).toHaveProperty(['.claude/skills/redaction-seo/SKILL.md'])
   })
 })

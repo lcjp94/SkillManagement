@@ -3,6 +3,7 @@ import { rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { absorber, cleProjet, conseiller, ligneUtile, lireQuotas, resumer, sansTrace } from '../src/main/core/mesure'
+import { lireJournaux } from '../src/main/fs/journaux'
 import { appeler } from '../src/main/services/registre'
 import { historiqueVide, type Historique } from '../src/shared/schemas/mesure'
 import { ecrireFichier, lireFichier } from './helpers/disque'
@@ -219,6 +220,34 @@ describe('mesure.lire, sur un faux poste', () => {
 
     await rm(join(banc.home, '.claude', 'projects'), { recursive: true })
     expect((await lire()).totaux.requetes).toBe(3)
+  })
+
+  it('l’historique entier suit la durée de conservation : requêtes, appels, coûts et limites anciens partent, les sessions encore citées restent', async () => {
+    const ancien = MAINTENANT.getTime() - 500 * 86_400_000
+    const recent = MAINTENANT.getTime() - 3_600_000
+    const h = historiqueVide()
+    h.requetes['vieille'] = [ancien, 'sv', 'm', 1, 1, 1, 1, 0]
+    h.requetes['neuve'] = [recent, 'sl', 'm', 1, 1, 1, 1, 0]
+    h.appels['a-vieux'] = [ancien, 'sv', 's', 'seo']
+    h.appels['a-neuf'] = [recent, 'sl', 's', 'seo']
+    h.couts['sv'] = [1, ancien]
+    h.couts['sl'] = [2, recent]
+    h.limites['5h|1'] = ancien
+    h.limites['5h|2'] = recent
+    h.sessions['sv'] = { debut: ancien, projet: '/vieux' }
+    h.sessions['sl'] = { debut: ancien, projet: '/long' } // commencée il y a longtemps, mais une requête récente y renvoie
+    // Un journal que Claude Code n'a pas encore effacé, avec une très vieille ligne : elle ne doit pas revenir
+    await ecrireFichier(banc.home, journal, lignes(echange({ id: 'rv', session: 'sx', heures: 24 * 500, cwd: banc.projet })))
+    const bilan = await lireJournaux(join(banc.home, '.claude'), h, MAINTENANT)
+    expect(bilan.change).toBe(true)
+    // (le faux journal de ce banc apporte aussi une requête récente, « r2 », et sa session)
+    expect(Object.keys(h.requetes).sort()).toEqual(['neuve', 'r2'])
+    expect(Object.keys(h.appels)).toEqual(['a-neuf'])
+    expect(Object.keys(h.couts)).toEqual(['sl'])
+    expect(Object.keys(h.limites)).toEqual(['5h|2'])
+    expect(Object.keys(h.sessions)).toContain('sl')
+    expect(Object.keys(h.sessions)).not.toContain('sv')
+    expect(Object.keys(h.sessions)).not.toContain('sx')
   })
 
   it('efface l’historique et sa copie quand l’accord est retiré', async () => {

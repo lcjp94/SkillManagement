@@ -7,7 +7,8 @@ import type { Manifeste, FichierManifeste } from '@shared/schemas/manifeste'
 import { BlocIncompletError, extraireBloc, neContientQueEntete, remplacerBloc, retirerBlocs } from '../core/blocks'
 import { ecrireAtomique } from './atomic'
 import { cheminSauvegarde, horodatage, type ContexteDisque } from './contexte'
-import { existe, lireTexte, sha256 } from './lecture'
+import { sha256 } from '../core/empreinte'
+import { existe, lireTexte } from './lecture'
 import { dossierSauvegardes, ecrireManifeste, lireManifestes } from './manifestes'
 import { PerimetreError, memeChemin, plie, resoudreDansRacine, verifierRacine } from './perimetre'
 import { exclusif } from './verrou'
@@ -342,11 +343,12 @@ async function racineSansRestriction(dossier: string): Promise<string | null> {
  */
 export async function listerInstalles(
   ctx: ContexteDisque,
-  demande: { racine: string; portee: 'projet' | 'global'; cible?: string }
+  /** `manifestes` : ceux que l'appelant vient de lire. Sans cela, chaque appel relit et revalide tous les fichiers. */
+  demande: { racine: string; portee: 'projet' | 'global'; cible?: string; manifestes?: Manifeste[] }
 ): Promise<SkillInstalle[]> {
   const racine = await racineSansRestriction(demande.portee === 'global' ? ctx.env.dossierPersonnel : demande.racine)
   if (racine === null) return []
-  const { manifestes } = await lireManifestes(ctx.dossierDonnees)
+  const manifestes = demande.manifestes ?? (await lireManifestes(ctx.dossierDonnees)).manifestes
   const pertinents = manifestes.filter(
     (m) => m.etat === 'termine' && memeChemin(m.racine, racine) && (demande.cible === undefined || m.cible === demande.cible) && m.cible !== 'arborescence'
   )

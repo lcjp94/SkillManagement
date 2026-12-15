@@ -2,6 +2,7 @@ import { Archive, Copy, FolderOpen, Plus, Upload } from 'lucide-react'
 import { useState } from 'react'
 import type { AnalyseImportVue, ProjetCarte } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from '../api'
+import { useGeste } from '../geste'
 import { aller, lien } from '../routes'
 import { Alerte, Btn, CaseCarte, Chargement, Dialogue, Donnee, Pastille, dateJour, pluriel, useNotifs } from '../ui'
 
@@ -13,17 +14,13 @@ function EtatPastille({ carte }: { carte: ProjetCarte }) {
 }
 
 function CarteProjet({ carte, onChange }: { carte: ProjetCarte; onChange: () => void }) {
-  const { toast } = useNotifs()
   const { projet } = carte
-  const agir = async (fn: () => Promise<unknown>, message: string) => {
-    try {
+  const { agir: geste } = useGeste(onChange)
+  const agir = (fn: () => Promise<unknown>, message: string) =>
+    geste('projet', async () => {
       await fn()
-      toast(message)
-      onChange()
-    } catch (e) {
-      toast(messageErreur(e))
-    }
-  }
+      return message
+    })
   return (
     <li className="carte flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">

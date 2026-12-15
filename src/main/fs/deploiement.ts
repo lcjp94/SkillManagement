@@ -2,16 +2,18 @@
 // C'est le seul chemin d'écriture des skills : l'analyse de sécurité y est faite au moment d'écrire (CLAUDE.md § 9).
 import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { RESERVES_WINDOWS } from '@shared/noms-fichiers'
 import { SLUG_RE, type AssistantId } from '@shared/schemas/catalog'
 import { MANIFESTE_VERSION, type Manifeste } from '@shared/schemas/manifeste'
 import { BlocIncompletError } from '../core/blocks'
+import { sha256 } from '../core/empreinte'
 import { calculerFichiers, dessinerArbre, octetsAEcrire, type FichierCalcule } from '../core/deploiement'
 import { getDisposition, type FichierPlanifie, type SkillAEcrire } from '../core/layouts'
 import type { ProblemeScan } from '../core/scan'
 import type { PlanArborescence } from '../core/tree'
 import { ecrireAtomique } from './atomic'
 import { cheminSauvegarde, horodatage, nouvelIdentifiant, type ContexteDisque } from './contexte'
-import { FichierIllisibleError, existe, lireTexte, sha256 } from './lecture'
+import { FichierIllisibleError, existe, lireTexte } from './lecture'
 import { ecrireManifeste, lireManifestes } from './manifestes'
 import { PerimetreError, memeChemin, plie, resoudreDansRacine, verifierCollisions, verifierRacine } from './perimetre'
 import { defaireEtMarquer } from './retrait'
@@ -137,6 +139,11 @@ async function calculer(ctx: ContexteDisque, demande: DemandeDeploiement): Promi
       if (!SLUG_RE.test(skill.slug) || skill.slug.length > 64) throw new PerimetreError(`Le nom de skill « ${skill.slug.slice(0, 40)} » n’est pas valide : lettres minuscules, chiffres et tirets seulement.`)
       if (vus.has(skill.slug)) continue
       vus.add(skill.slug)
+      // Un nom réservé par Windows (« con », « nul »…) ne peut pas devenir un dossier : ce skill seul est refusé, pas tout le lot
+      if (RESERVES_WINDOWS.test(skill.slug)) {
+        refus.push({ slug: skill.slug, raison: `« ${skill.slug} » est un nom que Windows réserve : ce skill ne peut pas être écrit sur cet ordinateur.`, problemes: [] })
+        continue
+      }
       // L'analyse porte sur tout ce qui sera écrit : nom, description et corps
       const scan = ctx.scanner(`${skill.name}\n${skill.description}\n${skill.content}`)
       if (scan.status === 'danger') {

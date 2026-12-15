@@ -25,6 +25,7 @@ export async function lireJournaux(dossierClaude: string, h: Historique, mainten
     return { change: false, illisibles: 1 }
   }
 
+  const limite = maintenant.getTime() - CONSERVATION_MS
   let change = false
   let illisibles = 0
   const vus = new Set<string>()
@@ -47,7 +48,7 @@ export async function lireJournaux(dossierClaude: string, h: Historique, mainten
           // Ligne coupée par un arrêt brutal : les autres restent bonnes
           continue
         }
-        absorber(h, brut)
+        absorber(h, brut, limite)
       }
       h.fichiers[cle] = [size, mtimeMs]
       change = true
@@ -64,10 +65,24 @@ export async function lireJournaux(dossierClaude: string, h: Historique, mainten
     }
   }
 
-  const limite = maintenant.getTime() - CONSERVATION_MS
-  for (const [id, r] of Object.entries(h.requetes)) {
-    if (r[0] < limite) {
-      delete h.requetes[id]
+  // Tout l'historique suit la même durée de conservation : sans cela, le fichier grossirait sans fin
+  const elaguer = <T>(table: Record<string, T>, instant: (v: T) => number): void => {
+    for (const [id, v] of Object.entries(table)) {
+      if (instant(v) < limite) {
+        delete table[id]
+        change = true
+      }
+    }
+  }
+  elaguer(h.requetes, (r) => r[0])
+  elaguer(h.appels, (a) => a[0])
+  elaguer(h.couts, (c) => c[1])
+  elaguer(h.limites, (t) => t)
+  // Une session reste tant qu'une requête, un appel ou un coût y renvoie : sa date de début peut être plus ancienne
+  const utiles = new Set([...Object.values(h.requetes).map((r) => r[1]), ...Object.values(h.appels).map((a) => a[1]), ...Object.keys(h.couts)])
+  for (const [id, s] of Object.entries(h.sessions)) {
+    if (s.debut < limite && !utiles.has(id)) {
+      delete h.sessions[id]
       change = true
     }
   }

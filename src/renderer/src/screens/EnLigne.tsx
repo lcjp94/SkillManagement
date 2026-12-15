@@ -10,6 +10,7 @@ type Recherche = Sortie<'sources.rechercher'>
 interface Reference {
   repo: string
   path: string
+  ref?: string
 }
 
 export function EnLigne({ requeteInitiale = '', onImporte }: { requeteInitiale?: string; onImporte: (slug: string) => void }) {

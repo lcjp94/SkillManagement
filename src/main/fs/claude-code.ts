@@ -31,12 +31,6 @@ export function posteReel(accueil: string, env: NodeJS.ProcessEnv = process.env)
   }
 }
 
-/** Les dossiers inscrits dans le PATH d'une clé du registre, variables non développées. */
-export async function lirePath(registre: string, cle: string, lancer: Lancer): Promise<string[]> {
-  const r = await lancer(registre, ['query', cle, '/v', 'Path'], { timeoutMs: 10_000 }).catch(() => null)
-  return (/^\s*Path\s+REG_\w*SZ\s+(.+?)\s*$/im.exec(r?.stdout ?? '')?.[1] ?? '').split(';').filter(Boolean)
-}
-
 /**
  * Le poste avec le PATH tel que Windows le connaît maintenant : celui reçu au démarrage ignore ce qui a été installé
  * depuis, et un outil présent passerait pour absent.

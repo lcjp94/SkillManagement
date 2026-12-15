@@ -136,7 +136,8 @@ export async function* generer(c: Connexion, messages: Message[], options: Optio
           total += morceau.length
           if (total > tailleTexteMax) {
             await lecteur.cancel()
-            return
+            // Un skill coupé en plein milieu ne doit pas passer pour un skill terminé
+            throw new ReseauError('Le texte rédigé est trop long : il a été coupé. Demandez un skill plus court.')
           }
           yield morceau
         }
