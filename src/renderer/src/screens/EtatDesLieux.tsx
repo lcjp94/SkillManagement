@@ -10,7 +10,7 @@ import { AjouterConnexion, SuiteVerification, VERIFICATIONS } from './Connexions
 import { AjouterOutil, RetirerOutil } from './Outils'
 import { Ligne, Rubrique } from './Rubrique'
 import { AjouterExtension, DialogueOu, JournalChangements, PRISE_EN_COMPTE, type Ou } from './Changements'
-import { t } from '../i18n'
+import { t, tx } from '../i18n'
 
 type Portee = InventaireVue['skills'][number]['portee']
 
@@ -50,15 +50,11 @@ function phrase(a: InventaireVue['attention'][number]): ReactNode {
     case 'sans-demande':
       return t('Votre assistant agit sans vous demander la permission. Gardez les demandes tant que vous découvrez l’outil.')
     case 'cle-en-clair':
-      return <>{t('La connexion « {0} » contient une clé écrite en clair dans un fichier de votre ordinateur.', nom)}</>
+      return tx('La connexion « {0} » contient une clé écrite en clair dans un fichier de votre ordinateur.', nom)
     case 'skill-masque':
-      return <>{t('Deux skills s’appellent « {0} » : celui de tous vos projets remplace celui de ce dossier.', nom)}</>
+      return tx('Deux skills s’appellent « {0} » : celui de tous vos projets remplace celui de ce dossier.', nom)
     case 'consigne-longue':
-      return (
-        <>
-          {t('« {0} » compte {1} lignes. Au-delà de 200, l’assistant suit moins bien les consignes et chaque échange pèse plus lourd.', nom, a.lignes)}
-        </>
-      )
+      return tx('« {0} » compte {1} lignes. Au-delà de 200, l’assistant suit moins bien les consignes et chaque échange pèse plus lourd.', nom, a.lignes)
   }
 }
 
