@@ -4,6 +4,9 @@
   "description": "Gestion de skills pour assistants IA, organisée par projet",
   "private": true,
   "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
