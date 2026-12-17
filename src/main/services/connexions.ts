@@ -48,7 +48,7 @@ export async function connexionsProposees(s: Services, e: Entree<'connexions.pro
 async function exigerNode(s: Services): Promise<void> {
   const poste = await posteAJour(s.poste, s.lancer)
   const node = await trouverNode({ poste, lancer: s.lancer })
-  if (node === null || !assezRecent(node.version, String(NODE_MINIMUM)) || (await trouverExecutable('npx', poste.path, 'win32', ['.cmd', '.exe'])) === null) {
+  if (node === null || !assezRecent(node.version, String(NODE_MINIMUM)) || (await trouverExecutable('npx', poste.path, poste.plateforme, ['.cmd', '.exe'])) === null) {
     throw new ErreurUtilisateur(`Cette connexion demande Node.js ${NODE_MINIMUM} ou plus récent, qui n’a pas été trouvé sur cet ordinateur. Ajoutez-le depuis « Outils de l’ordinateur », puis réessayez.`)
   }
 }

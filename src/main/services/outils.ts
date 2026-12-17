@@ -1,7 +1,7 @@
 // Outils de l'ordinateur : la liste proposée et l'installation. Le retrait passe par « Défaire ».
 // L'interface désigne un outil par sa fiche ; elle n'envoie ni commande ni nom de paquet.
 import type { Entree, Sortie } from '@shared/contrat'
-import { getOutils, type FicheOutil } from '@shared/schemas/outils'
+import { getOutils, voieSur, type FicheOutil } from '@shared/schemas/outils'
 import { trouverProjet } from '../core/projets'
 import { installerOutil } from '../fs/changements'
 import { posteAJour } from '../fs/claude-code'
@@ -23,14 +23,16 @@ export async function outilsProposes(s: Services): Promise<Sortie<'outils.propos
   const liste = getOutils()
   const entrees: Sortie<'outils.proposes'>['entrees'] = []
   for (const f of liste.entrees) {
+    const voie = voieSur(f, m.poste.plateforme)
+    if (voie === null) continue
     entrees.push({
       id: f.id,
       nom: f.nom,
       editeur: f.editeur,
       description: f.description,
       commande: f.commande,
-      avec: f.type,
-      paquet: f.type === 'npm' ? `${f.paquet} ${f.version}` : f.paquet,
+      avec: voie.type,
+      paquet: f.type === 'npm' ? `${f.paquet} ${f.version}` : voie.paquet,
       licence: f.licence,
       licenceUrl: f.licenceUrl,
       documentation: f.documentation,
@@ -47,7 +49,8 @@ export async function ajouterOutil(s: Services, e: Entree<'outils.ajouter'>): Pr
   if (!fiche) throw new ErreurUtilisateur('Cet outil n’est pas proposé par l’application.')
   const avant = await manque(await moyens(s), fiche)
   if (avant !== null) throw new ErreurUtilisateur(`Cet outil demande ${avant} : ajoutez-le d’abord depuis cette liste.`)
-  const voie = { type: fiche.type, paquet: fiche.paquet }
+  const voie = voieSur(fiche, (await moyens(s)).poste.plateforme)
+  if (voie === null) throw new ErreurUtilisateur('Cet outil n’est pas proposé sur cet ordinateur.')
   if (e.projetId !== undefined) trouverProjet(s.etat.get(), e.projetId)
   const fait = await installerOutil(contexteChangements(s), { commande: fiche.commande, voie, version: fiche.type === 'npm' ? fiche.version : undefined, projetId: e.projetId })
   await reprendre(s, e.projetId)

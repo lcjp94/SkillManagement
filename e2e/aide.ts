@@ -1,9 +1,9 @@
 // Aides des parcours de bout en bout : application compilée, dossier de données jetable, écrans natifs remplacés par des crochets.
 import { _electron as electron, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 
 export interface Session {
   app: ElectronApplication
@@ -57,17 +57,34 @@ export const creerDossier = (): string => {
   return d
 }
 
-// --- Faux programmes : des copies de Node dans le faux dossier personnel ---------------------------------------
-// « winget list … » y exécute le script « list » du dossier courant, « claude mcp … » le script « mcp ».
+// --- Plateforme : les faux programmes ont l'extension et le dossier du système qui exécute les essais ----------
 
+/** Nom d'un programme sur ce système : « jq » devient « jq.exe » sous Windows. */
+export const exe = (nom: string): string => (process.platform === 'win32' ? `${nom}.exe` : nom)
+
+/** Un PATH tel que ce système l'écrit : vrai si l'un des dossiers contient ce programme. */
+export const dansLePath = (pathEnv: string | undefined, nom: string): boolean =>
+  (pathEnv ?? '').split(delimiter).some((d) => d && existsSync(join(d, exe(nom))))
+
+/** Dossier de données de l'application Claude dans un faux dossier personnel, selon le système. */
+export const dossierApplicationClaude = (accueil: string): string =>
+  process.platform === 'darwin' ? join(accueil, 'Library', 'Application Support', 'Claude') : join(accueil, 'AppData', 'Local', 'Claude-Data', 'claude_pzs8sxrjxfjjc')
+
+// --- Faux programmes : des copies de Node dans le faux dossier personnel ---------------------------------------
+// « winget list … » (ou « brew list … » sous macOS) y exécute le script « list » du dossier courant, « claude mcp … » le script « mcp ».
+
+// Le paquet est désigné par « --id <id> » avec winget, par son dernier argument avec brew ; la commande a son nom en fin d'identifiant
 const COMMUN = `
 const { copyFileSync, existsSync, unlinkSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
-const id = process.argv[process.argv.indexOf('--id') + 1]
-const commande = join(__dirname, 'bin', id.split('.').at(-1) + '.exe')
+const id = process.argv.includes('--id') ? process.argv[process.argv.indexOf('--id') + 1] : process.argv.at(-1)
+const commande = join(__dirname, 'bin', id.split('.').at(-1).split('@')[0] + ${JSON.stringify(process.platform === 'win32' ? '.exe' : '')})
 `
 const SCRIPTS = {
-  list: "if (!existsSync(commande)) process.exit(0x8a150014 | 0); console.log('Outil ' + id + ' 1.8.2')",
+  list:
+    process.platform === 'win32'
+      ? "if (!existsSync(commande)) process.exit(0x8a150014 | 0); console.log('Outil ' + id + ' 1.8.2')"
+      : "if (!existsSync(commande)) process.exit(1); console.log(id + ' 1.8.2')",
   install: 'copyFileSync(process.execPath, commande)',
   uninstall: 'unlinkSync(commande)'
 }
@@ -92,10 +109,11 @@ function poserProgramme(accueil: string, nom: string, scripts: Record<string, st
   for (const [script, corps] of Object.entries(scripts)) writeFileSync(join(accueil, script), corps)
 }
 
-export const poserFauxWinget = (accueil: string): void =>
-  poserProgramme(accueil, 'winget.exe', Object.fromEntries(Object.entries(SCRIPTS).map(([nom, corps]) => [nom, COMMUN + corps])))
+/** Faux installateur du système : « winget » sous Windows, « brew » sous macOS. */
+export const poserFauxInstallateur = (accueil: string): void =>
+  poserProgramme(accueil, exe(process.platform === 'win32' ? 'winget' : 'brew'), Object.fromEntries(Object.entries(SCRIPTS).map(([nom, corps]) => [nom, COMMUN + corps])))
 
-export const poserFauxClaude = (accueil: string): void => poserProgramme(accueil, 'claude.exe', { mcp: FAUX_MCP, plugin: "console.log('[]')" })
+export const poserFauxClaude = (accueil: string): void => poserProgramme(accueil, exe('claude'), { mcp: FAUX_MCP, plugin: "console.log('[]')" })
 
 const MOTS_INTERDITS = /\b(tokens?|API|CLI|LLM|prompts?|frontmatter|hooks?|MCP|JSON|YAML|SkillSpector)\b|variables? d.environnement|environment variables?/i
 const MOTS_D_USAGE = /inutilis|jamais utilis|utilisations?\b|\busage\b|\bcompteur/i

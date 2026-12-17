@@ -40,7 +40,7 @@ Elles viennent du porteur du projet et de ce qui a mal tourné dans la première
 
 1. **Chercher avant d'écrire.** Avant toute fonctionnalité, vérifier qu'une bibliothèque mature ne la fournit pas déjà (lecture du frontmatter, écriture atomique, verrous, validation, mise à jour automatique, etc.). Pour chaque dépendance retenue : vérifier licence compatible MIT, maintenance récente et version exacte (`npm view`), et ne pas ajouter de dépendance native (voir § 14) sans justification.
 2. **Dire la vérité sur l'état.** Ne jamais afficher « installé », « à jour » ou « utilisé » sans l'avoir recalculé depuis le disque. Ne jamais déclarer « terminé » sans avoir exécuté les vérifications du § 17 et lu leur sortie. Si un test échoue ou n'a pas été lancé, le dire.
-3. **Ne rien affirmer de non vérifié sur les plateformes.** Le poste de développement est **Windows 11** (PowerShell et Git Bash). macOS et Linux ne sont **pas** testables localement : leur support se prouve par la CI (§ 14), jamais par supposition.
+3. **Ne rien affirmer de non vérifié sur les plateformes.** Les essais locaux se font sur **Windows 11** (PowerShell et Git Bash) et, depuis le 15 décembre 2026, sur **macOS Apple Silicon**. Linux n'est pas pris en charge. Un système se prouve par ses essais ou par la CI (§ 14), jamais par supposition ; dire sur lequel on a vraiment essayé.
 4. **Confirmer avant ce qui est difficile à annuler** (suppression, écrasement, publication, envoi). Ne jamais utiliser `git push --force`, `reset --hard` ni suppression récursive sans accord explicite.
 5. **Ne jamais tuer « tous les processus node ».** Pour libérer un port, arrêter uniquement le processus qui y écoute. Ne pas toucher à une instance de l'application que la personne a ouverte pour ses tests sans son accord.
 6. **L'élévation administrateur ne peut venir que de la personne** (invite UAC). Ne pas la contourner.
@@ -373,23 +373,21 @@ Créer · modifier (changer les besoins **propose** des ajouts/retraits, **jamai
 
 ## 14. Universalité : Windows, macOS, Linux
 
-> **Mise à jour du 15 décembre 2026 (porteur du projet) : une image disque macOS expérimentale est demandée** ; elle se construit par le workflow GitHub `macos.yml` (voir `docs/DISTRIBUTION.md`), sans signature d'éditeur et jamais essayée sur un Mac. Le reste de ce paragraphe reste vrai pour tout ce qui est testé et annoncé.
->
-> **Décision du 26 octobre 2026 (porteur du projet) : seule la version Windows est produite.** La CI ne tourne que sur `windows-latest` ; aucun installeur macOS ni Linux n'est construit. Le code reste écrit de façon portable (`path`, `os.homedir()`, écritures atomiques) pour ne pas fermer la porte, mais **aucun support macOS ou Linux n'est annoncé ni testé**. Les critères du § 18 « même scénario sur Windows, macOS, Linux » se lisent donc « sur Windows ». Le reste de ce paragraphe décrit ce qu'il faudrait pour les autres systèmes.
+> **Décision du 15 décembre 2026 (porteur du projet) : Windows x64 et macOS Apple Silicon (arm64).** Elle remplace celle du 26 octobre 2026 (Windows seul). Linux et macOS Intel ne sont ni construits ni testés ; **aucun support n'en est annoncé**. Les critères du § 18 « même scénario sur Windows, macOS, Linux » se lisent « sur Windows et sur macOS arm64 ». Le code reste écrit de façon portable (`path`, `os.homedir()`, écritures atomiques). Voir `docs/DISTRIBUTION.md`.
 
-**État honnête** : la première version n'a été testée que sous Windows. Les builds macOS et Linux n'ont jamais été construits ni lancés. L'universalité est à **démontrer par la CI**, pas à supposer.
+**État honnête** : Windows est essayé sur Windows 11 et en CI. macOS arm64 est essayé sur un Mac de développement (tests unitaires, 22 parcours de bout en bout, `.dmg` et `.zip` construits) ; **l'application signée ad hoc n'a pas pu être ouverte jusqu'à sa fenêtre pendant l'essai** (demande d'accès au trousseau), et la CI macOS n'a **pas encore tourné** sur GitHub. Ni signature Developer ID, ni notarisation, ni mise à jour automatique sur macOS ne sont essayées.
 
 | Système | Livrable | Points durs |
 |---|---|---|
 | Windows 10/11 x64 | Installeur NSIS | Signature de code (sinon alerte SmartScreen dissuasive pour ce public) |
-| macOS 12+ (Intel et Apple Silicon) | `.dmg` universel | **Signature Developer ID et notarisation obligatoires**, sinon Gatekeeper bloque ; ne se construit pas depuis Windows (CI) ; invites d'accès à Documents/Bureau |
+| macOS 12+ Apple Silicon (arm64) | `.dmg` et `.zip` arm64 (Intel non produit) | **Signature Developer ID et notarisation obligatoires**, sinon Gatekeeper bloque ; ne se construit pas depuis Windows (CI) ; invites d'accès à Documents/Bureau |
 | Linux x64 | AppImage et `.deb` | AppImage demande FUSE ; bac à sable Chromium variable selon la distribution ; `.deb` sans mise à jour automatique |
 
 **Règles de code** : toujours `path` (jamais de concaténation avec `\` ou `/`) ; dossier personnel par `os.homedir()` ; écrire des `\n` et calculer les empreintes sur les octets écrits ; comparer les noms sans tenir compte de la casse pour détecter les collisions ; `0600` sur les fichiers de réglages sous macOS/Linux ; écritures atomiques avec nouvel essai dans les dossiers synchronisés (OneDrive, iCloud, Dropbox, fichiers « à la demande » et verrous) ; menu d'application macOS (barre globale) et icônes `.ico`/`.icns`/`.png`.
 
 **Dépendances natives** : éviter. Chacune multiplie les builds par plateforme et les pannes d'installation. Tout module natif retenu doit être justifié et testé sur les trois systèmes en CI.
 
-**CI** (GitHub Actions, à écrire dès M1) : matrice `windows-latest`, `macos-latest`, `ubuntu-latest` ; typecheck, lint, tests, build, **test de fumée de l'application empaquetée** (elle démarre, la fenêtre s'ouvre, l'état se crée) et test d'installation/désinstallation de skills dans un dossier temporaire sur chaque système. Les workflows n'ont jamais tourné dans le dépôt historique : ne pas supposer qu'ils fonctionnent.
+**CI** (GitHub Actions, `.github/workflows/ci.yml`) : matrice `windows-latest` et `macos-latest` (Linux écarté) ; typecheck, lint, tests, build, **test de fumée de l'application empaquetée** (elle démarre, la fenêtre s'ouvre, l'état se crée) et test d'installation/désinstallation de skills dans un dossier temporaire sur chaque système. Les workflows n'ont jamais tourné dans le dépôt historique : ne pas supposer qu'ils fonctionnent.
 
 **Mises à jour de l'application** : `electron-updater` (NSIS, macOS signé, AppImage). Les mises à jour de **skills** ne s'appliquent jamais sans accord de la personne.
 

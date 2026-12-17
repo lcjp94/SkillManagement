@@ -4,15 +4,15 @@ import { expect, test } from '@playwright/test'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { auditerAccessibilite, cocher, contenu, demarrer, lancer, poserFauxClaude, poserFauxWinget, verifierEcran } from './aide'
+import { auditerAccessibilite, cocher, contenu, demarrer, lancer, poserFauxClaude, poserFauxInstallateur, verifierEcran, exe } from './aide'
 
 test.setTimeout(180_000)
 
 test('proposer, mettre en place, donner la première demande, puis tout retirer', async () => {
   const accueil = mkdtempSync(join(tmpdir(), 'sm-e2e-assistant-'))
-  poserFauxWinget(accueil)
+  poserFauxInstallateur(accueil)
   poserFauxClaude(accueil)
-  const pandoc = join(accueil, 'bin', 'pandoc.exe')
+  const pandoc = join(accueil, 'bin', exe('pandoc'))
   const branchees = (): string[] => Object.keys((JSON.parse(readFileSync(join(accueil, '.claude.json'), 'utf8')) as { mcpServers: object }).mcpServers)
 
   const s = await lancer({ accueil })

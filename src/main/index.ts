@@ -11,6 +11,7 @@ import { CoffreCles } from './ai/coffre'
 import { Redactions } from './ai/redactions'
 import { creerScanner } from './core/scan'
 import { creerDialogues } from './dialogues'
+import { installerMenu } from './menu'
 import { creerMiseAJour } from './mises-a-jour'
 import { environnementReel } from './fs/perimetre'
 import { posteReel } from './fs/claude-code'
@@ -130,7 +131,7 @@ if (!app.requestSingleInstanceLock()) {
       }
       // Une installation coupée par un arrêt brutal est remise en ordre avant d'ouvrir la fenêtre
       const reprises = (await reprendreInterrompus(ctx)).length
-      // Les clés d'API sont chiffrées par le système (DPAPI sous Windows) ; sans lui, aucune clé n'est enregistrée
+      // Les clés d'API sont chiffrées par le système (DPAPI sous Windows, trousseau sous macOS) ; sans lui, aucune clé n'est enregistrée
       const coffre = new CoffreCles(join(dossierDonnees, 'secrets.bin'), {
         disponible: () => safeStorage.isAsyncEncryptionAvailable(),
         chiffrer: (texte) => safeStorage.encryptStringAsync(texte),
@@ -182,6 +183,7 @@ if (!app.requestSingleInstanceLock()) {
       return
     }
     enregistrerIpc(services)
+    installerMenu()
     creerFenetre()
     // Seulement si la personne l'a demandé dans les Réglages ; ne fait que relever ce qui a changé, jamais de remplacement
     void verifierAuDemarrage(services)

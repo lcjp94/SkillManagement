@@ -223,16 +223,16 @@ describe('détection', () => {
   it('relit le PATH de Windows : un outil installé depuis le démarrage est vu', async () => {
     const lancer: Lancer = async () => ({ code: 0, stdout: JSON.stringify({ machine: '%SM_ESSAI%\\bin;C:\\Deja', personnel: 'C:\\Perso' }) })
     process.env['SM_ESSAI'] = 'C:\\Machine'
-    const poste = { ...posteReel(banc.home, { PATH: 'C:\\Deja' }), registre: { powershell: 'powershell.exe', rubrique: 'Environment' } }
+    const poste = { ...posteReel(banc.home, { PATH: 'C:\\Deja' }, 'win32'), registre: { powershell: 'powershell.exe', rubrique: 'Environment' } }
     expect((await posteAJour(poste, lancer)).path).toBe('C:\\Deja;C:\\Machine\\bin;C:\\Perso')
     delete process.env['SM_ESSAI']
     // Un poste simulé n'interroge pas le registre de l'ordinateur
-    expect(posteReel(banc.home, { PATH: 'x' }).registre).toBeUndefined()
+    expect(posteReel(banc.home, { PATH: 'x' }, 'win32').registre).toBeUndefined()
   })
 
   it('ne prend pas le faux « python » de la boutique pour Python', async () => {
     await ecrireFichier(banc.home, 'WindowsApps/python.exe', '')
-    const poste = posteReel(banc.home, { PATH: join(banc.home, 'WindowsApps') })
+    const poste = posteReel(banc.home, { PATH: join(banc.home, 'WindowsApps') }, 'win32')
     expect(await trouverCommande(poste, async () => ({ code: 9009, stdout: '' }), 'python')).toBeNull()
     expect(await trouverCommande(poste, async () => ({ code: 0, stdout: 'Python 3.14' }), 'python')).not.toBeNull()
   })

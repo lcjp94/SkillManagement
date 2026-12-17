@@ -3,15 +3,15 @@ import { expect, test } from '@playwright/test'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { auditerAccessibilite, cocher, demarrer, lancer, poserFauxWinget, verifierEcran } from './aide'
+import { auditerAccessibilite, cocher, demarrer, lancer, poserFauxInstallateur, verifierEcran, exe } from './aide'
 
 test.setTimeout(180_000)
 
 test('un outil s’installe avec l’accord de la personne et se retire ; ceux d’avant restent', async () => {
   const accueil = mkdtempSync(join(tmpdir(), 'sm-e2e-outils-'))
   const bin = join(accueil, 'bin')
-  poserFauxWinget(accueil)
-  writeFileSync(join(bin, 'gh.exe'), 'déjà là avant')
+  poserFauxInstallateur(accueil)
+  writeFileSync(join(bin, exe('gh')), 'déjà là avant', { mode: 0o755 })
 
   const s = await lancer({ accueil })
   const { page } = s
@@ -37,7 +37,7 @@ test('un outil s’installe avec l’accord de la personne et se retire ; ceux d
     await boite.getByRole('button', { name: 'Installer' }).click()
     await expect(boite.getByText(/Il se lance correctement/)).toBeVisible({ timeout: 30_000 })
     await boite.getByRole('button', { name: 'Terminé' }).click()
-    expect(existsSync(join(bin, 'jq.exe'))).toBe(true)
+    expect(existsSync(join(bin, exe('jq')))).toBe(true)
     await expect(rubrique.getByText('Ajouté par SkillManagement')).toBeVisible()
 
     await rubrique.getByRole('button', { name: 'Retirer l’outil : jq' }).click()
@@ -46,8 +46,8 @@ test('un outil s’installe avec l’accord de la personne et se retire ; ceux d
     await auditerAccessibilite(page, 'Outils – confirmation')
     await confirmation.getByRole('button', { name: 'Désinstaller' }).click()
     await expect(rubrique.getByText('Ajouté par SkillManagement')).toHaveCount(0)
-    expect(existsSync(join(bin, 'jq.exe'))).toBe(false)
-    expect(existsSync(join(bin, 'gh.exe'))).toBe(true)
+    expect(existsSync(join(bin, exe('jq')))).toBe(false)
+    expect(existsSync(join(bin, exe('gh')))).toBe(true)
   } finally {
     await s.fermer()
     rmSync(accueil, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })

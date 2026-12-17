@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { demarrerServeurGithub, demarrerServeurIa } from '../tests/helpers/serveurs'
-import { auditerAccessibilite, cocher, demarrer, lancer, texteInterface, verifierEcran } from './aide'
+import { auditerAccessibilite, cocher, dansLePath, demarrer, lancer, texteInterface, verifierEcran } from './aide'
 
 test.setTimeout(180_000)
 
@@ -327,7 +327,7 @@ test('lacune d\'un besoin : chercher en ligne d\'abord, la recherche part avec l
 })
 
 // Seulement si l'outil d'analyse approfondie est installé sur la machine qui lance les tests
-const outilInstalle = (process.env['PATH'] ?? '').split(';').some((d) => d && existsSync(join(d, 'skillspector.exe')))
+const outilInstalle = dansLePath(process.env['PATH'], 'skillspector')
 test.describe('analyse approfondie', () => {
   test.skip(!outilInstalle, 'SkillSpector n’est pas installé sur cette machine')
 

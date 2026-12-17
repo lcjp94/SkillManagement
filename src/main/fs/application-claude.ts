@@ -17,6 +17,8 @@ import type { Lancer } from './processus'
 const FICHIER = 'claude_desktop_config.json'
 export const FERMER_L_APPLICATION =
   'Fermez complètement l’application Claude (clic droit sur son icône près de l’horloge, puis Quitter), recommencez ici, puis rouvrez-la : elle ne relit ses serveurs qu’au démarrage.'
+export const FERMER_L_APPLICATION_MAC =
+  'Fermez complètement l’application Claude (menu Claude, puis Quitter Claude, ou Cmd+Q), recommencez ici, puis rouvrez-la : elle ne relit ses serveurs qu’au démarrage.'
 
 /** Le fichier de serveurs de l'application Claude, trajet vérifié ; null si l'application n'est pas installée. */
 export async function fichierConfiguration(c: { poste: Poste; env: Environnement }): Promise<string | null> {
@@ -28,10 +30,21 @@ export async function fichierConfiguration(c: { poste: Poste; env: Environnement
 // Le programme de l'application est « Claude.exe » dans son dossier « app » ; Claude Code, lui, est un « claude.exe »
 // rangé ailleurs. Les chemins seuls les distinguent.
 const PROGRAMME_APPLICATION = /\\app(-[\d.]+)?\\claude\.exe$/i
+// macOS : « ps » donne le chemin de chaque programme ; le paquet embarqué de Claude Code s'écrit « claude.app » en minuscules
+const PROGRAMME_APPLICATION_MAC = /\/Claude\.app\/Contents\/MacOS\/Claude$/
 const LISTER = "$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)\nGet-Process -Name claude -ErrorAction SilentlyContinue|ForEach-Object{$_.Path}|Where-Object{$_}"
 
 /** L'application est-elle ouverte ? null quand on ne peut pas le savoir. */
 export async function applicationOuverte(poste: Poste, lancer: Lancer): Promise<boolean | null> {
+  if (poste.plateforme === 'darwin') {
+    if (!poste.processusReels) return null
+    try {
+      const { code, stdout } = await lancer('/bin/ps', ['-axo', 'comm='], { timeoutMs: 20_000 })
+      return code === 0 ? stdout.split('\n').some((l) => PROGRAMME_APPLICATION_MAC.test(l.trim())) : null
+    } catch {
+      return null
+    }
+  }
   if (!poste.registre) return null
   try {
     const { code, stdout } = await lancer(poste.registre.powershell, ['-NoProfile', '-NonInteractive', '-Command', LISTER], { timeoutMs: 20_000 })
@@ -42,7 +55,7 @@ export async function applicationOuverte(poste: Poste, lancer: Lancer): Promise<
 }
 
 async function exigerFermee(c: ContexteChangements): Promise<void> {
-  if ((await applicationOuverte(c.poste, c.lancer)) === true) throw new ChangementError(`L’application Claude est ouverte. ${FERMER_L_APPLICATION}`)
+  if ((await applicationOuverte(c.poste, c.lancer)) === true) throw new ChangementError(`L’application Claude est ouverte. ${c.poste.plateforme === 'darwin' ? FERMER_L_APPLICATION_MAC : FERMER_L_APPLICATION}`)
 }
 
 export interface DemandeServeurApplication {

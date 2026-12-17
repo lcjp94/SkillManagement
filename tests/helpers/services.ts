@@ -88,7 +88,7 @@ export async function creerBancServices(options: OptionsBanc = {}): Promise<Banc
     reseau: { resolveur: async (hote) => (hote === 'localhost' ? ['127.0.0.1'] : ['93.184.216.34']) },
     skillspector,
     miseAJour: options.miseAJour ?? { etat: () => ({ statut: 'inactive' }), verifier: async () => ({ statut: 'inactive' }), telecharger: async () => undefined, installer: async () => undefined },
-    poste: posteReel(banc.home, { PATH: join(banc.home, 'bin') }),
+    poste: posteReel(banc.home, { PATH: join(banc.home, 'bin') }, 'win32'),
     lancer: options.lancer ?? (async () => ({ code: 1, stdout: '' })),
     dossierInventaire: { chemin: null },
     mesure,
