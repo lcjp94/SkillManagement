@@ -20,7 +20,7 @@ function publication() {
 module.exports = {
   appId: 'fr.skillmanagement.app',
   productName: 'SkillManagement',
-  copyright: 'Copyright © 2026 SkillManagement, licence MIT',
+  copyright: 'Copyright © 2026 Jean-Pierre Lai-Cheong, licence MIT',
   directories: { output: env.SM_SORTIE || 'release', buildResources: 'build' },
   files: ['out/**/*', 'package.json', 'LICENSE'],
   asar: true,
