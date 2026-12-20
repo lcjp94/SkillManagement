@@ -22,8 +22,11 @@ export interface SkillAAnalyser {
 const ordre = { clean: 0, warning: 1, danger: 2 } as const
 export const pire = (a: 'clean' | 'warning' | 'danger', b: 'clean' | 'warning' | 'danger'): 'clean' | 'warning' | 'danger' => (ordre[a] >= ordre[b] ? a : b)
 
+/** La pré-analyse intégrée seule : rapide, sans programme extérieur. */
+export const preanalyser = (s: Services, skill: Pick<SkillAAnalyser, 'name' | 'description' | 'content'>) => s.ctx.scanner(`${skill.name}\n${skill.description}\n${skill.content}`)
+
 export async function analyserSkill(s: Services, skill: SkillAAnalyser): Promise<AnalyseSkillVue> {
-  const base = s.ctx.scanner(`${skill.name}\n${skill.description}\n${skill.content}`)
+  const base = preanalyser(s, skill)
   const disponible = s.info.analyseApprofondie.disponible
   if (!disponible) {
     return { analyse: base.status, problemes: base.issues, approfondie: { disponible: false, executee: false, problemes: [] } }

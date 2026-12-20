@@ -666,6 +666,28 @@ export type MembreVue = z.infer<typeof MembreVueSchema>
 export const EquipeVueSchema = z.object({ id: z.enum(EQUIPES), nom: z.string(), mission: z.string(), avertissement: z.string().nullable(), membres: z.array(MembreVueSchema) })
 export type EquipeVue = z.infer<typeof EquipeVueSchema>
 
+/** Un skill d'une collection d'équipe, avec le verdict de la pré-analyse faite sur le fichier du commit relevé. */
+export const SkillEquipeVueSchema = z.object({
+  path: z.string(),
+  name: z.string(),
+  description: z.string(),
+  verdict: z.enum(['clean', 'warning', 'danger', 'illisible']),
+  raisons: z.array(z.string()),
+  dejaImporte: z.boolean()
+})
+export type SkillEquipeVue = z.infer<typeof SkillEquipeVueSchema>
+export const SkillsEquipeVueSchema = z.object({
+  membre: z.string(),
+  nom: z.string(),
+  depot: z.string(),
+  commit: z.string(),
+  licence: z.string(),
+  /** GitHub n'a pas rendu toute la liste : des skills peuvent manquer. */
+  tronque: z.boolean(),
+  domaines: z.array(z.object({ nom: z.string(), skills: z.array(SkillEquipeVueSchema) }))
+})
+export type SkillsEquipeVue = z.infer<typeof SkillsEquipeVueSchema>
+
 // --- Les canaux ----------------------------------------------------------------------------------
 
 export const CONTRAT = {
@@ -682,6 +704,12 @@ export const CONTRAT = {
   'extensions.disponibles': { entree: z.object({ recherche: z.string().max(100) }), sortie: z.object({ entrees: z.array(ExtensionProposeeSchema), total: z.number() }) },
   'extensions.installer': { entree: z.object({ dossier: DossierInventaireSchema, id: z.string().max(210), portee: PorteeReglageSchema }), sortie: Rien },
   'equipes.liste': { entree: Vide, sortie: z.object({ verifieLe: z.string(), equipes: z.array(EquipeVueSchema) }) },
+  'equipes.skills': { entree: z.object({ membre: z.string().max(40) }), sortie: SkillsEquipeVueSchema },
+  // Les chemins sont ceux de la liste ci-dessus : le service les revérifie dans l'arbre du commit relevé
+  'equipes.importerSkills': {
+    entree: z.object({ membre: z.string().max(40), chemins: z.array(z.string().max(300)).min(1).max(100), confirme: z.boolean().optional() }),
+    sortie: z.object({ importes: z.array(SlugSchema), dejaLa: z.number(), refuses: z.array(z.object({ path: z.string(), raison: z.string() })) })
+  },
   'outils.proposes': { entree: Vide, sortie: z.object({ verifieLe: z.string(), entrees: z.array(OutilProposeSchema) }) },
   // « accord » : la personne a accepté la licence et l'installation d'un programme sur son ordinateur
   'outils.ajouter': { entree: z.object({ id: z.string().max(40), accord: z.literal(true), projetId: Id.optional() }), sortie: z.object({ version: z.string(), lancee: z.boolean(), connexion: z.string().nullable() }) },

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { EQUIPES } from './equipes-types'
 
 // Règle la plus stricte parmi les assistants vérifiés (OpenCode, 64 caractères, pas de « -- ») :
 // un skill valide ici l'est partout. Voir docs/ASSISTANTS.md.
@@ -58,6 +59,8 @@ export const SkillSchema = BuiltinSkillSchema.extend({
   sourceVersion: z.string().max(40).optional(),
   /** Empreinte « Git » du fichier du dépôt à l'import : permet de voir qu'il n'a pas changé sans le télécharger. */
   sourceBlob: z.string().regex(/^[0-9a-f]{40}$/).optional(),
+  /** Importé depuis une équipe : permettra de retrouver (et un jour de retirer) ce qu'une équipe a apporté. */
+  equipe: z.enum(EQUIPES).optional(),
   importeLe: z.string().optional(),
   misAJourLe: z.string().optional(),
   /** La personne ne veut plus de proposition de mise à jour pour ce skill. */

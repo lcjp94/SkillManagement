@@ -1,9 +1,11 @@
-// Équipes : des lots d'éléments vérifiés un à un pour un même travail. Écran en lecture seule : rien ne s'installe ici.
+// Équipes : des lots d'éléments vérifiés un à un pour un même travail. Rien ne s'installe ici : seuls des skills peuvent être
+// importés dans la bibliothèque, un par un, après analyse.
 // Ce qui est dit « présent » est relu sur l'ordinateur ; ce que l'application ne sait pas relever est dit « non relevé ».
 import type { EquipeVue, MembreVue } from '@shared/contrat'
 import { useDonnees } from '../api'
 import { Alerte, Chargement, Donnee, Pastille, dateJour } from '../ui'
 import { t } from '../i18n'
+import { ChoixSkillsEquipe } from './ChoixSkillsEquipe'
 
 const NATURES: Record<MembreVue['nature'], string> = {
   'collection-de-skills': t('Collection de skills'),
@@ -52,6 +54,11 @@ function Membre({ m }: { m: MembreVue }) {
         {m.version !== null && ` · ${t('version {0}', m.version)}`}
       </p>
       <p className="text-sm text-doux">{VOIES[m.voie]}</p>
+      {m.voie === 'skills' && m.statut === 'retenu' && (
+        <div>
+          <ChoixSkillsEquipe membre={m.id} nom={m.nom} />
+        </div>
+      )}
       <details className="text-sm">
         <summary>{t('Voir le détail')}</summary>
         <div className="mt-2 flex flex-col gap-2">
@@ -140,7 +147,7 @@ export function Equipes() {
         </p>
       </header>
       <Alerte ton="info">
-        <p>{t('Cet écran est en lecture seule : rien n’est installé ni modifié sur votre ordinateur. L’installation viendra dans une étape suivante, avec un aperçu et votre accord.')}</p>
+        <p>{t('Rien n’est installé ni modifié sur votre ordinateur depuis cet écran. Seuls les skills que vous choisissez d’importer sont ajoutés à la bibliothèque de l’application. Le reste viendra dans des étapes suivantes, avec un aperçu et votre accord.')}</p>
       </Alerte>
       {r.erreur && <Alerte ton="erreur">{r.erreur}</Alerte>}
       {!r.donnees && !r.erreur && <Chargement texte={t('Lecture des équipes…')} />}

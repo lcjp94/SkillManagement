@@ -134,23 +134,23 @@ export class Sources {
     }
   }
 
-  /** Chemins des SKILL.md d'un dépôt (un seul appel, gardé une heure). */
-  async lister(repo: string): Promise<{ chemins: string[]; tronque: boolean }> {
-    if (!estDepotValide(repo)) throw new ReseauError('Ce nom de dépôt n’est pas valide : écrivez « propriétaire/nom ».')
-    const cle = `arbre:${repo}`
+  /** Chemins des SKILL.md d'un dépôt, à la version courante ou à un commit précis (un seul appel, gardé une heure). */
+  async lister(repo: string, ref?: string): Promise<{ chemins: string[]; tronque: boolean }> {
+    if (!estDepotValide(repo) || (ref !== undefined && !REF_GIT.test(ref))) throw new ReseauError('Ce nom de dépôt n’est pas valide : écrivez « propriétaire/nom ».')
+    const cle = `arbre:${repo}:${ref ?? 'HEAD'}`
     const deja = this.enCache<{ chemins: string[]; tronque: boolean }>(cle)
     if (deja) return deja
-    const arbre = await this.lireArbre(repo)
+    const arbre = await this.lireArbre(repo, ref)
     const chemins = arbre.fichiers.map((f) => f.path).slice(0, LIMITE_DEPOT)
     const valeur = { chemins, tronque: arbre.tronque || arbre.fichiers.length > LIMITE_DEPOT }
     this.cache.set(cle, { a: this.maintenant(), valeur })
     return valeur
   }
 
-  /** Les SKILL.md de la version courante du dépôt, chacun avec son empreinte Git. */
-  private async lireArbre(repo: string): Promise<{ fichiers: { path: string; sha: string | undefined }[]; tronque: boolean }> {
+  /** Les SKILL.md du dépôt (version courante, ou commit donné), chacun avec son empreinte Git. */
+  private async lireArbre(repo: string, ref = 'HEAD'): Promise<{ fichiers: { path: string; sha: string | undefined }[]; tronque: boolean }> {
     const arbre = await this.api<{ tree?: { path?: string; type?: string; sha?: string }[]; truncated?: boolean }>(
-      `/repos/${repo}/git/trees/HEAD?recursive=1`,
+      `/repos/${repo}/git/trees/${ref}?recursive=1`,
       'Dépôt introuvable. Vérifiez le nom, ou le dépôt est privé.'
     )
     const fichiers = (arbre.tree ?? [])

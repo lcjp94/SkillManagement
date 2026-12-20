@@ -2,6 +2,7 @@
 // au moment de l'enregistrement : l'interface ne peut pas fournir un contenu, seulement désigner un fichier.
 import type { ApercuImportVue, Entree, Sortie } from '@shared/contrat'
 import { SLUG_RE, type Skill } from '@shared/schemas/catalog'
+import type { EquipeId } from '@shared/schemas/equipes-types'
 import { lireSkillMd, slugifier } from '../core/skillmd'
 import { sha256 as empreinte, shaGit } from '../core/empreinte'
 import { versionDe } from '../core/versions'
@@ -64,7 +65,7 @@ interface Candidat {
   version?: string
 }
 
-async function lireCandidat(s: Services, ref: ReferenceSkill): Promise<Candidat> {
+export async function lireCandidat(s: Services, ref: ReferenceSkill): Promise<Candidat> {
   const texte = await s.sources.lireFichier(ref)
   const lu = lireSkillMd(texte)
   const name = (lu.name ?? dossierDe(ref.path)).slice(0, 120)
@@ -115,7 +116,7 @@ export async function apercu(s: Services, ref: ReferenceSkill): Promise<ApercuIm
   }
 }
 
-export async function importer(s: Services, e: Entree<'sources.importer'>): Promise<Sortie<'sources.importer'>> {
+export async function importer(s: Services, e: Entree<'sources.importer'>, equipe?: EquipeId): Promise<Sortie<'sources.importer'>> {
   const ref: ReferenceSkill = { repo: e.repo, path: e.path, ...(e.ref ? { ref: e.ref } : {}) }
   // Le contenu est relu et réanalysé ici : ce que l'interface a vu à l'aperçu ne compte pas
   const { c, provenance } = await lireAvecProvenance(s, ref)
@@ -156,6 +157,7 @@ export async function importer(s: Services, e: Entree<'sources.importer'>): Prom
       sourcePath: ref.path,
       sourceHash: empreinte(c.texte),
       ...provenance,
+      ...(equipe ? { equipe } : {}),
       importeLe: maintenant
     },
     analyse,

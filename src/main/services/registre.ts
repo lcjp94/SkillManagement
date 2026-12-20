@@ -42,7 +42,7 @@ import { ChangementError } from '../fs/changements'
 import { ExtensionError } from '../fs/extensions'
 import { ConnexionError } from '../fs/connexions'
 import { OutilError } from '../fs/outils'
-import { listerEquipes } from './equipes'
+import { importerSkillsEquipe, listerEquipes, skillsEquipe } from './equipes'
 import { ajouterOutil, outilsProposes } from './outils'
 import { etatMiseEnPlace, toutRetirer } from './assistant'
 import { ajouterServeurApplication, etatApplication, ouvrirDossierArchives, preparerSkills } from './application-claude'
@@ -106,6 +106,8 @@ export const REGISTRE: Registre = {
   'dossier.choisir': (s) => s.dialogues.choisirDossier(),
   'dossier.ouvrir': (s, e) => ouvrirDossierProjet(s, e),
   'equipes.liste': (s) => listerEquipes(s),
+  'equipes.skills': (s, e) => skillsEquipe(s, e.membre),
+  'equipes.importerSkills': (s, e) => importerSkillsEquipe(s, e),
   'outils.proposes': (s) => outilsProposes(s),
   'outils.ajouter': (s, e) => ajouterOutil(s, e),
   'connexions.proposees': (s, e) => connexionsProposees(s, e),

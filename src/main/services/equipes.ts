@@ -1,11 +1,14 @@
-// Équipes : la liste des lots d'éléments vérifiés, avec ce qui est déjà présent sur l'ordinateur.
-// Lecture seule : rien n'est installé ni retiré ici. L'état est relu à chaque demande, jamais mémorisé.
-import type { MembreVue, Sortie } from '@shared/contrat'
+// Équipes : la liste des lots d'éléments vérifiés, avec ce qui est déjà présent sur l'ordinateur, et l'import des skills
+// de leurs collections. La liste ne modifie rien ; seul l'import écrit, et seulement dans la bibliothèque de l'application.
+// L'état des éléments est relu à chaque demande, jamais mémorisé.
+import type { Entree, MembreVue, SkillEquipeVue, SkillsEquipeVue, Sortie } from '@shared/contrat'
 import { getEquipes, type MembreEquipe } from '@shared/schemas/equipes'
 import { posteAJour } from '../fs/claude-code'
 import { trouverCommande } from '../fs/outils'
+import { preanalyser } from './analyse'
+import { ErreurUtilisateur, type Services } from './contexte'
+import { importer, lireCandidat } from './enligne'
 import { releverDossier } from './inventaire'
-import type { Services } from './contexte'
 
 type Etat = MembreVue['etat']
 
@@ -52,4 +55,106 @@ export async function listerEquipes(s: Services): Promise<Sortie<'equipes.liste'
         }))
     }))
   }
+}
+
+// --- Skills d'une collection d'équipe ---------------------------------------------------------------------------
+// Tout est lu au commit relevé à la vérification, jamais à la version courante du dépôt : ce que la personne voit ici est
+// ce qui a été vérifié. L'interface désigne des fichiers de cette liste ; le contenu est relu et réanalysé à l'import.
+
+const SIMULTANES = 6
+const memoire = new WeakMap<Services, Map<string, Promise<SkillsEquipeVue['domaines']>>>()
+
+/** Un membre dont les skills peuvent être importés un à un : retenu, et posé par import de skills. */
+function membreImportable(id: string): MembreEquipe {
+  const m = getEquipes().membres.find((x) => x.id === id)
+  if (!m || m.voie !== 'skills' || m.statut !== 'retenu') throw new ErreurUtilisateur('Cet élément n’a pas de skills à importer depuis cet écran.')
+  return m
+}
+
+const depotDe = (m: MembreEquipe): string => new URL(m.depot).pathname.replace(/^\//, '')
+
+/** « Skills/web/offensive-xss/SKILL.md » : le domaine est le dossier au-dessus du skill, sous la racine « skills ». */
+export function domaineDe(chemin: string): string {
+  const dossiers = chemin.split('/').slice(0, -1)
+  while (dossiers.length > 0 && /^(\.claude|skills)$/i.test(dossiers[0]!)) dossiers.shift()
+  return dossiers.length >= 2 ? dossiers[0]! : 'général'
+}
+
+async function enParallele<T, R>(entrees: T[], fn: (e: T) => Promise<R>): Promise<R[]> {
+  const sortie: R[] = new Array(entrees.length)
+  let suivant = 0
+  await Promise.all(
+    Array.from({ length: Math.min(SIMULTANES, entrees.length) }, async () => {
+      while (suivant < entrees.length) {
+        const i = suivant++
+        sortie[i] = await fn(entrees[i]!)
+      }
+    })
+  )
+  return sortie
+}
+
+async function analyserCollection(s: Services, m: MembreEquipe): Promise<SkillsEquipeVue['domaines']> {
+  const repo = depotDe(m)
+  const { chemins } = await s.sources.lister(repo, m.commit)
+  const lus = await enParallele(chemins, async (path): Promise<SkillEquipeVue & { domaine: string }> => {
+    const base = { path, domaine: domaineDe(path), dejaImporte: false }
+    try {
+      const c = await lireCandidat(s, { repo, path, ref: m.commit })
+      const verdict = preanalyser(s, { name: c.name, description: c.description, content: c.texte })
+      return { ...base, name: c.name, description: c.description.slice(0, 240), verdict: verdict.status, raisons: [...new Set(verdict.issues.map((i) => i.message))] }
+    } catch (e) {
+      const nom = path.split('/').at(-2) ?? path
+      return { ...base, name: nom, description: '', verdict: 'illisible', raisons: [e instanceof Error ? e.message : 'Fichier illisible.'] }
+    }
+  })
+  const parDomaine = new Map<string, SkillEquipeVue[]>()
+  for (const { domaine, ...skill } of lus) parDomaine.set(domaine, [...(parDomaine.get(domaine) ?? []), skill])
+  return [...parDomaine].sort(([a], [b]) => a.localeCompare(b)).map(([nom, skills]) => ({ nom, skills: skills.sort((a, b) => a.name.localeCompare(b.name)) }))
+}
+
+export async function skillsEquipe(s: Services, id: string): Promise<Sortie<'equipes.skills'>> {
+  const m = membreImportable(id)
+  const cache = memoire.get(s) ?? new Map<string, Promise<SkillsEquipeVue['domaines']>>()
+  memoire.set(s, cache)
+  // La lecture de dizaines de fichiers est gardée le temps de la session : le verdict ne change pas, le commit est fixe
+  if (!cache.has(m.id)) cache.set(m.id, analyserCollection(s, m).catch((e: unknown) => (cache.delete(m.id), Promise.reject(e))))
+  const domaines = await cache.get(m.id)!
+  const repo = depotDe(m)
+  const deja = new Set(s.etat.get().userSkills.filter((k) => k.sourceRepo === repo).map((k) => k.sourcePath))
+  const { tronque } = await s.sources.lister(repo, m.commit)
+  return {
+    membre: m.id,
+    nom: m.nom,
+    depot: m.depot,
+    commit: m.commit,
+    licence: m.licence,
+    tronque,
+    domaines: domaines.map((d) => ({ nom: d.nom, skills: d.skills.map((k) => ({ ...k, dejaImporte: deja.has(k.path) })) }))
+  }
+}
+
+export async function importerSkillsEquipe(s: Services, e: Entree<'equipes.importerSkills'>): Promise<Sortie<'equipes.importerSkills'>> {
+  const m = membreImportable(e.membre)
+  const repo = depotDe(m)
+  const { chemins } = await s.sources.lister(repo, m.commit)
+  const connus = new Set(chemins)
+  const importes: string[] = []
+  const refuses: { path: string; raison: string }[] = []
+  let dejaLa = 0
+  // Un par un : l'état est écrit à chaque skill, et chacun est relu au commit relevé puis réanalysé en entier
+  for (const path of new Set(e.chemins)) {
+    if (!connus.has(path)) {
+      refuses.push({ path, raison: 'Ce fichier n’est pas dans la liste vérifiée de cet élément.' })
+      continue
+    }
+    try {
+      importes.push((await importer(s, { repo, path, ref: m.commit, ...(e.confirme ? { confirme: true } : {}) }, m.equipe)).slug)
+    } catch (erreur) {
+      if (!(erreur instanceof ErreurUtilisateur)) throw erreur
+      if (/déjà importé et à jour/.test(erreur.message)) dejaLa++
+      else refuses.push({ path, raison: erreur.message })
+    }
+  }
+  return { importes, dejaLa, refuses }
 }

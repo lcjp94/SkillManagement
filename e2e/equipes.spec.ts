@@ -24,8 +24,8 @@ test('les équipes se lisent sans rien installer, en français puis en anglais',
     // Les trois équipes offensives portent l'avertissement d'usage ; les deux autres non
     await expect(page.getByText('À lire avant de vous en servir')).toHaveCount(3)
     await expect(page.getByRole('heading', { level: 3 })).toHaveCount(30)
-    // Rien ne s'installe : aucun bouton d'action sur cet écran
-    await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
+    // Rien ne s'installe : les deux seuls boutons ouvrent le choix de skills à importer (Claude-Red et Claude-OSINT)
+    await expect(page.getByRole('main').getByRole('button')).toHaveText(['Choisir des skills…', 'Choisir des skills…'])
     await expect(page.getByText('Choix en attente').first()).toBeVisible()
     await expect(page.getByText('Non relevé').first()).toBeVisible()
 

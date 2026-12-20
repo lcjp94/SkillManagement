@@ -111,7 +111,7 @@ export async function demarrerServeurGithub(f: FixturesGithub): Promise<ServeurG
     requetes.push(chemin)
     if (chemin.startsWith('/api/')) {
       if (f.statutApi) return void res.writeHead(f.statutApi).end('{}')
-      const arbre = /^\/api\/repos\/([^/]+\/[^/]+)\/git\/trees\/HEAD\?recursive=1$/.exec(chemin)
+      const arbre = /^\/api\/repos\/([^/]+\/[^/]+)\/git\/trees\/(?:HEAD|[0-9a-f]{40})\?recursive=1$/.exec(chemin)
       if (arbre) {
         const depot = f.depots[arbre[1]!]
         if (!depot) return void res.writeHead(404).end('{}')
