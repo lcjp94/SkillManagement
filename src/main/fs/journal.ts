@@ -18,6 +18,8 @@ export interface ContexteChangements {
   poste: Poste
   env: Environnement
   lancer: Lancer
+  /** Dossier de données de l'application : les étagères des places d'extensions y sont rangées. */
+  dossierDonnees: string
   journal: JsonStore<Changements>
   maintenant: () => Date
   nouvelId: () => string

@@ -11,7 +11,8 @@ import { actif, ChangementError, marquer, noter, oublier, verrou, type ContexteC
 import { retirerArchive, retirerServeurApplication } from './application-claude'
 import { posteAJour, racineProjet } from './claude-code'
 import { adresseDe, ajouterParClaude, ConnexionError, deconnecterParClaude, duProjet, empreinte, lireDeclarees, retirerParClaude, type Declarees } from './connexions'
-import { ExtensionError, installerParClaude, listerInstallees, retirerParClaude as retirerExtension, type Installee, type ScopeClaude } from './extensions'
+import { dossierEtagere, retirerEtagere } from './etageres'
+import { ajouterPlace, ExtensionError, installerParClaude, listerInstallees, listerPlaces, retirerParClaude as retirerExtension, retirerPlace, type Installee, type ScopeClaude } from './extensions'
 import { existe, lireTexte } from './lecture'
 import { declare, desinstallerPar, installerPar, OutilError, reference, temoin, trouverCommande, voieDe, type Moyens, type Voie } from './outils'
 import { lirePathInscrit, retirerDossiersDisparus } from './path-windows'
@@ -19,7 +20,7 @@ import { memeChemin, resoudreDansRacine, verifierRacine } from './perimetre'
 
 export { actif, ChangementError, type ContexteChangements } from './journal'
 
-export type NatureReglage = Exclude<Changement['nature'], 'connexion' | 'outil' | 'connexion-application' | 'archive-skill'>
+export type NatureReglage = Exclude<Changement['nature'], 'connexion' | 'outil' | 'connexion-application' | 'archive-skill' | 'place-extensions'>
 export const CLE_DE: Record<NatureReglage, CleReglage> = { skill: 'skillOverrides', 'extension-etat': 'enabledPlugins', 'extension-installee': 'enabledPlugins' }
 export const SCOPE_DE: Record<PorteeReglage, ScopeClaude> = { partout: 'user', equipe: 'project', ici: 'local' }
 
@@ -142,7 +143,7 @@ const cwdDe = async (c: ContexteChangements, portee: PorteeReglage, dossier: str
   return verifierRacine(dossier, c.env)
 }
 
-export function installerExtension(c: ContexteChangements, claude: string, d: { id: string; portee: PorteeReglage; dossier: string | null }): Promise<Changement> {
+export function installerExtension(c: ContexteChangements, claude: string, d: { id: string; portee: PorteeReglage; dossier: string | null; equipe?: Changement['equipe'] }): Promise<Changement> {
   return verrou.runExclusive(async () => {
     const cwd = await cwdDe(c, d.portee, d.dossier)
     const scope = SCOPE_DE[d.portee]
@@ -164,6 +165,7 @@ export function installerExtension(c: ContexteChangements, claude: string, d: { 
       listeCreee: photo.listeCreee,
       dossierCree: photo.dossierCree,
       forme: photo.forme,
+      equipe: d.equipe,
       dependances: []
     }
     await noter(c, entree)
@@ -183,6 +185,96 @@ export function installerExtension(c: ContexteChangements, claude: string, d: { 
     await marquer(c, entree.id, { etat: 'fait', dependances })
     return { ...entree, etat: 'fait', dependances }
   })
+}
+
+// --- Places d'extensions que l'application prépare elle-même ------------------------------------------------
+//
+// Une place est l'étagère où sont recopiées des extensions déjà analysées (voir etageres.ts). Claude Code l'enregistre
+// dans les réglages locaux du projet ; en la retirant, il y laisse des listes vides (« extraKnownMarketplaces » et
+// « enabledPlugins ») que nous faisons disparaître si c'est nous qui les avions créées.
+
+const LISTE_PLACES = 'extraKnownMarketplaces'
+
+/** Ajoute la place pour vous seul dans ce dossier ; null si la même place (même étagère) y est déjà de notre fait. */
+export function installerPlace(c: ContexteChangements, claude: string, d: { nom: string; etagere: string; dossier: string; equipe?: Changement['equipe'] }): Promise<Changement | null> {
+  return verrou.runExclusive(async () => {
+    const cwd = await cwdDe(c, 'ici', d.dossier)
+    const connues = await listerPlaces(claude, c.lancer, cwd)
+    const la = connues.find((p) => p.name === d.nom)
+    if (la) {
+      const emplacement = la.path ?? la.installLocation
+      if (emplacement !== undefined && memeChemin(emplacement, d.etagere)) return null
+      throw new ChangementError('Une place d’extensions du même nom existe déjà : rien n’a été modifié.')
+    }
+    const f = await fichierReglages(c, 'ici', cwd)
+    const photo = await photographier(f, 'enabledPlugins', d.nom)
+    const places = photo.objet[LISTE_PLACES]
+    const entree: Changement = {
+      id: c.nouvelId(),
+      le: c.maintenant().toISOString(),
+      etat: 'en-cours',
+      nature: 'place-extensions',
+      nom: d.nom,
+      portee: 'ici',
+      dossier: cwd,
+      // « enabledPlugins » existait-elle ? Claude Code la crée vide en ajoutant une place
+      avant: !photo.listeCreee,
+      apres: d.nom,
+      fichierCree: photo.fichierCree,
+      listeCreee: places === undefined,
+      dossierCree: photo.dossierCree,
+      forme: photo.forme,
+      equipe: d.equipe,
+      dependances: []
+    }
+    await noter(c, entree)
+    try {
+      await ajouterPlace(claude, c.lancer, d.etagere, cwd)
+      if (!(await listerPlaces(claude, c.lancer, cwd)).some((p) => p.name === d.nom)) throw new ExtensionError('Claude Code annonce une réussite, mais la place n’apparaît pas dans sa liste.')
+    } catch (erreur) {
+      // Ajoutée malgré l'erreur : l'entrée reste, pour pouvoir la retirer. Sinon, elle n'a pas lieu d'être
+      const reste = await listerPlaces(claude, c.lancer, cwd).then((l) => l.some((p) => p.name === d.nom), () => true)
+      if (!reste) await oublier(c, entree.id)
+      throw erreur
+    }
+    await marquer(c, entree.id, { etat: 'fait' })
+    return { ...entree, etat: 'fait' }
+  })
+}
+
+/** Les listes vides que Claude Code laisse après avoir retiré la place disparaissent, avec le fichier si nous l'avions créé. */
+async function nettoyerPlace(c: ContexteChangements, e: Changement): Promise<void> {
+  const f = await fichierReglages(c, 'ici', e.dossier)
+  const texte = await lireTexte(f.chemin)
+  if (texte === null) return
+  const objet = analyser(texte)
+  const videListe = (cle: string): boolean => objet[cle] !== null && typeof objet[cle] === 'object' && !Array.isArray(objet[cle]) && Object.keys(objet[cle] as object).length === 0
+  if (e.listeCreee && videListe(LISTE_PLACES)) delete objet[LISTE_PLACES]
+  if (e.avant === false && videListe('enabledPlugins')) delete objet['enabledPlugins']
+  if (e.fichierCree && Object.keys(objet).length === 0) {
+    await unlink(f.chemin)
+    if (e.dossierCree && (await vide(f.dossier))) await rmdir(f.dossier)
+    return
+  }
+  const nouveau = mettreEnForme(objet, e.fichierCree ? formeDe(texte) : e.forme)
+  if (nouveau !== texte) await ecrire(f.chemin, nouveau)
+}
+
+async function retirerPlaceDuJournal(c: ContexteChangements, claude: string, e: Changement): Promise<'fait' | 'laisse'> {
+  const cwd = await cwdDe(c, 'ici', e.dossier)
+  const la = (await listerPlaces(claude, c.lancer, cwd)).find((p) => p.name === e.nom)
+  if (la) {
+    // Une place de même nom qui ne vient plus de notre étagère n'est pas la nôtre
+    const emplacement = la.path ?? la.installLocation
+    if (emplacement === undefined || !memeChemin(emplacement, dossierEtagere(c.dossierDonnees, e.nom))) return 'laisse'
+    await retirerPlace(claude, c.lancer, e.nom, cwd)
+    if ((await listerPlaces(claude, c.lancer, cwd)).some((p) => p.name === e.nom)) throw new ExtensionError('La place est toujours là après la demande de retrait.')
+  }
+  await nettoyerPlace(c, e)
+  // L'étagère sert aussi aux autres dossiers qui déclarent cette place
+  const autre = c.journal.get().changements.some((x) => x.id !== e.id && x.nature === 'place-extensions' && x.nom === e.nom && actif(x))
+  if (!autre) await retirerEtagere(c.dossierDonnees, e.nom)
+  return 'fait'
 }
 
 const objetDe = (e: Changement): string => (e.nature in CLE_DE ? CLE_DE[e.nature as NatureReglage] : e.nature)
@@ -401,6 +493,10 @@ async function defaireUn(c: ContexteChangements, claude: string | null, e: Chang
   if (e.nature === 'outil') resultat = await retirerOutil(c, e)
   else if (e.nature === 'connexion-application') resultat = await retirerServeurApplication(c, e)
   else if (e.nature === 'archive-skill') resultat = await retirerArchive(c, e)
+  else if (e.nature === 'place-extensions') {
+    if (claude === null) throw new ChangementError('Claude Code est introuvable : la place d’extensions ne peut pas être retirée pour le moment.')
+    resultat = await retirerPlaceDuJournal(c, claude, e)
+  }
   else if (e.nature === 'connexion') {
     if (claude === null) throw new ChangementError('Claude Code est introuvable : la connexion ne peut pas être retirée pour le moment.')
     resultat = await retirerConnexion(c, claude, e)
@@ -433,7 +529,14 @@ function aDefaireAvant(tous: Changement[], rang: number): Changement[] {
   const retiree = cible.nature === 'extension-installee' && !tous.some((x) => x !== cible && actif(x) && x.nature === 'extension-installee' && x.nom === cible.nom)
   return tous
     .slice(rang + 1)
-    .filter((x) => actif(x) && (memeReglage(x, cible) || (retiree && x.nature === 'extension-etat' && x.nom === cible.nom)))
+    .filter(
+      (x) =>
+        actif(x) &&
+        (memeReglage(x, cible) ||
+          (retiree && x.nature === 'extension-etat' && x.nom === cible.nom) ||
+          // Une place ne part qu'après les extensions qui en ont été posées dans le même dossier
+          (cible.nature === 'place-extensions' && x.nature === 'extension-installee' && x.nom.endsWith(`@${cible.nom}`) && x.dossier !== null && cible.dossier !== null && memeChemin(x.dossier, cible.dossier)))
+    )
     .reverse()
 }
 

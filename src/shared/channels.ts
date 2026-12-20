@@ -17,6 +17,8 @@ export const CANAUX = [
   'equipes.liste',
   'equipes.guide',
   'equipes.skills',
+  'equipes.extension',
+  'equipes.poserExtensions',
   'equipes.importerSkills',
   'equipes.apercu',
   'equipes.installer',

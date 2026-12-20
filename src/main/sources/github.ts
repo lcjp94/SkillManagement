@@ -1,8 +1,9 @@
-// Recherche et import de skills depuis des dépôts GitHub publics. Seuls api.github.com et raw.githubusercontent.com
-// sont contactés ; aucune adresse saisie par la personne n'est suivie telle quelle (un dépôt « propriétaire/nom » ou une
+// Recherche et import de skills depuis des dépôts GitHub publics. Seuls api.github.com, raw.githubusercontent.com
+// et (pour l'archive d'un commit) codeload.github.com sont contactés ; aucune adresse saisie par la personne n'est suivie telle quelle (un dépôt « propriétaire/nom » ou une
 // adresse GitHub reconnue, convertie en dépôt et chemin validés).
+import { lireZip, ZipError, type FichierZip } from '../core/archive-zip'
 import { lireSkillMd, type SkillLu } from '../core/skillmd'
-import { ReseauError, requeteBornee, type Fetch } from '../ai/http'
+import { ReseauError, requeteBornee, requeteOctets, type Fetch } from '../ai/http'
 
 export interface SourceDefaut {
   repo: string
@@ -44,11 +45,18 @@ export interface SkillDistant extends ReferenceSkill {
 export interface ConfigSources {
   apiBase: string
   rawBase: string
+  /** Où GitHub range les archives de commit : l'API y redirige. */
+  archiveBase?: string
   fetchImpl?: Fetch
   maintenant?: () => number
 }
 
 export const CONFIG_PAR_DEFAUT: ConfigSources = { apiBase: 'https://api.github.com', rawBase: 'https://raw.githubusercontent.com' }
+
+const ARCHIVE_PAR_DEFAUT = 'https://codeload.github.com'
+/** Une archive de commit entière (compressée), et ce que l'on accepte d'en décompresser. */
+const ARCHIVE_MAX = 80_000_000
+const LIMITES_ARCHIVE = { entrees: 20_000, totalOctets: 250_000_000, fichierOctets: 2_000_000 }
 
 const REPO = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/
 const CHEMIN = /^[A-Za-z0-9_. @()+,=~-]+(?:\/[A-Za-z0-9_. @()+,=~-]+)*$/
@@ -93,7 +101,7 @@ export class Sources {
   private readonly origines: Set<string>
 
   constructor(private readonly config: ConfigSources = CONFIG_PAR_DEFAUT) {
-    this.origines = new Set([new URL(config.apiBase).origin, new URL(config.rawBase).origin])
+    this.origines = new Set([new URL(config.apiBase).origin, new URL(config.rawBase).origin, new URL(config.archiveBase ?? ARCHIVE_PAR_DEFAUT).origin])
   }
 
   private maintenant(): number {
@@ -169,6 +177,34 @@ export class Sources {
     const parChemin = new Map<string, string>()
     for (const f of arbre.fichiers) if (f.sha) parChemin.set(f.path, f.sha)
     return { parChemin, tronque: arbre.tronque }
+  }
+
+  /**
+   * Tous les fichiers d'un commit précis, en une seule demande (l'archive que GitHub fabrique). Seule une empreinte de
+   * commit complète est acceptée : une branche bougerait entre l'analyse et l'installation.
+   */
+  async archive(repo: string, commit: string): Promise<FichierZip[]> {
+    if (!estDepotValide(repo) || !/^[0-9a-f]{40}$/.test(commit)) throw new ReseauError('Ce nom de dépôt n’est pas valide : écrivez « propriétaire/nom ».')
+    const r = await requeteOctets(
+      `${this.config.apiBase}/repos/${repo}/zipball/${commit}`,
+      { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'SkillManagement' } },
+      {
+        delaiMs: 120_000,
+        tailleMax: ARCHIVE_MAX,
+        fetchImpl: this.config.fetchImpl,
+        controler: async (u) => {
+          if (!this.origines.has(u.origin)) throw new ReseauError('Adresse non autorisée.')
+        }
+      }
+    )
+    if (r.statut === 403 || r.statut === 429) throw new ReseauError('GitHub limite le nombre de demandes sans compte. Réessayez dans une heure.')
+    if (r.statut === 404) throw new ReseauError('Dépôt ou version introuvable. Vérifiez le nom, ou le dépôt est privé.', 404)
+    if (r.statut !== 200) throw new ReseauError('GitHub a répondu de façon inattendue. Réessayez plus tard.', r.statut)
+    try {
+      return lireZip(r.octets, LIMITES_ARCHIVE)
+    } catch (e) {
+      throw e instanceof ZipError ? new ReseauError(e.message) : e
+    }
   }
 
   /** Texte d'un fichier du dépôt, limité à 200 Ko. */

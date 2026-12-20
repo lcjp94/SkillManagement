@@ -15,12 +15,13 @@ export const ChangementSchema = z.object({
   /** « en-cours » resté : coupure au milieu. « laisse » : modifié depuis par quelqu'un d'autre, on n'y touche plus. */
   etat: z.enum(['en-cours', 'fait', 'defait', 'laisse']),
   defaitLe: z.iso.datetime().optional(),
-  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil', 'connexion-application', 'archive-skill']),
-  /** Nom du skill, de la connexion, commande de l'outil, ou identifiant « nom@place-de-marché » de l'extension. Archive de skill : le skill ; le fichier est « <nom>.zip » dans `dossier`. */
+  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil', 'connexion-application', 'archive-skill', 'place-extensions']),
+  /** Nom du skill, de la connexion, commande de l'outil, ou identifiant « nom@place-de-marché » de l'extension. Archive de skill : le skill ; le fichier est « <nom>.zip » dans `dossier`. Place d'extensions : son nom ; l'étagère est « etageres/<nom> » dans les données de l'application. */
   nom: z.string().min(1).max(200),
   portee: PorteeReglageSchema,
   /** Null quand la portée est « partout ». Propre à cet ordinateur. */
   dossier: z.string().nullable(),
+  /** Place d'extensions : la liste « enabledPlugins » existait-elle avant (Claude Code la crée en ajoutant une place) ? */
   avant: Valeur,
   /** Connexion : empreinte de la configuration posée, jamais la configuration. Outil : version installée. Archive de skill : empreinte du fichier écrit. */
   apres: Valeur,

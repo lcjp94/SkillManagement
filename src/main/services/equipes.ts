@@ -24,14 +24,19 @@ async function relever(s: Services, membres: MembreEquipe[]): Promise<(m: Membre
   const commandes = new Map<string, boolean>()
   for (const c of new Set(membres.flatMap((m) => (m.commande ? [m.commande] : [])))) commandes.set(c, (await trouverCommande(poste, s.lancer, c)) !== null)
   return (m) => {
-    if (m.voie === 'plugin' && m.place) return plugins.some((p) => p.id.endsWith(`@${m.place}`)) ? 'present' : 'absent'
+    if (m.voie === 'plugin' && m.place) {
+      // Une extension posée dans un dossier par cette application n'est pas dans la liste de « partout »
+      const parNous = s.changements.get().changements.some((c) => actif(c) && c.nature === 'extension-installee' && c.nom.endsWith(`@${m.place}`))
+      return parNous || plugins.some((p) => p.id.endsWith(`@${m.place}`)) ? 'present' : 'absent'
+    }
     if (m.commande) return commandes.get(m.commande) ? 'present' : 'absent'
     return 'non-releve'
   }
 }
 
-/** Les outils et connexions posés pour cette équipe et encore en place d'après le journal. */
-export const entreesDe = (s: Services, equipe: string): Changement[] => s.changements.get().changements.filter((c) => actif(c) && (c.nature === 'outil' || c.nature === 'connexion') && c.equipe === equipe)
+/** Les outils, connexions, extensions et places d'extensions posés pour cette équipe et encore en place d'après le journal. */
+const NATURES_DE_L_EQUIPE: Changement['nature'][] = ['outil', 'connexion', 'extension-installee', 'place-extensions']
+export const entreesDe = (s: Services, equipe: string): Changement[] => s.changements.get().changements.filter((c) => actif(c) && NATURES_DE_L_EQUIPE.includes(c.nature) && c.equipe === equipe)
 
 /** Les skills de la collection de ce membre que l'équipe a fait importer dans la bibliothèque. */
 export const importesDe = (s: Services, m: MembreEquipe): number => s.etat.get().userSkills.filter((k) => k.equipe === m.equipe && k.sourceRepo === depotDe(m)).length

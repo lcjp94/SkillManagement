@@ -156,7 +156,8 @@ export function InfoBulle({ contenu, libelle = t('Résumé du skill'), children 
 
 interface DialogueProps {
   ouvert: boolean
-  titre: string
+  /** Un nœud, pour qu'un nom venu du catalogue puisse y être marqué comme donnée (voir `Donnee`). */
+  titre: ReactNode
   onFermer: () => void
   children: ReactNode
   pied?: ReactNode

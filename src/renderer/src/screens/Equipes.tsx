@@ -6,6 +6,7 @@ import { useDonnees } from '../api'
 import { Alerte, Chargement, Donnee, Pastille, dateJour } from '../ui'
 import { t } from '../i18n'
 import { ChoixSkillsEquipe } from './ChoixSkillsEquipe'
+import { ChoixExtensionEquipe } from './ExtensionMembre'
 import { GuideInstallation } from './GuideMembre'
 import { InstallerEquipe, RetirerEquipe } from './InstallationEquipe'
 
@@ -19,7 +20,7 @@ const NATURES: Record<MembreVue['nature'], string> = {
 }
 
 const VOIES: Record<MembreVue['voie'], string> = {
-  plugin: t('Se poserait comme extension de Claude Code'),
+  plugin: t('Se pose comme extension de Claude Code, après analyse de tous ses fichiers'),
   skills: t('Se poserait par import de skills depuis GitHub'),
   npm: t('Se poserait avec l’installateur de Node.js'),
   uv: t('Se poserait avec l’installateur Python (uv)'),
@@ -41,7 +42,7 @@ function Etat({ etat }: { etat: MembreVue['etat'] }) {
   return <Pastille>{t('Non relevé')}</Pastille>
 }
 
-function Membre({ m }: { m: MembreVue }) {
+function Membre({ m, avertissement, onChange }: { m: MembreVue; avertissement: string | null; onChange: () => void }) {
   return (
     <li className="carte flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -59,6 +60,11 @@ function Membre({ m }: { m: MembreVue }) {
       {m.voie === 'skills' && m.statut === 'retenu' && (
         <div>
           <ChoixSkillsEquipe membre={m.id} nom={m.nom} />
+        </div>
+      )}
+      {m.voie === 'plugin' && m.statut === 'retenu' && (
+        <div>
+          <ChoixExtensionEquipe membre={m.id} nom={m.nom} avertissement={avertissement} onChange={onChange} />
         </div>
       )}
       {m.aUnGuide && (
@@ -140,7 +146,7 @@ function Equipe({ e, onChange }: { e: EquipeVue; onChange: () => void }) {
       )}
       <ul className="flex flex-col gap-3">
         {e.membres.map((m) => (
-          <Membre key={m.id} m={m} />
+          <Membre key={m.id} m={m} avertissement={e.avertissement} onChange={onChange} />
         ))}
       </ul>
     </section>
@@ -158,7 +164,7 @@ export function Equipes() {
         </p>
       </header>
       <Alerte ton="info">
-        <p>{t('« Installer l’équipe » montre d’abord tout ce qui serait posé et ne pose que les programmes et les connexions à des services, après votre accord. Les skills s’ajoutent un par un à la bibliothèque, après analyse. Les logiciels tiers (IDA, Ghidra, Burp…) ont un guide pas à pas : l’application relève ce qui est déjà là et ne pose rien. Les extensions ne sont pas posées d’ici pour l’instant.')}</p>
+        <p>{t('« Installer l’équipe » montre d’abord tout ce qui serait posé et ne pose que les programmes et les connexions à des services, après votre accord. Les skills s’ajoutent un par un à la bibliothèque, après analyse. Les logiciels tiers (IDA, Ghidra, Burp…) ont un guide pas à pas : l’application relève ce qui est déjà là et ne pose rien. Les extensions se posent depuis leur fiche, après l’analyse de tous leurs fichiers.')}</p>
       </Alerte>
       {r.erreur && <Alerte ton="erreur">{r.erreur}</Alerte>}
       {!r.donnees && !r.erreur && <Chargement texte={t('Lecture des équipes…')} />}

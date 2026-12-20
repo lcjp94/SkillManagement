@@ -42,6 +42,7 @@ import { ChangementError } from '../fs/changements'
 import { ExtensionError } from '../fs/extensions'
 import { ConnexionError } from '../fs/connexions'
 import { OutilError } from '../fs/outils'
+import { extensionEquipe, poserExtensionsEquipe } from './equipes-extensions'
 import { apercuEquipe, installerEquipe, retirerEquipe } from './equipes-installation'
 import { guideMembre, importerSkillsEquipe, listerEquipes, skillsEquipe } from './equipes'
 import { ajouterOutil, outilsProposes } from './outils'
@@ -109,6 +110,8 @@ export const REGISTRE: Registre = {
   'equipes.liste': (s) => listerEquipes(s),
   'equipes.guide': (s, e) => guideMembre(s, e.membre),
   'equipes.skills': (s, e) => skillsEquipe(s, e.membre),
+  'equipes.extension': (s, e) => extensionEquipe(s, e.membre),
+  'equipes.poserExtensions': (s, e) => poserExtensionsEquipe(s, e),
   'equipes.importerSkills': (s, e) => importerSkillsEquipe(s, e),
   'equipes.apercu': (s, e) => apercuEquipe(s, e.equipe, e.projetId),
   'equipes.installer': (s, e) => installerEquipe(s, e),

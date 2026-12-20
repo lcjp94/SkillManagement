@@ -71,7 +71,10 @@ async function etapesDuMembre(s: Services, m: MembreEquipe, dossier: string | nu
     const importes = importesDe(s, m)
     return [{ ...base, action: 'skills', etat: importes > 0 ? 'pose' : 'a-poser', importes, detail: 'Les skills se choisissent un par un, par domaine : ils ne sont pas posés d’un seul geste.' }]
   }
-  if (m.voie === 'plugin') return [{ ...base, action: 'plugin', etat: 'pas-ici', detail: 'Cette extension arrive avec l’analyse de ses scripts : elle n’est pas posée par ce bouton.' }]
+  if (m.voie === 'plugin') {
+    const pose = entreesDe(s, m.equipe).some((c) => c.nature === 'extension-installee' && c.nom.endsWith(`@${m.place}`))
+    return [{ ...base, action: 'plugin', etat: pose ? 'pose' : 'pas-ici', detail: 'Cette extension se pose depuis sa fiche, après l’analyse de tous ses fichiers : elle n’est pas posée par ce bouton.' }]
+  }
   if (m.nature === 'serveur-mcp' && (m.voie === 'npm' || m.voie === 'uv')) return [{ ...base, action: 'connexion', etat: 'pas-ici', detail: 'Cette connexion n’est pas encore proposée par ce bouton.' }]
   if (m.voie === 'guide') return [{ ...base, action: 'guide', etat: 'pas-ici', detail: 'À installer par vous : voir le détail de cet élément.' }]
   return [{ ...base, action: 'lien', etat: 'pas-ici', detail: 'Un lien à lire : rien à installer.' }]

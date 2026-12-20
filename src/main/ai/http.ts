@@ -35,9 +35,9 @@ export interface Reponse {
 const MESSAGE_RESEAU = 'Pas de connexion au service. Vérifiez votre connexion internet et l’adresse.'
 
 /** Lit un corps de réponse en s'arrêtant à `tailleMax` : une réponse démesurée est refusée, pas chargée. */
-export async function lireCorps(reponse: globalThis.Response, tailleMax: number): Promise<string> {
+export async function lireOctets(reponse: globalThis.Response, tailleMax: number): Promise<Buffer> {
   const flux = reponse.body
-  if (!flux) return ''
+  if (!flux) return Buffer.alloc(0)
   const lecteur = flux.getReader()
   const morceaux: Uint8Array[] = []
   let total = 0
@@ -51,8 +51,10 @@ export async function lireCorps(reponse: globalThis.Response, tailleMax: number)
     }
     morceaux.push(value)
   }
-  return Buffer.concat(morceaux).toString('utf8')
+  return Buffer.concat(morceaux)
 }
+
+export const lireCorps = async (reponse: globalThis.Response, tailleMax: number): Promise<string> => (await lireOctets(reponse, tailleMax)).toString('utf8')
 
 function combinerSignaux(delaiMs: number, externe?: AbortSignal): { signal: AbortSignal; fin: () => void } {
   const controle = new AbortController()
@@ -115,20 +117,26 @@ export async function ouvrir(adresse: string, init: RequestInit = {}, options: O
   }
 }
 
-/** Une requête dont la réponse entière (bornée en taille) est lue. */
-export async function requeteBornee(adresse: string, init: RequestInit = {}, options: OptionsRequete = {}): Promise<Reponse> {
+/** Une requête dont la réponse entière (bornée en taille) est lue, en octets. */
+export async function requeteOctets(adresse: string, init: RequestInit = {}, options: OptionsRequete = {}): Promise<{ statut: number; octets: Buffer; entetes: Headers }> {
   const { tailleMax = 2_000_000 } = options
   const { reponse, signal, fin } = await ouvrir(adresse, init, options)
   try {
-    let corps: string
+    let octets: Buffer
     try {
-      corps = await lireCorps(reponse, tailleMax)
+      octets = await lireOctets(reponse, tailleMax)
     } catch (e) {
       if (signal.aborted && signal.reason instanceof Error) throw signal.reason
       throw e
     }
-    return { statut: reponse.status, corps, entetes: reponse.headers }
+    return { statut: reponse.status, octets, entetes: reponse.headers }
   } finally {
     fin()
   }
+}
+
+/** Une requête dont la réponse entière (bornée en taille) est lue, en texte. */
+export async function requeteBornee(adresse: string, init: RequestInit = {}, options: OptionsRequete = {}): Promise<Reponse> {
+  const { octets, ...reste } = await requeteOctets(adresse, init, options)
+  return { ...reste, corps: octets.toString('utf8') }
 }

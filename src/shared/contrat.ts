@@ -578,7 +578,7 @@ const Message = z.object({ message: z.string().nullable() })
 export const ChangementVueSchema = z.object({
   id: z.string(),
   le: z.string(),
-  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil', 'connexion-application', 'archive-skill']),
+  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil', 'connexion-application', 'archive-skill', 'place-extensions']),
   nom: z.string(),
   portee: PorteeReglageSchema,
   dossier: z.string().nullable(),
@@ -730,6 +730,37 @@ export const SkillsEquipeVueSchema = z.object({
 })
 export type SkillsEquipeVue = z.infer<typeof SkillsEquipeVueSchema>
 
+const ProblemeExtension = z.object({ chemin: z.string(), raison: z.string() })
+export const ExtensionAnalyseeVueSchema = z.object({
+  nom: z.string(),
+  description: z.string(),
+  version: z.string().nullable(),
+  composants: z.object({ skills: z.number(), agents: z.number(), commandes: z.number() }),
+  fichiers: z.number(),
+  /** Une partie seulement est listée ; le total dit combien il y en a. */
+  ecartes: z.array(ProblemeExtension),
+  ecartesTotal: z.number(),
+  aExaminer: z.array(z.object({ chemin: z.string(), raisons: z.array(z.string()) })),
+  aExaminerTotal: z.number(),
+  lance: z.object({ crochets: z.array(z.string()), serveurs: z.array(z.string()) }),
+  refus: z.string().nullable(),
+  /** Un accord explicite est demandé : points à examiner, ou programmes lancés par l'extension. */
+  confirmation: z.boolean(),
+  /** Posée par l'application pour cette équipe. */
+  pose: z.boolean()
+})
+export type ExtensionAnalyseeVue = z.infer<typeof ExtensionAnalyseeVueSchema>
+export const ExtensionEquipeVueSchema = z.object({
+  membre: z.string(),
+  nom: z.string(),
+  depot: z.string(),
+  commit: z.string(),
+  licence: z.string(),
+  extensions: z.array(ExtensionAnalyseeVueSchema),
+  horsAnalyse: z.array(z.object({ nom: z.string(), raison: z.string() }))
+})
+export type ExtensionEquipeVue = z.infer<typeof ExtensionEquipeVueSchema>
+
 // --- Les canaux ----------------------------------------------------------------------------------
 
 export const CONTRAT = {
@@ -748,7 +779,14 @@ export const CONTRAT = {
   'equipes.liste': { entree: Vide, sortie: z.object({ verifieLe: z.string(), equipes: z.array(EquipeVueSchema) }) },
   'equipes.guide': { entree: z.object({ membre: z.string().max(40) }), sortie: GuideMembreSchema },
   'equipes.skills': { entree: z.object({ membre: z.string().max(40) }), sortie: SkillsEquipeVueSchema },
-  // Les chemins sont ceux de la liste ci-dessus : le service les revérifie dans l'arbre du commit relevé
+  // Lit toute l'extension au commit relevé et l'analyse : rien n'est écrit
+  'equipes.extension': { entree: z.object({ membre: z.string().max(40) }), sortie: ExtensionEquipeVueSchema },
+  // « confirme » : les points signalés et les programmes lancés ont été lus ; « accord » : la mise en garde de l'équipe a été lue ;
+  // « projetId » : les extensions sont posées pour vous seul, dans le dossier de ce projet
+  'equipes.poserExtensions': {
+    entree: z.object({ membre: z.string().max(40), extensions: z.array(z.string().max(100)).min(1).max(20), projetId: Id, accord: z.boolean(), confirme: z.boolean().optional() }),
+    sortie: z.object({ resultats: z.array(z.object({ nom: z.string(), issue: z.enum(['pose', 'echec']), message: z.string().nullable() })) })
+  },
   'equipes.importerSkills': {
     entree: z.object({ membre: z.string().max(40), chemins: z.array(z.string().max(300)).min(1).max(100), confirme: z.boolean().optional() }),
     sortie: z.object({ importes: z.array(SlugSchema), dejaLa: z.number(), refuses: z.array(z.object({ path: z.string(), raison: z.string() })) })

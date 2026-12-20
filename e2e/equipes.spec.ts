@@ -24,8 +24,8 @@ test('les équipes se lisent sans rien installer, en français puis en anglais',
     // Les trois équipes offensives portent l'avertissement d'usage ; les deux autres non
     await expect(page.getByText('À lire avant de vous en servir')).toHaveCount(3)
     await expect(page.getByRole('heading', { level: 3 })).toHaveCount(30)
-    // Rien ne s'installe à l'ouverture : un bouton d'aperçu par équipe, et le choix de skills de Claude-Red et de Claude-OSINT
-    await expect(page.getByRole('main').getByRole('button')).toHaveText(['Installer l’équipe…', 'Voir le guide d’installation…', 'Choisir des skills…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Installer l’équipe…', 'Choisir des skills…', 'Voir le guide d’installation…', 'Installer l’équipe…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Installer l’équipe…', 'Installer l’équipe…'])
+    // Rien ne s'installe à l'ouverture : un bouton d'aperçu par équipe, le choix de skills de Claude-Red et de Claude-OSINT, et l'analyse des extensions
+    await expect(page.getByRole('main').getByRole('button')).toHaveText(['Installer l’équipe…', 'Voir le guide d’installation…', 'Analyser et poser…', 'Choisir des skills…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Installer l’équipe…', 'Choisir des skills…', 'Voir le guide d’installation…', 'Installer l’équipe…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Installer l’équipe…', 'Analyser et poser…', 'Analyser et poser…', 'Analyser et poser…', 'Analyser et poser…', 'Installer l’équipe…'])
     await expect(page.getByText('Choix en attente').first()).toBeVisible()
     await expect(page.getByText('Non relevé').first()).toBeVisible()
 

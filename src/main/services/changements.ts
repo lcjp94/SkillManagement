@@ -24,6 +24,7 @@ export const contexteChangements = (s: Services): ContexteChangements => ({
   poste: s.poste,
   env: s.ctx.env,
   lancer: s.lancer,
+  dossierDonnees: s.ctx.dossierDonnees,
   journal: s.changements,
   maintenant: s.maintenant,
   nouvelId: s.nouvelId
@@ -206,7 +207,7 @@ const raisonLaisse = (c: Changement): string =>
 export async function defaireChangement(s: Services, id: string): Promise<Bilan> {
   const cible = s.changements.get().changements.find((x) => x.id === id)
   // Retirer une extension ou une connexion passe par Claude Code ; remettre un réglage, non
-  const parClaude = cible?.nature === 'connexion' || s.changements.get().changements.some((x) => x.nature === 'extension-installee' && x.nom === cible?.nom)
+  const parClaude = cible?.nature === 'connexion' || cible?.nature === 'place-extensions' || s.changements.get().changements.some((x) => x.nature === 'extension-installee' && x.nom === cible?.nom)
   const claude = parClaude ? await claudeDe(s) : null
   const resultat = await defaire(contexteChangements(s), claude, id)
   s.catalogueExtensions = null

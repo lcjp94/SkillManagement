@@ -2,6 +2,7 @@
 // par le vrai client, la vraie garde d'adresse et les vraies limites de taille et de délai.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { creerZip } from '../../src/main/core/archive-zip'
 import { shaGit } from '../../src/main/core/empreinte'
 
 export interface Requete {
@@ -96,6 +97,8 @@ export interface FixturesGithub {
   tronques?: string[]
   /** Réponse forcée de l'API (ex. 403 pour la limite de requêtes). */
   statutApi?: number
+  /** repo → archive rendue telle quelle à la place de celle fabriquée depuis les fichiers du dépôt (archive abîmée, hostile…). */
+  archives?: Record<string, Buffer>
 }
 
 export interface ServeurGithub {
@@ -116,6 +119,14 @@ export async function demarrerServeurGithub(f: FixturesGithub): Promise<ServeurG
         const depot = f.depots[arbre[1]!]
         if (!depot) return void res.writeHead(404).end('{}')
         return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ tree: Object.keys(depot).map((path) => ({ path, type: 'blob', sha: shaGit(depot[path]!) })), truncated: f.tronques?.includes(arbre[1]!) ?? false }))
+      }
+      const archive = /^\/api\/repos\/([^/]+\/[^/]+)\/zipball\/([0-9a-f]{40})$/.exec(chemin)
+      if (archive) {
+        const depot = f.depots[archive[1]!]
+        if (!depot) return void res.writeHead(404).end('{}')
+        const racine = `${archive[1]!.replace('/', '-')}-${archive[2]!.slice(0, 7)}`
+        const zip = f.archives?.[archive[1]!] ?? creerZip([{ nom: `${racine}/` }, ...Object.entries(depot).map(([nom, contenu]) => ({ nom: `${racine}/${nom}`, contenu }))])
+        return void res.writeHead(200, { 'Content-Type': 'application/zip' }).end(zip)
       }
       const commit = /^\/api\/repos\/([^/]+\/[^/]+)\/commits\/[^/]+$/.exec(chemin)
       if (commit) {
