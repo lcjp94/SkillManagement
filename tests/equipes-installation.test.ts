@@ -1,6 +1,11 @@
 // Équipes, étape E5 : poser et retirer en une fois ce que l'application sait poser. Le critère : « retirer l'équipe »
 // rend l'état d'avant, et rien de ce qui était là avant n'est retiré. Faux installateurs : aucun vrai logiciel n'est posé.
+import { basename } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { fauxClaude } from './helpers/claude'
+import { ecrireFichier, lireFichier } from './helpers/disque'
+import type { Lancer } from '../src/main/fs/processus'
+import { getConnexions } from '../src/shared/schemas/connexions'
 import { fauxInstallateurs, type OptionsInstallateurs as Options } from './helpers/installateurs'
 import { appeler, MARQUE_MESSAGE } from '../src/main/services/registre'
 import type { Canal, Entree } from '../src/shared/contrat'
@@ -11,6 +16,7 @@ import { creerBancServices, type BancServices } from './helpers/services'
 
 let banc: BancServices
 let faux: ReturnType<typeof fauxInstallateurs>
+let claude: ReturnType<typeof fauxClaude>
 let options: Options
 
 const appel = <C extends Canal>(canal: C, entree?: Entree<C>) => appeler(banc.s, canal, entree)
@@ -22,7 +28,11 @@ const installer = (equipe: Entree<'equipes.installer'>['equipe'], accord = false
 beforeEach(async () => {
   options = { node: 'v24.1.0' }
   faux = fauxInstallateurs(() => banc, options)
-  banc = await creerBancServices({ lancer: faux.lancer })
+  claude = fauxClaude(() => banc, {})
+  const lancer: Lancer = (fichier, args, o) => (basename(fichier) === 'claude.exe' ? claude.lancer(fichier, args, o) : faux.lancer(fichier, args, o))
+  delete process.env['VIRUSTOTAL_API_KEY']
+  banc = await creerBancServices({ lancer })
+  await faux.poser('claude.exe')
   await faux.poser('winget.exe')
   banc.s.poste.registre = { powershell: 'powershell.exe', rubrique: 'Environment' }
 })
@@ -52,7 +62,7 @@ describe('l’aperçu', () => {
     expect(att.etapes.find((e) => e.membre === 'burp-ai-agent')).toMatchObject({ action: 'guide' })
     expect(att.etapes.some((e) => e.membre === 'kali-mcp' && e.action === 'a-decider')).toBe(true)
     const rec = await appel('equipes.apercu', { equipe: 'recon' })
-    expect(rec.etapes.find((e) => e.membre === 'virustotal-mcp')).toMatchObject({ action: 'connexion', etat: 'pas-ici' })
+    expect(rec.etapes.find((e) => e.membre === 'virustotal-mcp')).toMatchObject({ action: 'connexion', etat: 'a-poser', cles: [{ nom: 'VIRUSTOTAL_API_KEY', definie: false }] })
     // Un élément écarté n'est pas proposé
     expect(rec.etapes.some((e) => e.membre === 'mcp-for-security')).toBe(false)
   })
@@ -176,6 +186,88 @@ describe('retirer l’équipe', () => {
     expect(bilan.defaits).toBe(1)
     expect(bilan.laisses).toMatchObject([{ nom: 'reco-api', raison: expect.stringMatching(/sélectionné dans/) }])
     expect(banc.s.etat.get().userSkills.map((k) => k.slug).sort()).toEqual(['mien', 'reco-api'])
+  })
+})
+
+const creerProjet = async (): Promise<string> => (await appel('projets.creer', { nom: 'Essai', slugs: [], brouillon: { besoins: [], assistants: ['claude-code'] }, dossiers: { 'claude-code': banc.projet } })).id
+const registre = async (): Promise<Record<string, any>> => JSON.parse(await lireFichier(banc.home, '.claude.json').catch(() => '{}')) // eslint-disable-line @typescript-eslint/no-explicit-any
+
+describe('les connexions d’une équipe', () => {
+  it('Recon : la connexion exige la variable de clé, ne la lit jamais, et ne passe que « ${NOM} » à Claude Code', async () => {
+    await faux.poserNode()
+    await faux.poser('npx.cmd')
+    const projetId = await creerProjet()
+    // Sans projet choisi : rien n'est branché, et rien n'est posé pour une connexion qui ne le sera pas
+    const sans = await installer('recon', true)
+    expect(sans.resultats).toMatchObject([{ nom: 'VirusTotal MCP', issue: 'saute', message: expect.stringMatching(/Choisissez d’abord un projet/) }])
+    expect(faux.faits('winget install')).toEqual([])
+    // Clé non définie : refusé avec la marche à suivre
+    const sansCle = await appel('equipes.installer', { equipe: 'recon', accord: true, projetId })
+    expect(sansCle.resultats).toMatchObject([{ issue: 'echec', message: expect.stringMatching(/La variable VIRUSTOTAL_API_KEY n’est pas définie.*jamais lue/) }])
+    expect(await registre()).toEqual({})
+    // Définie dans les réglages de Windows : la connexion est branchée pour vous seul dans le dossier du projet
+    faux.variables.add('VIRUSTOTAL_API_KEY')
+    expect((await appel('equipes.apercu', { equipe: 'recon', projetId })).etapes.find((x) => x.action === 'connexion')?.cles).toEqual([{ nom: 'VIRUSTOTAL_API_KEY', definie: true }])
+    const r = await appel('equipes.installer', { equipe: 'recon', accord: true, projetId })
+    expect(r.resultats).toEqual([{ nom: 'VirusTotal MCP', issue: 'pose', message: expect.stringMatching(/lira votre clé au prochain lancement/) }])
+    // Pas de démarrage du serveur : la clé n'est pas transmise aux programmes lancés par l'application
+    expect(claude.faits('get')).toHaveLength(0)
+    const serveur = Object.values((await registre())['projects'] as Record<string, any>)[0].mcpServers['virustotal'] // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(serveur).toMatchObject({ type: 'stdio', command: 'npx', args: ['-y', '@burtthecoder/mcp-virustotal@1.0.42'], env: { VIRUSTOTAL_API_KEY: '${VIRUSTOTAL_API_KEY}' } })
+    expect(actifs().map((c) => [c.nature, c.nom, c.equipe, c.portee])).toEqual([['connexion', 'virustotal', 'recon', 'ici']])
+    expect((await appel('equipes.apercu', { equipe: 'recon', projetId })).etapes.find((x) => x.action === 'connexion')).toMatchObject({ etat: 'pose' })
+    // Le journal ne contient ni la configuration ni une valeur de clé
+    expect(await lireFichier(banc.donnees, 'changements.json')).not.toContain('mcp-virustotal')
+
+    expect(await appel('equipes.retirer', { equipe: 'recon' })).toEqual({ defaits: 1, laisses: [] })
+    expect(JSON.stringify(await registre())).not.toContain('virustotal')
+    expect(actifs()).toEqual([])
+  })
+
+  it('Code : uv, le programme Semgrep puis la connexion lancée par uvx à la version exacte ; tout part, uv en dernier', async () => {
+    const projetId = await creerProjet()
+    const r = await appel('equipes.installer', { equipe: 'code', accord: false, projetId })
+    expect(r.resultats.map((x) => [x.nom, x.issue])).toEqual([['uv', 'pose'], ['Semgrep', 'pose'], ['Semgrep MCP', 'pose']])
+    const serveur = Object.values((await registre())['projects'] as Record<string, any>)[0].mcpServers['semgrep-mcp'] // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(serveur).toEqual({ type: 'stdio', command: 'uvx', args: ['--from', 'semgrep==1.190.0', 'semgrep', 'mcp'] })
+    expect(actifs().map((c) => [c.nature, c.nom])).toEqual([['outil', 'uv'], ['outil', 'semgrep'], ['connexion', 'semgrep-mcp']])
+    expect(claude.faits('get')).toHaveLength(1)
+
+    expect(await appel('equipes.retirer', { equipe: 'code' })).toEqual({ defaits: 3, laisses: [] })
+    expect(JSON.stringify(await registre())).not.toContain('semgrep')
+    expect(faux.winget.size).toBe(0)
+    expect(faux.uv.size).toBe(0)
+    expect(actifs()).toEqual([])
+  })
+
+  it('une connexion déjà branchée n’est ni doublée ni retirée', async () => {
+    await faux.poser('uv.exe')
+    await faux.poser('uvx.exe')
+    const projetId = await creerProjet()
+    await ecrireFichier(banc.home, '.claude.json', JSON.stringify({ projects: { [banc.projet.replaceAll('\\', '/')]: { mcpServers: { 'semgrep-mcp': { type: 'stdio', command: 'mon-semgrep', args: [] } } } } }))
+    const v = await appel('equipes.apercu', { equipe: 'code', projetId })
+    expect(v.etapes.find((x) => x.action === 'connexion')).toMatchObject({ etat: 'deja-la' })
+    await appel('equipes.installer', { equipe: 'code', accord: false, projetId })
+    expect(claude.faits('add-json')).toHaveLength(0)
+    await appel('equipes.retirer', { equipe: 'code' })
+    expect(JSON.stringify(await registre())).toContain('mon-semgrep')
+  })
+
+  it('les fiches d’équipe ne sont pas dans la liste générale des connexions', async () => {
+    const noms = (await appel('connexions.proposees', { dossier: 'aucun' })).entrees.map((x) => x.id)
+    expect(noms).toContain('notion')
+    expect(noms).not.toContain('virustotal')
+    expect(noms).not.toContain('semgrep-mcp')
+  })
+
+  it('chaque connexion d’un membre existe, à la même version, pour la même équipe et avec les mêmes clés', () => {
+    for (const m of getEquipes().membres.filter((x) => x.connexion !== undefined)) {
+      const fiche = getConnexions().entrees.find((f) => f.id === m.connexion)
+      expect(fiche, m.id).toBeDefined()
+      expect(fiche!.equipe, m.id).toBe(m.equipe)
+      expect(fiche!.type !== 'en-ligne' && `${fiche!.paquet} ${fiche!.version}`, m.id).toBe(`${m.paquet} ${m.version}`)
+      expect(fiche!.cles, m.id).toEqual(m.cles)
+    }
   })
 })
 

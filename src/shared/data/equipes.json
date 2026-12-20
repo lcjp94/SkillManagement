@@ -240,7 +240,8 @@
       "prerequis": [
         "Node.js 20"
       ],
-      "remarque": "Programme publié sur npm (version 1.0.42). Le dépôt a changé de propriétaire, le publieur du paquet est resté le même. Une clé VirusTotal est obligatoire."
+      "remarque": "Programme publié sur npm (version 1.0.42). Le dépôt a changé de propriétaire, le publieur du paquet est resté le même. Une clé VirusTotal est obligatoire.",
+      "connexion": "virustotal"
     },
     {
       "id": "ida-pro-mcp",
@@ -459,7 +460,8 @@
       "prerequis": [
         "uv"
       ],
-      "remarque": "Le dépôt dédié est archivé : le serveur fait désormais partie du programme semgrep (version 1.190.0, licence LGPL-2.1)."
+      "remarque": "Le dépôt dédié est archivé : le serveur fait désormais partie du programme semgrep (version 1.190.0, licence LGPL-2.1).",
+      "connexion": "semgrep-mcp"
     },
     {
       "id": "skillspector",

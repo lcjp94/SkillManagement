@@ -1,5 +1,5 @@
 {
-  "verifieLe": "2026-12-14",
+  "verifieLe": "2026-12-20",
   "entrees": [
     {
       "id": "microsoft-learn",
@@ -105,6 +105,41 @@
       "compte": false,
       "remarque": "Demande Node.js 20 ou plus récent. Le programme est téléchargé depuis internet au premier lancement.",
       "documentation": "https://github.com/microsoft/playwright-mcp"
+    },
+    {
+      "id": "virustotal",
+      "nom": "VirusTotal",
+      "editeur": "VirusTotal (paquet de Burt Macklin)",
+      "description": "Faire analyser des fichiers, des adresses et des empreintes par VirusTotal.",
+      "type": "programme",
+      "paquet": "@burtthecoder/mcp-virustotal",
+      "version": "1.0.42",
+      "nodeMinimum": "20.0.0",
+      "compte": false,
+      "cles": [
+        "VIRUSTOTAL_API_KEY"
+      ],
+      "equipe": "recon",
+      "remarque": "Demande votre clé VirusTotal, à définir sur votre ordinateur : elle n’est jamais saisie ici.",
+      "documentation": "https://github.com/w0h1v/mcp-virustotal#readme"
+    },
+    {
+      "id": "semgrep-mcp",
+      "nom": "Semgrep",
+      "editeur": "Semgrep",
+      "description": "Laisser l’assistant chercher des failles de sécurité dans votre code avec Semgrep.",
+      "type": "programme-python",
+      "paquet": "semgrep",
+      "version": "1.190.0",
+      "commande": "semgrep",
+      "args": [
+        "mcp"
+      ],
+      "compte": false,
+      "cles": [],
+      "equipe": "code",
+      "remarque": "Lancé par uv à la version exacte : rien n’est posé de permanent, retirer la connexion suffit.",
+      "documentation": "https://semgrep.dev/docs/mcp"
     }
   ]
 }

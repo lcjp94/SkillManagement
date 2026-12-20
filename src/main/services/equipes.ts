@@ -28,8 +28,8 @@ async function relever(s: Services, membres: MembreEquipe[]): Promise<(m: Membre
   }
 }
 
-/** Les outils posés pour cette équipe et encore en place d'après le journal. */
-export const entreesDe = (s: Services, equipe: string): Changement[] => s.changements.get().changements.filter((c) => actif(c) && c.nature === 'outil' && c.equipe === equipe)
+/** Les outils et connexions posés pour cette équipe et encore en place d'après le journal. */
+export const entreesDe = (s: Services, equipe: string): Changement[] => s.changements.get().changements.filter((c) => actif(c) && (c.nature === 'outil' || c.nature === 'connexion') && c.equipe === equipe)
 
 /** Les skills de la collection de ce membre que l'équipe a fait importer dans la bibliothèque. */
 export const importesDe = (s: Services, m: MembreEquipe): number => s.etat.get().userSkills.filter((k) => k.equipe === m.equipe && k.sourceRepo === depotDe(m)).length

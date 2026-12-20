@@ -84,6 +84,17 @@ test('« Installer l’équipe » montre un aperçu, exige la mise en garde des 
     await fenetre.getByRole('button', { name: 'Annuler' }).click()
     await expect(fenetre).toBeHidden()
 
+    // Équipe de reconnaissance : la connexion demande un projet, et la clé se lit dans une variable (présence seulement)
+    await page.getByRole('button', { name: 'Installer l’équipe Recon Team' }).click()
+    await expect(fenetre.getByRole('heading', { name: 'Installer Recon Team' })).toBeVisible()
+    await expect(fenetre.getByLabel('Projet qui reçoit les connexions')).toBeVisible()
+    await expect(fenetre.getByText('VIRUSTOTAL_API_KEY')).toBeVisible()
+    await expect(fenetre.getByText(/^(Définie|À définir)$/)).toBeVisible()
+    await verifierEcran(page, 'Équipes – aperçu Recon')
+    await auditerAccessibilite(page, 'Équipes – aperçu Recon')
+    await fenetre.getByRole('button', { name: 'Annuler' }).click()
+    await expect(fenetre).toBeHidden()
+
     // Équipe de protection : pas de mise en garde, les programmes sont listés avec leur version
     await page.getByRole('button', { name: 'Installer l’équipe Guard Team' }).click()
     await expect(fenetre.getByRole('heading', { name: 'Installer Guard Team' })).toBeVisible()

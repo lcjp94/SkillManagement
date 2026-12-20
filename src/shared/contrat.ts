@@ -676,6 +676,8 @@ const EtapeEquipeSchema = z.object({
   detail: z.string().nullable(),
   /** Ce qu'il faut poser avant lui (uv, Node.js). */
   manque: z.string().nullable(),
+  /** Clés que le serveur lit : seule leur présence est connue, jamais leur valeur. */
+  cles: z.array(z.object({ nom: z.string(), definie: z.boolean() })),
   importes: z.number()
 })
 export const ApercuEquipeSchema = z.object({
@@ -733,10 +735,11 @@ export const CONTRAT = {
     entree: z.object({ membre: z.string().max(40), chemins: z.array(z.string().max(300)).min(1).max(100), confirme: z.boolean().optional() }),
     sortie: z.object({ importes: z.array(SlugSchema), dejaLa: z.number(), refuses: z.array(z.object({ path: z.string(), raison: z.string() })) })
   },
-  'equipes.apercu': { entree: z.object({ equipe: z.enum(EQUIPES) }), sortie: ApercuEquipeSchema },
+  // « projetId » : le projet dont le dossier reçoit les connexions (pour vous seul, jamais « partout »)
+  'equipes.apercu': { entree: z.object({ equipe: z.enum(EQUIPES), projetId: Id.optional() }), sortie: ApercuEquipeSchema },
   // « accord » : la mise en garde de l'équipe a été lue (exigé seulement pour celles qui en ont une)
   'equipes.installer': {
-    entree: z.object({ equipe: z.enum(EQUIPES), accord: z.boolean() }),
+    entree: z.object({ equipe: z.enum(EQUIPES), accord: z.boolean(), projetId: Id.optional() }),
     sortie: z.object({ resultats: z.array(z.object({ nom: z.string(), issue: z.enum(['pose', 'deja-la', 'echec', 'saute']), message: z.string().nullable() })) })
   },
   'equipes.retirer': { entree: z.object({ equipe: z.enum(EQUIPES) }), sortie: BilanSchema },

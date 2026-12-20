@@ -29,6 +29,8 @@ const MembreSchema = z
     commande: z.string().regex(/^[a-z][a-z0-9-]*$/).optional(),
     /** Variables de clé attendues : l'application ne les saisit ni ne les lit jamais. */
     cles: z.array(z.string().regex(/^[A-Z][A-Z0-9_]*$/)).default([]),
+    /** Fiche de `connexions.json` qui branche ce serveur à Claude Code (« semgrep mcp », par exemple). */
+    connexion: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,49}$/).optional(),
     prerequis: z.array(z.string().min(1)).default([]),
     analyse: Analyse.optional(),
     /** Fichiers qui accompagnent les skills (scripts, références) : l'analyse ne les couvre pas. */

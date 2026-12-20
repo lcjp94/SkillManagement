@@ -16,12 +16,16 @@ function EtatEtape({ e }: { e: Etape }) {
   return <Pastille>{e.action === 'a-decider' ? t('Choix en attente') : t('Pas posé par ce bouton')}</Pastille>
 }
 
-function Apercu({ v, accord, onAccord }: { v: ApercuEquipe; accord: boolean; onAccord: (b: boolean) => void }) {
+function Apercu({ v, accord, onAccord, projetId, onProjet }: { v: ApercuEquipe; accord: boolean; onAccord: (b: boolean) => void; projetId: string; onProjet: (id: string) => void }) {
+  const projets = useDonnees('projets.liste', {})
+  // Seul un projet qui a un dossier pour Claude Code peut recevoir une connexion
+  const choix = (projets.donnees ?? []).filter((p) => p.projet.dossiers['claude-code'] !== undefined)
+  const avecConnexion = v.etapes.some((e) => e.action === 'connexion' && e.etat !== 'pas-ici')
   return (
     <div className="flex flex-col gap-4">
       <p>
         {v.aPoser > 0
-          ? t('Seuls les programmes se posent en un geste. Chacun est posé à une version précise, noté dans le journal des changements, et vous pourrez retirer toute l’équipe d’un clic.')
+          ? t('Seuls les programmes et les connexions à des services se posent en un geste. Chacun est posé à une version précise, noté dans le journal des changements, et vous pourrez retirer toute l’équipe d’un clic.')
           : t('Rien ne peut être posé en un geste pour cette équipe : ce qui peut l’être est déjà là, ou se choisit ou s’installe autrement.')}
       </p>
       {v.avant.length > 0 && v.aPoser > 0 && (
@@ -37,17 +41,45 @@ function Apercu({ v, accord, onAccord }: { v: ApercuEquipe; accord: boolean; onA
         </Alerte>
       )}
       {/* Focalisable : la fenêtre défile, et un défilement doit pouvoir se faire au clavier */}
+      {avecConnexion && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="projet-connexions" className="font-semibold">
+            {t('Projet qui reçoit les connexions')}
+          </label>
+          <select id="projet-connexions" className="champ" value={projetId} onChange={(e) => onProjet(e.target.value)}>
+            <option value="">{t('Aucun : les connexions ne seront pas posées')}</option>
+            {choix.map((p) => (
+              <option key={p.projet.id} value={p.projet.id}>
+                {p.projet.nom}
+              </option>
+            ))}
+          </select>
+          <p className="text-sm text-doux">{t('Une connexion est ajoutée pour vous seul, dans le dossier de ce projet : jamais pour tous vos projets.')}</p>
+        </div>
+      )}
       <ul className="flex flex-col gap-2" tabIndex={0} aria-label={t('Éléments de l’équipe')}>
         {v.etapes.map((e) => (
-          <li key={e.membre} className="flex flex-col gap-1 rounded-xl border border-separateur px-3 py-2">
+          <li key={`${e.membre}-${e.action}`} className="flex flex-col gap-1 rounded-xl border border-separateur px-3 py-2">
             <span className="flex flex-wrap items-center gap-2">
               <Donnee>{e.nom}</Donnee>
               <EtatEtape e={e} />
             </span>
             {e.detail !== null && (
               <span className="text-sm text-doux">
-                {e.action === 'outil' ? <Donnee>{e.detail}</Donnee> : e.detail}
+                {e.action === 'outil' || e.action === 'connexion' ? <Donnee>{e.detail}</Donnee> : e.detail}
               </span>
+            )}
+            {e.cles.map((c) => (
+              <span key={c.nom} className="flex flex-wrap items-center gap-2 text-sm">
+                {t('Clé lue dans la variable')} <Donnee>{c.nom}</Donnee>
+                <Pastille ton={c.definie ? 'ok' : 'attention'}>{c.definie ? t('Définie') : t('À définir')}</Pastille>
+              </span>
+            ))}
+            {e.cles.some((c) => !c.definie) && (
+              <details className="text-sm">
+                <summary>{t('Comment définir une clé')}</summary>
+                <p className="mt-1">{t('Dans Windows, cherchez « variables d’environnement », ouvrez « Modifier les variables d’environnement pour votre compte », ajoutez une variable à ce nom avec votre clé comme valeur, puis relancez cette application. La clé n’est jamais saisie ni lue ici : seule sa présence est vérifiée.')}</p>
+              </details>
             )}
             {e.manque !== null && (
               <span className="text-sm text-doux">
@@ -97,20 +129,22 @@ export function InstallerEquipe({ equipe, nom, onChange }: { equipe: ApercuEquip
   const [occupe, setOccupe] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   const [bilan, setBilan] = useState<Pose | null>(null)
-  const r = useDonnees('equipes.apercu', { equipe }, ouvert && bilan === null)
+  const [projetId, setProjetId] = useState('')
+  const r = useDonnees('equipes.apercu', { equipe, ...(projetId !== '' ? { projetId } : {}) }, ouvert && bilan === null)
   const { toast } = useNotifs()
   const fermer = () => {
     if (occupe) return
     setOuvert(false)
     setBilan(null)
     setAccord(false)
+    setProjetId('')
     setErreur(null)
   }
   const installer = async () => {
     setOccupe(true)
     setErreur(null)
     try {
-      setBilan(await appeler('equipes.installer', { equipe, accord }))
+      setBilan(await appeler('equipes.installer', { equipe, accord, ...(projetId !== '' ? { projetId } : {}) }))
       toast(t('Équipe installée.'))
     } catch (e) {
       setErreur(messageErreur(e))
@@ -153,7 +187,7 @@ export function InstallerEquipe({ equipe, nom, onChange }: { equipe: ApercuEquip
           <div className="flex flex-col gap-3">
             {r.erreur && <Alerte ton="erreur">{r.erreur}</Alerte>}
             {!v && !r.erreur && <Chargement texte={t('Lecture de ce qui est déjà sur votre ordinateur…')} />}
-            {v && <Apercu v={v} accord={accord} onAccord={setAccord} />}
+            {v && <Apercu v={v} accord={accord} onAccord={setAccord} projetId={projetId} onProjet={setProjetId} />}
             {erreur && <Alerte ton="erreur" annonce>{erreur}</Alerte>}
           </div>
         )}

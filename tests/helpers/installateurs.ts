@@ -26,6 +26,8 @@ export function fauxInstallateurs(banc: () => BancServices, options: OptionsInst
   const npm = new Map<string, string>()
   /** Paquets Python posés par uv : nom → version. */
   const uv = new Map<string, string>()
+  /** Variables d'environnement « inscrites » dans les réglages de Windows : seule leur présence se lit. */
+  const variables = new Set<string>()
   const appels: string[] = []
   const inscrit = { personnel: ['C:\\Deja'] }
   const dossierDe = (id: string): string => join(banc().home, 'paquets', id)
@@ -39,6 +41,7 @@ export function fauxInstallateurs(banc: () => BancServices, options: OptionsInst
     const programme = basename(fichier)
     if (programme === 'powershell.exe') {
       if (options.pathIllisible) return { code: 1, stdout: '' }
+      if (o.env?.['SM_VARIABLE_NOM']) return { code: 0, stdout: variables.has(o.env['SM_VARIABLE_NOM']) ? '1' : '0' }
       const retirer = o.env!['SM_PATH_RETIRER']
       if (args.at(-1)!.includes('SetValue')) inscrit.personnel = inscrit.personnel.filter((d) => !(JSON.parse(retirer!) as string[]).includes(d))
       return { code: 0, stdout: JSON.stringify({ machine: '', personnel: inscrit.personnel.join(';') }) }
@@ -56,6 +59,7 @@ export function fauxInstallateurs(banc: () => BancServices, options: OptionsInst
         winget.set(id, '1.8.2')
         if (id === 'OpenJS.NodeJS.LTS') await poserNode()
         else await poser(`${COMMANDES[id]}.exe`)
+        if (id === 'astral-sh.uv') await poser('uvx.exe')
         if (options.ajouteAuPath) {
           await ecrireFichier(banc().home, `paquets/${id}/programme`, '')
           inscrit.personnel.push(dossierDe(id))
@@ -64,6 +68,7 @@ export function fauxInstallateurs(banc: () => BancServices, options: OptionsInst
       }
       winget.delete(id)
       await unlink(bin(`${COMMANDES[id]}.exe`))
+      if (id === 'astral-sh.uv') await unlink(bin('uvx.exe'))
       await rm(dossierDe(id), { recursive: true, force: true })
       return { code: 0, stdout: '' }
     }
@@ -113,5 +118,5 @@ export function fauxInstallateurs(banc: () => BancServices, options: OptionsInst
     return { code: 0, stdout: '1.0.0' }
   }
   const faits = (debut: string): string[] => appels.filter((a) => a.startsWith(debut))
-  return { lancer, winget, npm, uv, appels, faits, poser, poserNode, inscrit, dossierDe }
+  return { lancer, winget, npm, uv, variables, appels, faits, poser, poserNode, inscrit, dossierDe }
 }

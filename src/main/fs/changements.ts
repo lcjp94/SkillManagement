@@ -204,6 +204,7 @@ export interface DemandeConnexion {
   portee: PorteeReglage
   dossier: string | null
   projetId?: string
+  equipe?: Changement['equipe']
 }
 
 export function installerConnexion(c: ContexteChangements, claude: string, d: DemandeConnexion): Promise<Changement> {
@@ -232,6 +233,7 @@ export function installerConnexion(c: ContexteChangements, claude: string, d: De
       forme: formeDe(texte),
       cle: d.portee === 'ici' ? racine : undefined,
       projetId: d.projetId,
+      equipe: d.equipe,
       dependances: []
     }
     await noter(c, entree)

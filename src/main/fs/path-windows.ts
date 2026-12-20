@@ -30,6 +30,11 @@ $k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($env:SM_PATH_RUBRIQUE,$tru
 $garde=@((${BRUT}).Split([char]';')|Where-Object{$retirer -cnotcontains $_})
 $k.SetValue('Path',($garde -join ';'),$k.GetValueKind('Path'))`
 
+// Seule la présence sort : 1 ou 0 (une variable vide compte pour absente). La valeur n'est jamais transmise
+const VARIABLE_PRESENTE = `${DEBUT}
+$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($env:SM_PATH_RUBRIQUE)
+if($k -and $k.GetValue($env:SM_VARIABLE_NOM)){'1'}else{'0'}`
+
 const executer = (r: Registre, lancer: Lancer, script: string, env: NodeJS.ProcessEnv = {}) =>
   lancer(r.powershell, ['-NoProfile', '-NonInteractive', '-Command', script], { timeoutMs: 20_000, env: { ...process.env, SM_PATH_RUBRIQUE: r.rubrique, ...env } })
 
@@ -62,4 +67,15 @@ export async function retirerDossiersDisparus(r: Registre, lancer: Lancer, candi
   if (morts.length === 0) return []
   const resultat = await executer(r, lancer, RETIRER, { SM_PATH_RETIRER: JSON.stringify(morts) }).catch(() => null)
   return resultat?.code === 0 ? morts : []
+}
+
+/** La variable est-elle définie pour la personne (réglages de Windows) ? Seule sa présence est connue, jamais sa valeur. Null : lecture impossible. */
+export async function variableInscrite(r: Registre, lancer: Lancer, nom: string): Promise<boolean | null> {
+  if (!/^[A-Z][A-Z0-9_]{1,63}$/.test(nom)) return null
+  try {
+    const { code, stdout } = await executer(r, lancer, VARIABLE_PRESENTE, { SM_VARIABLE_NOM: nom })
+    return code === 0 ? stdout.trim() === '1' : null
+  } catch {
+    return null
+  }
 }
