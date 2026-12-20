@@ -201,7 +201,7 @@ export class Sources {
     if (r.statut === 404) throw new ReseauError('Dépôt ou version introuvable. Vérifiez le nom, ou le dépôt est privé.', 404)
     if (r.statut !== 200) throw new ReseauError('GitHub a répondu de façon inattendue. Réessayez plus tard.', r.statut)
     try {
-      return lireZip(r.octets, LIMITES_ARCHIVE)
+      return await lireZip(r.octets, LIMITES_ARCHIVE)
     } catch (e) {
       throw e instanceof ZipError ? new ReseauError(e.message) : e
     }

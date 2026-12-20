@@ -1808,16 +1808,12 @@
  "C’est pris en compte à la prochaine session de Claude Code. Vous pouvez tout retirer depuis « Retirer l’équipe » ou depuis le journal des changements.": "This takes effect at the next Claude Code session. You can remove everything from “Remove the team” or from the change log.",
  "Analyser et poser les extensions de {0}": "Analyse and install the extensions of {0}",
  "Analyser et poser…": "Analyse and install…",
- "Archive illisible : fin de répertoire introuvable.": "Unreadable archive: end of directory not found.",
- "Archive trop grande : le format ZIP64 n’est pas pris en charge.": "Archive too large: the ZIP64 format is not supported.",
  "Archive refusée : trop de fichiers.": "Archive refused: too many files.",
  "Archive illisible : répertoire central abîmé.": "Unreadable archive: damaged central directory.",
  "Archive chiffrée : refusée.": "Encrypted archive: refused.",
  "Archive refusée : son contenu serait trop volumineux.": "Archive refused: its content would be too large.",
  "Archive refusée : un chemin sort de son dossier.": "Archive refused: a path leaves its folder.",
  "Archive inattendue : elle devrait avoir un seul dossier racine.": "Unexpected archive: it should have a single root folder.",
- "Archive illisible : en-tête de fichier abîmé.": "Unreadable archive: damaged file header.",
- "Archive illisible : fichier tronqué.": "Unreadable archive: truncated file.",
  "Archive illisible : un fichier ne se décompresse pas à la taille annoncée.": "Unreadable archive: a file does not decompress to its announced size.",
  "Archive refusée : méthode de compression inconnue.": "Archive refused: unknown compression method.",
  "Archive illisible : un fichier ne correspond pas à sa somme de contrôle.": "Unreadable archive: a file does not match its checksum.",
@@ -1862,5 +1858,6 @@
  "Cette extension se pose depuis sa fiche, après l’analyse de tous ses fichiers : elle n’est pas posée par ce bouton.": "This extension is installed from its page, after all its files are analysed: this button does not install it.",
  "Dépôt ou version introuvable. Vérifiez le nom, ou le dépôt est privé.": "Repository or version not found. Check the name, or the repository is private.",
  "Extensions de": "Extensions of",
- "« Installer l’équipe » montre d’abord tout ce qui serait posé et ne pose que les programmes et les connexions à des services, après votre accord. Les skills s’ajoutent un par un à la bibliothèque, après analyse. Les logiciels tiers (IDA, Ghidra, Burp…) ont un guide pas à pas : l’application relève ce qui est déjà là et ne pose rien. Les extensions se posent depuis leur fiche, après l’analyse de tous leurs fichiers.": "“Install the team” first shows everything that would be installed and only installs programs and connections to services, after your agreement. Skills are added one by one to the library, after analysis. Third-party software (IDA, Ghidra, Burp…) has a step-by-step guide: the application checks what is already there and installs nothing. Extensions are installed from their own page, after all their files have been analysed."
+ "« Installer l’équipe » montre d’abord tout ce qui serait posé et ne pose que les programmes et les connexions à des services, après votre accord. Les skills s’ajoutent un par un à la bibliothèque, après analyse. Les logiciels tiers (IDA, Ghidra, Burp…) ont un guide pas à pas : l’application relève ce qui est déjà là et ne pose rien. Les extensions se posent depuis leur fiche, après l’analyse de tous leurs fichiers.": "“Install the team” first shows everything that would be installed and only installs programs and connections to services, after your agreement. Skills are added one by one to the library, after analysis. Third-party software (IDA, Ghidra, Burp…) has a step-by-step guide: the application checks what is already there and installs nothing. Extensions are installed from their own page, after all their files have been analysed.",
+ "Archive illisible : ce n’est pas une archive ZIP valide.": "Unreadable archive: this is not a valid ZIP archive."
 }

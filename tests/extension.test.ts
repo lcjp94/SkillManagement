@@ -13,29 +13,29 @@ const DEPOT = 'moi/extensions'
 describe('lireZip', () => {
   const archive = (...entrees: { nom: string; contenu?: string }[]) => creerZip([{ nom: 'moi-extensions-abc1234/' }, ...entrees.map((e) => ({ ...e, nom: `moi-extensions-abc1234/${e.nom}` }))])
 
-  it('rend les fichiers sans le dossier racine, et laisse de côté les dossiers', () => {
-    const f = lireZip(archive({ nom: 'a.md', contenu: 'Bonjour' }, { nom: 'sous/b.txt', contenu: 'Là' }), LIMITES)
+  it('rend les fichiers sans le dossier racine, et laisse de côté les dossiers', async () => {
+    const f = await lireZip(archive({ nom: 'a.md', contenu: 'Bonjour' }, { nom: 'sous/b.txt', contenu: 'Là' }), LIMITES)
     expect(f.map((x) => [x.nom, x.octets?.toString('utf8'), x.lien])).toEqual([
       ['a.md', 'Bonjour', false],
       ['sous/b.txt', 'Là', false]
     ])
   })
 
-  it('retrouve la fin du répertoire malgré le commentaire que GitHub y met', () => {
+  it('retrouve la fin du répertoire malgré le commentaire que GitHub y met', async () => {
     const base = archive({ nom: 'a.md', contenu: 'x' })
     const commentaire = Buffer.from('0123456789abcdef0123456789abcdef01234567')
     const fin = base.length - 22
     const avecCommentaire = Buffer.concat([base.subarray(0, base.length - 2), Buffer.from([commentaire.length, 0]), commentaire])
     expect(avecCommentaire.readUInt32LE(fin)).toBe(0x06054b50)
-    expect(lireZip(avecCommentaire, LIMITES).map((x) => x.nom)).toEqual(['a.md'])
+    expect((await lireZip(avecCommentaire, LIMITES)).map((x) => x.nom)).toEqual(['a.md'])
   })
 
-  it('ne lit pas un fichier plus grand que la limite, mais le signale', () => {
-    const f = lireZip(archive({ nom: 'gros.txt', contenu: 'x'.repeat(5000) }), { ...LIMITES, fichierOctets: 100 })
+  it('ne lit pas un fichier plus grand que la limite, mais le signale', async () => {
+    const f = await lireZip(archive({ nom: 'gros.txt', contenu: 'x'.repeat(5000) }), { ...LIMITES, fichierOctets: 100 })
     expect(f).toEqual([{ nom: 'gros.txt', octets: null, taille: 5000, lien: false }])
   })
 
-  it('refuse un chemin qui sort de son dossier, absolu ou avec un antislash', () => {
+  it('refuse un chemin qui sort de son dossier, absolu ou avec un antislash', async () => {
     // creerZip refuse déjà d'écrire ces noms : l'archive hostile est fabriquée en remplaçant des octets de même longueur
     for (const [modele, nom] of [
       ['racine/xxxxxxxxxxx.txt', 'racine/../dehors.txt'],
@@ -46,53 +46,53 @@ describe('lireZip', () => {
     ] as const) {
       const z = creerZip([{ nom: modele, contenu: '1' }])
       const faux = Buffer.from(z.toString('latin1').replaceAll(modele, nom.padEnd(modele.length, 'z').slice(0, modele.length)), 'latin1')
-      expect(() => lireZip(faux, LIMITES), nom).toThrow(/sort de son dossier/)
+      await expect(lireZip(faux, LIMITES), nom).rejects.toThrow(/sort de son dossier/)
     }
   })
 
-  it('refuse une archive à plusieurs racines, trop de fichiers, ou trop volumineuse', () => {
-    expect(() => lireZip(creerZip([{ nom: 'a/x.txt', contenu: '1' }, { nom: 'b/y.txt', contenu: '2' }]), LIMITES)).toThrow(/un seul dossier racine/)
-    expect(() => lireZip(archive({ nom: 'a', contenu: '1' }, { nom: 'b', contenu: '2' }), { ...LIMITES, entrees: 2 })).toThrow(/trop de fichiers/)
-    expect(() => lireZip(archive({ nom: 'a', contenu: 'x'.repeat(2000) }), { ...LIMITES, totalOctets: 1000 })).toThrow(/trop volumineux/)
+  it('refuse une archive à plusieurs racines, trop de fichiers, ou trop volumineuse', async () => {
+    await expect(lireZip(creerZip([{ nom: 'a/x.txt', contenu: '1' }, { nom: 'b/y.txt', contenu: '2' }]), LIMITES)).rejects.toThrow(/un seul dossier racine/)
+    await expect(lireZip(archive({ nom: 'a', contenu: '1' }, { nom: 'b', contenu: '2' }), { ...LIMITES, entrees: 2 })).rejects.toThrow(/trop de fichiers/)
+    await expect(lireZip(archive({ nom: 'a', contenu: 'x'.repeat(2000) }), { ...LIMITES, totalOctets: 1000 })).rejects.toThrow(/trop volumineux/)
   })
 
-  it('refuse une taille annoncée fausse (bombe) et une somme de contrôle fausse', () => {
+  it('refuse une taille annoncée fausse (bombe) et une somme de contrôle fausse', async () => {
     const zip = archive({ nom: 'a.txt', contenu: 'x'.repeat(1000) })
     // Le répertoire central annonce 10 octets au lieu de 1000
     const central = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]))
     const faux = Buffer.from(zip)
     faux.writeUInt32LE(10, central + 24)
-    expect(() => lireZip(faux, LIMITES)).toThrow(/taille annoncée|somme de contrôle/)
+    await expect(lireZip(faux, LIMITES)).rejects.toThrow(/taille annoncée|somme de contrôle/)
     const abime = Buffer.from(zip)
     abime.writeUInt32LE(0xdeadbeef, central + 16)
-    expect(() => lireZip(abime, LIMITES)).toThrow(/somme de contrôle/)
+    await expect(lireZip(abime, LIMITES)).rejects.toThrow(/somme de contrôle/)
   })
 
-  it('refuse ce qui n’est pas une archive, une archive chiffrée ou une méthode inconnue', () => {
-    expect(() => lireZip(Buffer.from('pas une archive'), LIMITES)).toThrow(/illisible/)
+  it('refuse ce qui n’est pas une archive, une archive chiffrée ou une méthode inconnue', async () => {
+    await expect(lireZip(Buffer.from('pas une archive'), LIMITES)).rejects.toThrow(/illisible/)
     const zip = archive({ nom: 'a.txt', contenu: 'x' })
     const central = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]))
     const chiffre = Buffer.from(zip)
     chiffre.writeUInt16LE(1, central + 8)
-    expect(() => lireZip(chiffre, LIMITES)).toThrow(/chiffrée/)
+    await expect(lireZip(chiffre, LIMITES)).rejects.toThrow(/chiffrée/)
     const inconnue = Buffer.from(zip)
     inconnue.writeUInt16LE(99, central + 10)
-    expect(() => lireZip(inconnue, LIMITES)).toThrow(/méthode/)
+    await expect(lireZip(inconnue, LIMITES)).rejects.toThrow(/méthode/)
   })
 
-  it('reconnaît un lien symbolique (attributs Unix) sans le suivre', () => {
+  it('reconnaît un lien symbolique (attributs Unix) sans le suivre', async () => {
     const zip = archive({ nom: 'lien', contenu: '../../etc/passwd' })
     const central = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]))
     const lie = Buffer.from(zip)
     lie.writeUInt16LE(0x031e, central + 4) // créé sous Unix
     lie.writeUInt32LE(0xa1ff0000, central + 38)
-    expect(lireZip(lie, LIMITES)[0]).toMatchObject({ nom: 'lien', lien: true })
+    expect((await lireZip(lie, LIMITES))[0]).toMatchObject({ nom: 'lien', lien: true })
   })
 
-  it('décompresse une entrée en deflate faite par un autre outil', () => {
+  it('décompresse une entrée en deflate faite par un autre outil', async () => {
     const contenu = Buffer.from('hello hello hello hello')
     expect(deflateRawSync(contenu).length).toBeLessThan(contenu.length)
-    expect(lireZip(archive({ nom: 'a.txt', contenu: contenu.toString() }), LIMITES)[0]!.octets).toEqual(contenu)
+    expect((await lireZip(archive({ nom: 'a.txt', contenu: contenu.toString() }), LIMITES))[0]!.octets).toEqual(contenu)
   })
 })
 

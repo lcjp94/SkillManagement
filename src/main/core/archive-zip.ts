@@ -1,7 +1,7 @@
-// Un fichier ZIP, écrit et lu à la main : aucune bibliothèque de l'application n'en traite, et le besoin est étroit
-// (écrire quelques fichiers de texte ; lire l'archive d'un commit GitHub, en refusant tout ce qui sort de l'ordinaire).
-// Le format suit la spécification PKWARE : en-têtes locaux, répertoire central, fin de répertoire. Aucun accès disque ici.
-import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib'
+// Un fichier ZIP : écrit à la main (quelques fichiers de texte, aucune bibliothèque de l'application n'écrit de ZIP), lu avec yauzl.
+// L'écriture suit la spécification PKWARE : en-têtes locaux, répertoire central, fin de répertoire. Aucun accès disque ici.
+import { crc32, deflateRawSync } from 'node:zlib'
+import yauzl from 'yauzl'
 
 export interface EntreeZip {
   /** Chemin dans l'archive, avec des « / » ; un nom qui finit par « / » est un dossier. */
@@ -76,91 +76,75 @@ export interface LimitesZip {
   fichierOctets: number
 }
 
-const SIG_FIN = 0x06054b50
-const SIG_CENTRAL = 0x02014b50
-const SIG_LOCAL = 0x04034b50
-
 /**
- * Les fichiers d'une archive ZIP de GitHub (un seul dossier racine). Ce qui est inhabituel est refusé, jamais deviné :
- * archive chiffrée, ZIP64, méthode inconnue, chemin absolu ou remontant, taille annoncée fausse, somme de contrôle fausse.
+ * Les fichiers d'une archive ZIP de GitHub (un seul dossier racine). La lecture du format est confiée à yauzl ; ce qui reste ici
+ * est la politique de l'application, qui refuse ce qui est inhabituel au lieu de le deviner : archive chiffrée, méthode inconnue,
+ * chemin absolu ou remontant, taille annoncée fausse, somme de contrôle fausse.
  */
-export function lireZip(archive: Buffer, limites: LimitesZip): FichierZip[] {
-  // La fin du répertoire est dans les derniers 64 Ko (GitHub y met le commit en commentaire)
-  let fin = -1
-  for (let i = archive.length - 22; i >= Math.max(0, archive.length - 22 - 0xffff); i--) {
-    if (archive.readUInt32LE(i) === SIG_FIN) {
-      fin = i
-      break
-    }
+export async function lireZip(archive: Buffer, limites: LimitesZip): Promise<FichierZip[]> {
+  let zip: yauzl.ZipFile
+  try {
+    // Les noms sont décodés ici (fileNameRaw) : yauzl remplacerait les antislashs, et un antislash doit être refusé
+    zip = await yauzl.fromBufferPromise(archive, { lazyEntries: true, decodeStrings: false })
+  } catch {
+    throw new ZipError('Archive illisible : ce n’est pas une archive ZIP valide.')
   }
-  if (fin < 0) throw new ZipError('Archive illisible : fin de répertoire introuvable.')
-  const nombre = archive.readUInt16LE(fin + 10)
-  const decalageCentre = archive.readUInt32LE(fin + 16)
-  if (nombre === 0xffff || decalageCentre === 0xffffffff) throw new ZipError('Archive trop grande : le format ZIP64 n’est pas pris en charge.')
-  if (nombre > limites.entrees) throw new ZipError('Archive refusée : trop de fichiers.')
+  try {
+    if (zip.entryCount > limites.entrees) throw new ZipError('Archive refusée : trop de fichiers.')
+    const entrees = await listerEntrees(zip, limites)
 
-  const brutes: { nom: string; methode: number; compresse: number; taille: number; crc: number; local: number; lien: boolean; dossier: boolean }[] = []
-  let p = decalageCentre
-  let total = 0
-  for (let i = 0; i < nombre; i++) {
-    if (p + 46 > archive.length || archive.readUInt32LE(p) !== SIG_CENTRAL) throw new ZipError('Archive illisible : répertoire central abîmé.')
-    const creePar = archive.readUInt16LE(p + 4) >> 8
-    const drapeaux = archive.readUInt16LE(p + 8)
-    const longueurNom = archive.readUInt16LE(p + 28)
-    const suite = longueurNom + archive.readUInt16LE(p + 30) + archive.readUInt16LE(p + 32)
-    if (p + 46 + suite > archive.length) throw new ZipError('Archive illisible : répertoire central abîmé.')
-    if (drapeaux & 1) throw new ZipError('Archive chiffrée : refusée.')
-    const nom = archive.toString('utf8', p + 46, p + 46 + longueurNom)
-    const taille = archive.readUInt32LE(p + 24)
-    total += taille
-    if (total > limites.totalOctets) throw new ZipError('Archive refusée : son contenu serait trop volumineux.')
-    const attributs = archive.readUInt32LE(p + 38)
-    brutes.push({
-      nom,
-      methode: archive.readUInt16LE(p + 10),
-      crc: archive.readUInt32LE(p + 16),
-      compresse: archive.readUInt32LE(p + 20),
-      taille,
-      local: archive.readUInt32LE(p + 42),
-      lien: creePar === 3 && ((attributs >>> 16) & 0xf000) === 0xa000,
-      dossier: nom.endsWith('/')
-    })
-    p += 46 + suite
-  }
-
-  for (const f of brutes) {
-    const segments = f.nom.replace(/\/$/, '').split('/')
-    if (f.nom.includes('\\') || f.nom.includes('\0') || f.nom.startsWith('/') || /^[A-Za-z]:/.test(f.nom) || segments.some((x) => x === '' || x === '.' || x === '..')) {
-      throw new ZipError('Archive refusée : un chemin sort de son dossier.')
+    const noms = entrees.map((e) => e.fileNameRaw.toString('utf8'))
+    for (const nom of noms) {
+      const segments = nom.replace(/\/$/, '').split('/')
+      if (nom.includes('\\') || nom.includes('\0') || nom.startsWith('/') || /^[A-Za-z]:/.test(nom) || segments.some((x) => x === '' || x === '.' || x === '..')) {
+        throw new ZipError('Archive refusée : un chemin sort de son dossier.')
+      }
     }
-  }
-  const racines = new Set(brutes.map((f) => f.nom.split('/')[0]))
-  if (racines.size !== 1) throw new ZipError('Archive inattendue : elle devrait avoir un seul dossier racine.')
+    if (new Set(noms.map((n) => n.split('/')[0])).size !== 1) throw new ZipError('Archive inattendue : elle devrait avoir un seul dossier racine.')
 
-  const sortie: FichierZip[] = []
-  for (const f of brutes) {
-    if (f.dossier) continue
-    const nom = f.nom.slice(f.nom.indexOf('/') + 1)
-    if (nom === '') continue
-    if (f.taille > limites.fichierOctets) {
-      sortie.push({ nom, octets: null, taille: f.taille, lien: f.lien })
-      continue
-    }
-    if (f.local + 30 > archive.length || archive.readUInt32LE(f.local) !== SIG_LOCAL) throw new ZipError('Archive illisible : en-tête de fichier abîmé.')
-    const debut = f.local + 30 + archive.readUInt16LE(f.local + 26) + archive.readUInt16LE(f.local + 28)
-    if (debut + f.compresse > archive.length) throw new ZipError('Archive illisible : fichier tronqué.')
-    const donnees = archive.subarray(debut, debut + f.compresse)
-    let octets: Buffer
-    if (f.methode === 0) octets = Buffer.from(donnees)
-    else if (f.methode === 8) {
+    const sortie: FichierZip[] = []
+    for (const [i, e] of entrees.entries()) {
+      const complet = noms[i]!
+      const nom = complet.slice(complet.indexOf('/') + 1)
+      if (complet.endsWith('/') || nom === '') continue
+      const lien = e.versionMadeBy >> 8 === 3 && ((e.externalFileAttributes >>> 16) & 0xf000) === 0xa000
+      if (e.uncompressedSize > limites.fichierOctets) {
+        sortie.push({ nom, octets: null, taille: e.uncompressedSize, lien })
+        continue
+      }
+      if (e.compressionMethod !== 0 && e.compressionMethod !== 8) throw new ZipError('Archive refusée : méthode de compression inconnue.')
+      let octets: Buffer
       try {
-        octets = inflateRawSync(donnees, { maxOutputLength: f.taille + 1 })
+        // yauzl vérifie que le flux a exactement la taille annoncée ; il ne vérifie pas la somme de contrôle (ci-dessous)
+        const morceaux: Buffer[] = []
+        for await (const m of await zip.openReadStreamPromise(e)) morceaux.push(m as Buffer)
+        octets = Buffer.concat(morceaux)
       } catch {
         throw new ZipError('Archive illisible : un fichier ne se décompresse pas à la taille annoncée.')
       }
-    } else throw new ZipError('Archive refusée : méthode de compression inconnue.')
-    if (octets.length !== f.taille || crc32(octets) !== f.crc) throw new ZipError('Archive illisible : un fichier ne correspond pas à sa somme de contrôle.')
-    sortie.push({ nom, octets, taille: f.taille, lien: f.lien })
+      if (crc32(octets) !== e.crc32) throw new ZipError('Archive illisible : un fichier ne correspond pas à sa somme de contrôle.')
+      sortie.push({ nom, octets, taille: e.uncompressedSize, lien })
+    }
+    return sortie
+  } finally {
+    zip.close()
   }
-  return sortie
+}
+
+/** Le répertoire central, entrée par entrée, avec les refus qui ne demandent pas de décompresser (chiffrement, volume annoncé). */
+function listerEntrees(zip: yauzl.ZipFile, limites: LimitesZip): Promise<yauzl.Entry[]> {
+  return new Promise((ok, ko) => {
+    const liste: yauzl.Entry[] = []
+    let total = 0
+    zip.on('error', () => ko(new ZipError('Archive illisible : répertoire central abîmé.')))
+    zip.on('end', () => ok(liste))
+    zip.on('entry', (e: yauzl.Entry) => {
+      total += e.uncompressedSize
+      if (e.isEncrypted()) return ko(new ZipError('Archive chiffrée : refusée.'))
+      if (total > limites.totalOctets) return ko(new ZipError('Archive refusée : son contenu serait trop volumineux.'))
+      liste.push(e)
+      zip.readEntry()
+    })
+    zip.readEntry()
+  })
 }
