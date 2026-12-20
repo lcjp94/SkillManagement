@@ -43,7 +43,7 @@ import { ExtensionError } from '../fs/extensions'
 import { ConnexionError } from '../fs/connexions'
 import { OutilError } from '../fs/outils'
 import { apercuEquipe, installerEquipe, retirerEquipe } from './equipes-installation'
-import { importerSkillsEquipe, listerEquipes, skillsEquipe } from './equipes'
+import { guideMembre, importerSkillsEquipe, listerEquipes, skillsEquipe } from './equipes'
 import { ajouterOutil, outilsProposes } from './outils'
 import { etatMiseEnPlace, toutRetirer } from './assistant'
 import { ajouterServeurApplication, etatApplication, ouvrirDossierArchives, preparerSkills } from './application-claude'
@@ -107,6 +107,7 @@ export const REGISTRE: Registre = {
   'dossier.choisir': (s) => s.dialogues.choisirDossier(),
   'dossier.ouvrir': (s, e) => ouvrirDossierProjet(s, e),
   'equipes.liste': (s) => listerEquipes(s),
+  'equipes.guide': (s, e) => guideMembre(s, e.membre),
   'equipes.skills': (s, e) => skillsEquipe(s, e.membre),
   'equipes.importerSkills': (s, e) => importerSkillsEquipe(s, e),
   'equipes.apercu': (s, e) => apercuEquipe(s, e.equipe, e.projetId),

@@ -659,9 +659,26 @@ export const MembreVueSchema = z.object({
   compagnons: z.number().nullable(),
   remarque: z.string(),
   /** Relu sur l'ordinateur ; « non-releve » quand l'application n'a aucun moyen sûr de le savoir. */
-  etat: z.enum(['present', 'absent', 'non-releve'])
+  etat: z.enum(['present', 'absent', 'non-releve']),
+  /** Vrai si un guide d'installation existe pour cet élément. */
+  aUnGuide: z.boolean()
 })
 export type MembreVue = z.infer<typeof MembreVueSchema>
+
+/** Le guide d'un élément à installer soi-même : ce qui est déjà là sur l'ordinateur, les étapes, ce qu'il faut savoir avant. */
+export const GuideMembreSchema = z.object({
+  membre: z.string(),
+  nom: z.string(),
+  logiciels: z.array(z.object({ nom: z.string(), payant: z.boolean(), etat: z.enum(['present', 'non-trouve', 'non-releve']) })),
+  etapes: z.array(z.string()),
+  avertissements: z.array(z.string()),
+  /** Clés que le serveur lit : seule leur présence est connue, jamais leur valeur. */
+  cles: z.array(z.object({ nom: z.string(), definie: z.boolean() })),
+  commandes: z.array(z.string()),
+  /** Le guide d'origine, tel qu'il était au commit relevé. */
+  lien: z.string()
+})
+export type GuideMembre = z.infer<typeof GuideMembreSchema>
 
 export const EquipeVueSchema = z.object({ id: z.enum(EQUIPES), nom: z.string(), mission: z.string(), avertissement: z.string().nullable(), retirables: z.number(), membres: z.array(MembreVueSchema) })
 export type EquipeVue = z.infer<typeof EquipeVueSchema>
@@ -729,6 +746,7 @@ export const CONTRAT = {
   'extensions.disponibles': { entree: z.object({ recherche: z.string().max(100) }), sortie: z.object({ entrees: z.array(ExtensionProposeeSchema), total: z.number() }) },
   'extensions.installer': { entree: z.object({ dossier: DossierInventaireSchema, id: z.string().max(210), portee: PorteeReglageSchema }), sortie: Rien },
   'equipes.liste': { entree: Vide, sortie: z.object({ verifieLe: z.string(), equipes: z.array(EquipeVueSchema) }) },
+  'equipes.guide': { entree: z.object({ membre: z.string().max(40) }), sortie: GuideMembreSchema },
   'equipes.skills': { entree: z.object({ membre: z.string().max(40) }), sortie: SkillsEquipeVueSchema },
   // Les chemins sont ceux de la liste ci-dessus : le service les revérifie dans l'arbre du commit relevé
   'equipes.importerSkills': {

@@ -69,11 +69,11 @@ describe('le catalogue des équipes', () => {
     expect(catalogue.membres.filter((m) => m.statut === 'ecarte').map((m) => m.id).sort()).toEqual(['cve-mcp-server', 'mcp-for-security'])
   })
 
-  it('a son anglais : mission, avertissement, remarque et prérequis écrits en français', () => {
+  it('a son anglais : mission, avertissement, remarque, prérequis et guide écrits en français', () => {
     const francais = /[àâçéèêëîïôûùü]|\b(payant|lancé|machine|dépôt|ou)\b/i
     const textes = [
       ...catalogue.equipes.flatMap((e) => [e.mission, e.avertissement ?? '']),
-      ...catalogue.membres.flatMap((m) => [m.remarque, ...m.prerequis.filter((p) => francais.test(p))])
+      ...catalogue.membres.flatMap((m) => [m.remarque, ...m.prerequis.filter((p) => francais.test(p)), ...(m.guide ? [...m.guide.etapes, ...m.guide.avertissements, ...m.guide.logiciels.map((l) => l.nom).filter((n) => francais.test(n))] : [])])
     ].filter(Boolean)
     expect(textes.filter((t) => DICTIONNAIRE_EN[t] === undefined)).toEqual([])
   })

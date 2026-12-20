@@ -40,7 +40,6 @@ function Apercu({ v, accord, onAccord, projetId, onProjet }: { v: ApercuEquipe; 
           </ul>
         </Alerte>
       )}
-      {/* Focalisable : la fenêtre défile, et un défilement doit pouvoir se faire au clavier */}
       {avecConnexion && (
         <div className="flex flex-col gap-1">
           <label htmlFor="projet-connexions" className="font-semibold">
@@ -57,6 +56,7 @@ function Apercu({ v, accord, onAccord, projetId, onProjet }: { v: ApercuEquipe; 
           <p className="text-sm text-doux">{t('Une connexion est ajoutée pour vous seul, dans le dossier de ce projet : jamais pour tous vos projets.')}</p>
         </div>
       )}
+      {/* Focalisable : la fenêtre défile, et un défilement doit pouvoir se faire au clavier */}
       <ul className="flex flex-col gap-2" tabIndex={0} aria-label={t('Éléments de l’équipe')}>
         {v.etapes.map((e) => (
           <li key={`${e.membre}-${e.action}`} className="flex flex-col gap-1 rounded-xl border border-separateur px-3 py-2">

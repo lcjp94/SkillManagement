@@ -25,7 +25,7 @@ test('les équipes se lisent sans rien installer, en français puis en anglais',
     await expect(page.getByText('À lire avant de vous en servir')).toHaveCount(3)
     await expect(page.getByRole('heading', { level: 3 })).toHaveCount(30)
     // Rien ne s'installe à l'ouverture : un bouton d'aperçu par équipe, et le choix de skills de Claude-Red et de Claude-OSINT
-    await expect(page.getByRole('main').getByRole('button')).toHaveText(['Installer l’équipe…', 'Choisir des skills…', 'Installer l’équipe…', 'Choisir des skills…', 'Installer l’équipe…', 'Installer l’équipe…', 'Installer l’équipe…'])
+    await expect(page.getByRole('main').getByRole('button')).toHaveText(['Installer l’équipe…', 'Voir le guide d’installation…', 'Choisir des skills…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Installer l’équipe…', 'Choisir des skills…', 'Voir le guide d’installation…', 'Installer l’équipe…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Voir le guide d’installation…', 'Installer l’équipe…', 'Installer l’équipe…'])
     await expect(page.getByText('Choix en attente').first()).toBeVisible()
     await expect(page.getByText('Non relevé').first()).toBeVisible()
 
@@ -93,6 +93,17 @@ test('« Installer l’équipe » montre un aperçu, exige la mise en garde des 
     await verifierEcran(page, 'Équipes – aperçu Recon')
     await auditerAccessibilite(page, 'Équipes – aperçu Recon')
     await fenetre.getByRole('button', { name: 'Annuler' }).click()
+    await expect(fenetre).toBeHidden()
+
+    // Un élément à installer soi-même : un guide, rien n'est posé
+    await page.getByRole('button', { name: 'Voir le guide d’installation de IDA Pro MCP' }).click()
+    await expect(fenetre.getByRole('heading', { name: 'Installer vous-même' })).toBeVisible()
+    await expect(fenetre.getByRole('heading', { name: 'Les étapes' })).toBeVisible()
+    await expect(fenetre.getByText('IDA Pro', { exact: true })).toBeVisible()
+    await expect(fenetre.getByText(/^(Présent sur cet ordinateur|Non trouvé aux emplacements habituels|Non relevé)$/).first()).toBeVisible()
+    await verifierEcran(page, 'Équipes – guide IDA')
+    await auditerAccessibilite(page, 'Équipes – guide IDA')
+    await fenetre.getByRole('button', { name: 'Fermer' }).first().click()
     await expect(fenetre).toBeHidden()
 
     // Équipe de protection : pas de mise en garde, les programmes sont listés avec leur version

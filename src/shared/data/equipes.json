@@ -47,7 +47,43 @@
         "Python 3",
         "outils offensifs installés (Kali)"
       ],
-      "remarque": "Serveur à cloner (aucun paquet publié), qui pilote des outils offensifs déjà installés (Kali). Il écoute en local, sans authentification vue dans le code."
+      "remarque": "Serveur à cloner (aucun paquet publié), qui pilote des outils offensifs déjà installés (Kali). Il écoute en local, sans authentification vue dans le code.",
+      "guide": {
+        "logiciels": [
+          {
+            "nom": "Python 3",
+            "commandes": [
+              "python"
+            ],
+            "payant": false,
+            "dossiers": []
+          },
+          {
+            "nom": "Outils offensifs (ceux de Kali Linux)",
+            "payant": false,
+            "commandes": [],
+            "dossiers": []
+          }
+        ],
+        "etapes": [
+          "Téléchargez le dépôt de ce serveur à la version relevée (lien « Dépôt » ci-dessus), pas la dernière : aucun paquet n’est publié.",
+          "Créez un environnement Python à part pour lui, puis installez ses dépendances avec le fichier requirements.txt du dépôt.",
+          "Installez séparément les outils offensifs qu’il pilote : Kali Linux les fournit déjà, Windows non. Sans eux, le serveur démarre mais ne peut rien lancer.",
+          "Démarrez le serveur : il écoute sur cet ordinateur seulement.",
+          "Branchez-le ensuite à votre assistant en suivant la section « AI Client Integration Setup » du guide d’origine : l’application ne le fait pas pour vous."
+        ],
+        "avertissements": [
+          "Aucune authentification n’a été vue dans le code relevé : tout programme de cet ordinateur peut demander au serveur de lancer des outils offensifs.",
+          "À n’employer que sur des systèmes que vous possédez ou pour lesquels vous avez une autorisation écrite."
+        ],
+        "commandes": [
+          "git clone https://github.com/0x4m4/hexstrike-ai.git",
+          "git -C hexstrike-ai checkout {commit}",
+          "python -m venv hexstrike-env",
+          "hexstrike-env\\Scripts\\pip install -r hexstrike-ai\\requirements.txt",
+          "hexstrike-env\\Scripts\\python hexstrike-ai\\hexstrike_server.py"
+        ]
+      }
     },
     {
       "id": "pentest-ai-agents",
@@ -117,7 +153,34 @@
       "prerequis": [
         "Burp Suite"
       ],
-      "remarque": "Module de Burp Suite (logiciel tiers) : il se pose dans Burp, pas dans Claude. Des avis de sécurité ont déjà été publiés sur ce dépôt."
+      "remarque": "Module de Burp Suite (logiciel tiers) : il se pose dans Burp, pas dans Claude. Des avis de sécurité ont déjà été publiés sur ce dépôt.",
+      "guide": {
+        "logiciels": [
+          {
+            "nom": "Burp Suite",
+            "dossiers": [
+              {
+                "racine": "programmes",
+                "prefixe": "BurpSuite"
+              }
+            ],
+            "payant": false,
+            "commandes": []
+          }
+        ],
+        "etapes": [
+          "Installez Burp Suite (Community ou Professional) si ce n’est pas déjà fait : ce module se pose dans Burp, pas dans Claude.",
+          "Téléchargez le fichier .jar de la version relevée depuis la page des versions du dépôt (lien « Dépôt » ci-dessus). Chaque version publie une empreinte .sha256 : comparez-la à celle de votre fichier.",
+          "Dans Burp, ouvrez Extensions, Installed, Add, choisissez le type Java, puis le fichier .jar.",
+          "Ne chargez qu’une seule des deux versions proposées (complète ou BApp Store) : les deux ensemble se disputent le même port.",
+          "Avant tout envoi à une IA, choisissez le mode de confidentialité de votre choix dans les réglages de l’extension."
+        ],
+        "avertissements": [
+          "Des avis de sécurité ont déjà été publiés sur ce dépôt (jeton divulgué, appels sans authentification) : n’employez que la version relevée et lisez ces avis avant de commencer.",
+          "À n’employer que sur des systèmes que vous possédez ou pour lesquels vous avez une autorisation écrite."
+        ],
+        "commandes": []
+      }
     },
     {
       "id": "metasploit-mcp",
@@ -136,7 +199,61 @@
         "Metasploit Framework",
         "msfrpcd lancé"
       ],
-      "remarque": "Se relie à Metasploit, qui doit être installé et lancé avec son service de commande à distance. Demande un mot de passe que vous définissez."
+      "remarque": "Se relie à Metasploit, qui doit être installé et lancé avec son service de commande à distance. Demande un mot de passe que vous définissez.",
+      "guide": {
+        "logiciels": [
+          {
+            "nom": "Metasploit Framework",
+            "commandes": [
+              "msfconsole",
+              "msfrpcd"
+            ],
+            "dossiers": [
+              {
+                "racine": "disque",
+                "prefixe": "metasploit"
+              },
+              {
+                "racine": "programmes",
+                "prefixe": "Metasploit"
+              }
+            ],
+            "payant": false
+          },
+          {
+            "nom": "Python 3",
+            "commandes": [
+              "python"
+            ],
+            "payant": false,
+            "dossiers": []
+          },
+          {
+            "nom": "uv",
+            "commandes": [
+              "uv"
+            ],
+            "payant": false,
+            "dossiers": []
+          }
+        ],
+        "etapes": [
+          "Installez Metasploit Framework si ce n’est pas déjà fait.",
+          "Choisissez un mot de passe, puis démarrez le service de commande à distance de Metasploit en le laissant écouter sur cet ordinateur seulement.",
+          "Définissez ce mot de passe dans les paramètres de Windows, parmi les variables de votre compte, sous le nom indiqué ci-dessous : il n’est jamais saisi ni lu ici.",
+          "Téléchargez le dépôt du serveur à la version relevée (lien « Dépôt » ci-dessus), puis installez ses dépendances.",
+          "Faites lancer le serveur par votre assistant en mode « stdio », comme l’indique le guide d’origine."
+        ],
+        "avertissements": [
+          "Le guide d’origine cite l’adresse 0.0.0.0 pour le mode réseau : elle ouvre le serveur à tout votre réseau. Gardez 127.0.0.1.",
+          "Metasploit sert à attaquer des machines : à n’employer que sur des systèmes que vous possédez ou pour lesquels vous avez une autorisation écrite."
+        ],
+        "commandes": [
+          "msfrpcd -P <votre mot de passe> -S -a 127.0.0.1 -p 55553",
+          "pip install -r requirements.txt",
+          "python MetasploitMCP.py --transport stdio"
+        ]
+      }
     },
     {
       "id": "claude-osint",
@@ -220,7 +337,38 @@
       "prerequis": [
         "BloodHound CE"
       ],
-      "remarque": "Se relie à BloodHound CE, à installer vous-même. Licence GPL-3.0 : rien n’est copié dans l’application."
+      "remarque": "Se relie à BloodHound CE, à installer vous-même. Licence GPL-3.0 : rien n’est copié dans l’application.",
+      "guide": {
+        "logiciels": [
+          {
+            "nom": "BloodHound CE",
+            "payant": false,
+            "commandes": [],
+            "dossiers": []
+          },
+          {
+            "nom": "uv",
+            "commandes": [
+              "uv"
+            ],
+            "payant": false,
+            "dossiers": []
+          }
+        ],
+        "etapes": [
+          "Ayez une instance de BloodHound CE avec des données chargées : à installer vous-même, elle tourne souvent dans Docker.",
+          "Dans BloodHound, ouvrez Administration, puis la page des jetons d’accès, et créez un jeton : notez son identifiant et sa clé.",
+          "Définissez sur votre ordinateur l’adresse de votre instance (BLOODHOUND_DOMAIN) et les deux valeurs du jeton, sous les noms indiqués ci-dessous : elles ne sont jamais saisies ni lues ici.",
+          "Faites lancer le serveur par votre assistant avec la commande du guide d’origine, fixée au commit relevé.",
+          "Au démarrage, le serveur fait une requête en lecture seule pour contrôler le jeton : si elle échoue, il refuse de démarrer."
+        ],
+        "avertissements": [
+          "Licence GPL-3.0 : rien n’est copié dans l’application."
+        ],
+        "commandes": [
+          "uvx --from git+https://github.com/mwnickerson/bloodhound_mcp@{commit} bloodhound-mcp"
+        ]
+      }
     },
     {
       "id": "virustotal-mcp",
@@ -259,7 +407,57 @@
         "IDA Pro payant",
         "uv"
       ],
-      "remarque": "Se relie à IDA Pro (logiciel payant, à posséder). S’installe avec uv."
+      "remarque": "Se relie à IDA Pro (logiciel payant, à posséder). S’installe avec uv.",
+      "guide": {
+        "logiciels": [
+          {
+            "nom": "IDA Pro",
+            "payant": true,
+            "dossiers": [
+              {
+                "racine": "programmes",
+                "prefixe": "IDA Pro"
+              },
+              {
+                "racine": "programmes",
+                "prefixe": "IDA Professional"
+              }
+            ],
+            "commandes": []
+          },
+          {
+            "nom": "uv",
+            "commandes": [
+              "uv"
+            ],
+            "payant": false,
+            "dossiers": []
+          },
+          {
+            "nom": "Python 3",
+            "commandes": [
+              "python"
+            ],
+            "payant": false,
+            "dossiers": []
+          }
+        ],
+        "etapes": [
+          "Ayez IDA Pro (8.3 ou plus récent, 9 conseillé) : c’est un logiciel payant, IDA Free n’est pas pris en charge.",
+          "Utilisez Python 3.11 ou plus récent dans IDA (l’outil idapyswitch d’IDA permet de changer).",
+          "Activez idalib une fois pour toutes avec le script fourni par IDA, comme l’indique le guide d’origine.",
+          "Installez le paquet à la version relevée, puis lancez son installation : elle ajoute le module à IDA.",
+          "Quittez complètement IDA et votre assistant, puis relancez-les : sinon rien n’est pris en compte."
+        ],
+        "avertissements": [
+          "La commande d’installation écrit elle-même dans la configuration de vos assistants : l’application ne le sait pas et ne pourra pas le retirer."
+        ],
+        "commandes": [
+          "uv run \"C:\\Program Files\\IDA Professional 9.3\\idalib\\python\\py-activate-idalib.py\"",
+          "pip install ida-pro-mcp=={version}",
+          "ida-pro-mcp --install"
+        ]
+      }
     },
     {
       "id": "jadx-ai-mcp",
@@ -276,7 +474,44 @@
         "JADX",
         "uv"
       ],
-      "remarque": "Module de JADX, à poser dans JADX lui-même (version 6.5.0)."
+      "remarque": "Module de JADX, à poser dans JADX lui-même (version 6.5.0).",
+      "guide": {
+        "logiciels": [
+          {
+            "nom": "JADX",
+            "commandes": [
+              "jadx-gui",
+              "jadx"
+            ],
+            "dossiers": [
+              {
+                "racine": "accueil",
+                "prefixe": "jadx"
+              }
+            ],
+            "payant": false
+          },
+          {
+            "nom": "uv",
+            "commandes": [
+              "uv"
+            ],
+            "payant": false,
+            "dossiers": []
+          }
+        ],
+        "etapes": [
+          "Installez JADX si ce n’est pas déjà fait : ce module se pose dans JADX lui-même.",
+          "Téléchargez les deux fichiers de la version relevée depuis la page des versions du dépôt : le module (.jar) et le serveur (.zip).",
+          "Installez le .jar dans JADX depuis son gestionnaire d’extensions : le guide d’origine l’illustre en images.",
+          "Décompressez le serveur ; il a besoin de uv pour ses dépendances.",
+          "Faites lancer le serveur par votre assistant en suivant le guide d’origine."
+        ],
+        "avertissements": [
+          "La commande « en une ligne » du guide d’origine installe la dernière version sans la fixer : préférez le téléchargement de la version relevée."
+        ],
+        "commandes": []
+      }
     },
     {
       "id": "binary-ninja-mcp",
@@ -292,7 +527,39 @@
       "prerequis": [
         "Binary Ninja payant"
       ],
-      "remarque": "Module de Binary Ninja (logiciel payant). Licence GPL-3.0."
+      "remarque": "Module de Binary Ninja (logiciel payant). Licence GPL-3.0.",
+      "guide": {
+        "logiciels": [
+          {
+            "nom": "Binary Ninja",
+            "payant": true,
+            "dossiers": [
+              {
+                "racine": "local",
+                "prefixe": "Vector35"
+              },
+              {
+                "racine": "programmes",
+                "prefixe": "Vector35"
+              }
+            ],
+            "commandes": []
+          }
+        ],
+        "etapes": [
+          "Ayez Binary Ninja : c’est un logiciel payant.",
+          "Installez d’abord votre assistant : le module règle seul sa connexion à l’installation.",
+          "Dans Binary Ninja, ouvrez Plugins, Manage Plugins, puis installez le module nommé comme ci-dessus (version relevée).",
+          "Quittez complètement Binary Ninja et votre assistant, puis relancez-les."
+        ],
+        "avertissements": [
+          "À son installation, le module ajoute lui-même une connexion dans la configuration de vos assistants, Claude Code compris : l’application ne le sait pas et ne pourra pas la retirer. Le guide d’origine indique comment la retirer à la main.",
+          "Licence GPL-3.0 : rien n’est copié dans l’application."
+        ],
+        "commandes": [
+          "python scripts/mcp_client_installer.py --uninstall"
+        ]
+      }
     },
     {
       "id": "ghidra-mcp",
@@ -310,7 +577,57 @@
         "Java",
         "uv"
       ],
-      "remarque": "Module de Ghidra, à poser dans Ghidra, qui demande Java."
+      "remarque": "Module de Ghidra, à poser dans Ghidra, qui demande Java.",
+      "guide": {
+        "logiciels": [
+          {
+            "nom": "Ghidra 12.1.4",
+            "dossiers": [
+              {
+                "racine": "accueil",
+                "prefixe": "ghidra"
+              },
+              {
+                "racine": "programmes",
+                "prefixe": "ghidra"
+              },
+              {
+                "racine": "disque",
+                "prefixe": "ghidra"
+              }
+            ],
+            "payant": false,
+            "commandes": []
+          },
+          {
+            "nom": "Java",
+            "commandes": [
+              "java"
+            ],
+            "payant": false,
+            "dossiers": []
+          },
+          {
+            "nom": "uv",
+            "commandes": [
+              "uv"
+            ],
+            "payant": false,
+            "dossiers": []
+          }
+        ],
+        "etapes": [
+          "Installez Ghidra 12.1.4 (la version relevée) et Java si ce n’est pas déjà fait.",
+          "Téléchargez le fichier de l’extension de cette version depuis la page des versions du dépôt (lien « Dépôt » ci-dessus).",
+          "Dans Ghidra, ouvrez File, Install Extensions, le bouton +, puis choisissez ce fichier ; redémarrez Ghidra.",
+          "Vérifiez que l’extension est cochée dans File, Configure, Developer.",
+          "Faites lancer le pont par votre assistant avec la commande ci-dessous, fixée au commit relevé."
+        ],
+        "commandes": [
+          "uvx --from git+https://github.com/LaurieWired/GhidraMCP@{commit} ghidra-mcp --ghidra-server http://127.0.0.1:8080/"
+        ],
+        "avertissements": []
+      }
     },
     {
       "id": "wiremcp",
@@ -342,7 +659,33 @@
       "prerequis": [
         "radare2 6.2.6+"
       ],
-      "remarque": "S’installe avec le gestionnaire de radare2 (r2pm), pas avec l’application."
+      "remarque": "S’installe avec le gestionnaire de radare2 (r2pm), pas avec l’application.",
+      "guide": {
+        "logiciels": [
+          {
+            "nom": "radare2 (6.2.6 ou plus récent)",
+            "commandes": [
+              "radare2",
+              "r2"
+            ],
+            "payant": false,
+            "dossiers": []
+          }
+        ],
+        "etapes": [
+          "Installez radare2 6.2.6 ou plus récent si ce n’est pas déjà fait.",
+          "Installez le serveur avec le gestionnaire de paquets de radare2 (r2pm), comme l’indique le guide d’origine.",
+          "Faites lancer le serveur par votre assistant avec la commande ci-dessous."
+        ],
+        "avertissements": [
+          "r2pm installe depuis son propre index : la version n’est pas fixée par cette application.",
+          "En mode réseau, n’ouvrez pas le serveur à tout votre réseau sans jeton."
+        ],
+        "commandes": [
+          "r2pm -Uci r2mcp",
+          "r2pm -r r2mcp"
+        ]
+      }
     },
     {
       "id": "cybersecurity-skills",

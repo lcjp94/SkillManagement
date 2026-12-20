@@ -6,8 +6,10 @@ import type { Changement } from '@shared/schemas/changements'
 import { getEquipes, type MembreEquipe } from '@shared/schemas/equipes'
 import { actif } from '../fs/journal'
 import { posteAJour } from '../fs/claude-code'
+import { releverLogiciel } from '../fs/logiciels'
 import { trouverCommande } from '../fs/outils'
 import { preanalyser } from './analyse'
+import { cleDefinie } from './connexions'
 import { ErreurUtilisateur, type Services } from './contexte'
 import { importer, lireCandidat } from './enligne'
 import { releverDossier } from './inventaire'
@@ -64,9 +66,31 @@ export async function listerEquipes(s: Services): Promise<Sortie<'equipes.liste'
           analyse: m.analyse ?? null,
           compagnons: m.compagnons ?? null,
           remarque: m.remarque,
-          etat: etatDe(m)
+          etat: etatDe(m),
+          aUnGuide: m.guide !== undefined
         }))
     }))
+  }
+}
+
+// --- Guide d'un élément à installer soi-même --------------------------------------------------------------------
+// Rien n'est écrit ni lancé : l'application relève ce qui est déjà sur l'ordinateur et explique le reste. Le guide d'origine
+// est lu au commit relevé, jamais à sa version courante.
+
+export async function guideMembre(s: Services, id: string): Promise<Sortie<'equipes.guide'>> {
+  const m = getEquipes().membres.find((x) => x.id === id)
+  if (!m?.guide) throw new ErreurUtilisateur('Cet élément n’a pas de guide d’installation.')
+  const poste = await posteAJour(s.poste, s.lancer)
+  const remplir = (c: string): string => c.replaceAll('{commit}', m.commit).replaceAll('{version}', m.version?.replace(/^v/, '') ?? '')
+  return {
+    membre: m.id,
+    nom: m.nom,
+    logiciels: await Promise.all(m.guide.logiciels.map(async (l) => ({ nom: l.nom, payant: l.payant, etat: await releverLogiciel(poste, s.lancer, l) }))),
+    etapes: m.guide.etapes,
+    avertissements: m.guide.avertissements,
+    cles: await Promise.all(m.cles.map(async (nom) => ({ nom, definie: await cleDefinie(s, nom) }))),
+    commandes: m.guide.commandes.map(remplir),
+    lien: `${m.depot}/blob/${m.commit}/README.md`
   }
 }
 

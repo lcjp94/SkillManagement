@@ -6,6 +6,7 @@ import { useDonnees } from '../api'
 import { Alerte, Chargement, Donnee, Pastille, dateJour } from '../ui'
 import { t } from '../i18n'
 import { ChoixSkillsEquipe } from './ChoixSkillsEquipe'
+import { GuideInstallation } from './GuideMembre'
 import { InstallerEquipe, RetirerEquipe } from './InstallationEquipe'
 
 const NATURES: Record<MembreVue['nature'], string> = {
@@ -58,6 +59,11 @@ function Membre({ m }: { m: MembreVue }) {
       {m.voie === 'skills' && m.statut === 'retenu' && (
         <div>
           <ChoixSkillsEquipe membre={m.id} nom={m.nom} />
+        </div>
+      )}
+      {m.aUnGuide && (
+        <div>
+          <GuideInstallation membre={m.id} nom={m.nom} />
         </div>
       )}
       <details className="text-sm">
@@ -152,7 +158,7 @@ export function Equipes() {
         </p>
       </header>
       <Alerte ton="info">
-        <p>{t('« Installer l’équipe » montre d’abord tout ce qui serait posé et ne pose que les programmes, après votre accord. Les skills s’ajoutent un par un à la bibliothèque, après analyse. Le reste (extensions, connexions à des services, logiciels tiers) n’est pas posé d’ici pour l’instant.')}</p>
+        <p>{t('« Installer l’équipe » montre d’abord tout ce qui serait posé et ne pose que les programmes et les connexions à des services, après votre accord. Les skills s’ajoutent un par un à la bibliothèque, après analyse. Les logiciels tiers (IDA, Ghidra, Burp…) ont un guide pas à pas : l’application relève ce qui est déjà là et ne pose rien. Les extensions ne sont pas posées d’ici pour l’instant.')}</p>
       </Alerte>
       {r.erreur && <Alerte ton="erreur">{r.erreur}</Alerte>}
       {!r.donnees && !r.erreur && <Chargement texte={t('Lecture des équipes…')} />}
