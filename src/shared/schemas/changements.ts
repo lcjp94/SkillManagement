@@ -2,6 +2,7 @@
 // manifestes). Chaque entrée dit l'état d'avant, pour pouvoir le remettre. Aucun contenu de fichier n'est copié :
 // les réglages peuvent contenir des clés.
 import { z } from 'zod'
+import { EQUIPES } from './equipes-types'
 
 export const PorteeReglageSchema = z.enum(['partout', 'equipe', 'ici'])
 export type PorteeReglage = z.infer<typeof PorteeReglageSchema>
@@ -31,6 +32,8 @@ export const ChangementSchema = z.object({
   forme: z.object({ retrait: z.string().max(16), crlf: z.boolean(), bom: z.boolean(), finale: z.boolean(), rubriques: z.array(z.string().max(100)).max(200) }),
   /** Outil ou connexion ajouté par l'assistant guidé : le projet pour lequel il l'a été. */
   projetId: z.string().max(80).optional(),
+  /** Outil posé par « Installer l'équipe » : l'équipe pour laquelle il l'a été, de quoi retirer l'équipe sans toucher au reste. */
+  equipe: z.enum(EQUIPES).optional(),
   /** Connexion « vous seul ici » : le nom sous lequel Claude Code a noté le dossier. */
   cle: z.string().optional(),
   /** Outil : par où il a été installé, de quoi reconnaître que c'est toujours le même, et les dossiers que

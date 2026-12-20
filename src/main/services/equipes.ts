@@ -2,7 +2,9 @@
 // de leurs collections. La liste ne modifie rien ; seul l'import écrit, et seulement dans la bibliothèque de l'application.
 // L'état des éléments est relu à chaque demande, jamais mémorisé.
 import type { Entree, MembreVue, SkillEquipeVue, SkillsEquipeVue, Sortie } from '@shared/contrat'
+import type { Changement } from '@shared/schemas/changements'
 import { getEquipes, type MembreEquipe } from '@shared/schemas/equipes'
+import { actif } from '../fs/journal'
 import { posteAJour } from '../fs/claude-code'
 import { trouverCommande } from '../fs/outils'
 import { preanalyser } from './analyse'
@@ -26,6 +28,16 @@ async function relever(s: Services, membres: MembreEquipe[]): Promise<(m: Membre
   }
 }
 
+/** Les outils posés pour cette équipe et encore en place d'après le journal. */
+export const entreesDe = (s: Services, equipe: string): Changement[] => s.changements.get().changements.filter((c) => actif(c) && c.nature === 'outil' && c.equipe === equipe)
+
+/** Les skills de la collection de ce membre que l'équipe a fait importer dans la bibliothèque. */
+export const importesDe = (s: Services, m: MembreEquipe): number => s.etat.get().userSkills.filter((k) => k.equipe === m.equipe && k.sourceRepo === depotDe(m)).length
+
+/** Ce que « Retirer l'équipe » défairait. */
+export const retirablesDe = (s: Services, equipe: string): number =>
+  entreesDe(s, equipe).length + getEquipes().membres.filter((m) => m.equipe === equipe && m.voie === 'skills').reduce((n, m) => n + importesDe(s, m), 0)
+
 export async function listerEquipes(s: Services): Promise<Sortie<'equipes.liste'>> {
   const catalogue = getEquipes()
   const etatDe = await relever(s, catalogue.membres)
@@ -33,6 +45,7 @@ export async function listerEquipes(s: Services): Promise<Sortie<'equipes.liste'
     verifieLe: catalogue.verifieLe,
     equipes: catalogue.equipes.map((e) => ({
       ...e,
+      retirables: retirablesDe(s, e.id),
       membres: catalogue.membres
         .filter((m) => m.equipe === e.id)
         .map((m) => ({
@@ -71,7 +84,7 @@ function membreImportable(id: string): MembreEquipe {
   return m
 }
 
-const depotDe = (m: MembreEquipe): string => new URL(m.depot).pathname.replace(/^\//, '')
+export const depotDe = (m: MembreEquipe): string => new URL(m.depot).pathname.replace(/^\//, '')
 
 /** « Skills/web/offensive-xss/SKILL.md » : le domaine est le dossier au-dessus du skill, sous la racine « skills ». */
 export function domaineDe(chemin: string): string {

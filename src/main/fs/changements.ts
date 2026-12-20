@@ -300,6 +300,7 @@ export interface DemandeOutil {
   /** Voie « npm » : la version exacte demandée. */
   version?: string
   projetId?: string
+  equipe?: Changement['equipe']
 }
 
 const moyensActuels = async (c: ContexteChangements): Promise<Moyens> => ({ poste: await posteAJour(c.poste, c.lancer), lancer: c.lancer })
@@ -336,6 +337,7 @@ export function installerOutil(c: ContexteChangements, d: DemandeOutil): Promise
       forme: formeDe(null),
       outil: { paquet: reference(d.voie) },
       projetId: d.projetId,
+      equipe: d.equipe,
       dependances: []
     }
     await noter(c, entree)

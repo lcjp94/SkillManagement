@@ -1,11 +1,12 @@
-// Équipes : des lots d'éléments vérifiés un à un pour un même travail. Rien ne s'installe ici : seuls des skills peuvent être
-// importés dans la bibliothèque, un par un, après analyse.
+// Équipes : des lots d'éléments vérifiés un à un pour un même travail. Les programmes d'une équipe se posent en un geste,
+// après un aperçu ; les skills s'importent un par un, après analyse ; le reste n'est pas posé d'ici.
 // Ce qui est dit « présent » est relu sur l'ordinateur ; ce que l'application ne sait pas relever est dit « non relevé ».
 import type { EquipeVue, MembreVue } from '@shared/contrat'
 import { useDonnees } from '../api'
 import { Alerte, Chargement, Donnee, Pastille, dateJour } from '../ui'
 import { t } from '../i18n'
 import { ChoixSkillsEquipe } from './ChoixSkillsEquipe'
+import { InstallerEquipe, RetirerEquipe } from './InstallationEquipe'
 
 const NATURES: Record<MembreVue['nature'], string> = {
   'collection-de-skills': t('Collection de skills'),
@@ -109,7 +110,7 @@ function Membre({ m }: { m: MembreVue }) {
   )
 }
 
-function Equipe({ e }: { e: EquipeVue }) {
+function Equipe({ e, onChange }: { e: EquipeVue; onChange: () => void }) {
   const titre = `titre-equipe-${e.id}`
   const retenus = e.membres.filter((m) => m.statut === 'retenu' || m.statut === 'retenu-guide').length
   const attente = e.membres.filter((m) => m.statut === 'a-decider').length
@@ -120,6 +121,10 @@ function Equipe({ e }: { e: EquipeVue }) {
         <h2 id={titre}>{e.nom}</h2>
         <p className="text-doux">{e.mission}</p>
         <p className="mt-1 text-sm text-doux">{t('Retenus : {0} · Choix en attente : {1} · Écartés : {2}', retenus, attente, ecartes)}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <InstallerEquipe equipe={e.id} nom={e.nom} onChange={onChange} />
+        {e.retirables > 0 && <RetirerEquipe equipe={e.id} nom={e.nom} retirables={e.retirables} onChange={onChange} />}
       </div>
       {e.avertissement !== null && (
         <Alerte ton="attention">
@@ -147,11 +152,11 @@ export function Equipes() {
         </p>
       </header>
       <Alerte ton="info">
-        <p>{t('Rien n’est installé ni modifié sur votre ordinateur depuis cet écran. Seuls les skills que vous choisissez d’importer sont ajoutés à la bibliothèque de l’application. Le reste viendra dans des étapes suivantes, avec un aperçu et votre accord.')}</p>
+        <p>{t('« Installer l’équipe » montre d’abord tout ce qui serait posé et ne pose que les programmes, après votre accord. Les skills s’ajoutent un par un à la bibliothèque, après analyse. Le reste (extensions, connexions à des services, logiciels tiers) n’est pas posé d’ici pour l’instant.')}</p>
       </Alerte>
       {r.erreur && <Alerte ton="erreur">{r.erreur}</Alerte>}
       {!r.donnees && !r.erreur && <Chargement texte={t('Lecture des équipes…')} />}
-      {r.donnees?.equipes.map((e) => <Equipe key={e.id} e={e} />)}
+      {r.donnees?.equipes.map((e) => <Equipe key={e.id} e={e} onChange={r.recharger} />)}
     </div>
   )
 }

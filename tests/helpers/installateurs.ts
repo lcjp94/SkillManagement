@@ -8,7 +8,7 @@ import type { BancServices } from './services'
 const WINGET_ABSENT = 0x8a150014
 /** Programme fourni par chaque paquet Python (le nom du paquet n'est pas toujours celui du programme). */
 const PROGRAMMES_UV: Record<string, string> = { skillspector: 'skillspector', garak: 'garak', 'cisco-ai-mcp-scanner': 'mcp-scanner', semgrep: 'semgrep' }
-const COMMANDES: Record<string, string> = { 'jqlang.jq': 'jq', 'JohnMacFarlane.Pandoc': 'pandoc', 'OpenJS.NodeJS.LTS': 'node', 'GitHub.cli': 'gh' }
+const COMMANDES: Record<string, string> = { 'astral-sh.uv': 'uv', 'jqlang.jq': 'jq', 'JohnMacFarlane.Pandoc': 'pandoc', 'OpenJS.NodeJS.LTS': 'node', 'GitHub.cli': 'gh' }
 
 export interface OptionsInstallateurs {
   /** Code de sortie de « winget list » quand il ne sait pas répondre. */
@@ -102,10 +102,10 @@ export function fauxInstallateurs(banc: () => BancServices, options: OptionsInst
         npm.set(nom, version)
         await poser(`global/${nom}/package.json`, JSON.stringify({ bin: { netlify: 'bin/run.js', promptfoo: 'dist/entrypoint.js' } }))
         await poser(`global/${nom}/dist/entrypoint.js`)
-        await poser('netlify.cmd')
+        await poser(`${nom === 'promptfoo' ? 'promptfoo' : 'netlify'}.cmd`)
       } else {
         npm.delete(args[3]!)
-        await unlink(bin('netlify.cmd'))
+        await unlink(bin(`${args[3] === 'promptfoo' ? 'promptfoo' : 'netlify'}.cmd`))
       }
       return { code: 0, stdout: '' }
     }

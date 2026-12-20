@@ -663,10 +663,33 @@ export const MembreVueSchema = z.object({
 })
 export type MembreVue = z.infer<typeof MembreVueSchema>
 
-export const EquipeVueSchema = z.object({ id: z.enum(EQUIPES), nom: z.string(), mission: z.string(), avertissement: z.string().nullable(), membres: z.array(MembreVueSchema) })
+export const EquipeVueSchema = z.object({ id: z.enum(EQUIPES), nom: z.string(), mission: z.string(), avertissement: z.string().nullable(), retirables: z.number(), membres: z.array(MembreVueSchema) })
 export type EquipeVue = z.infer<typeof EquipeVueSchema>
 
 /** Un skill d'une collection d'équipe, avec le verdict de la pré-analyse faite sur le fichier du commit relevé. */
+const EtapeEquipeSchema = z.object({
+  membre: z.string(),
+  nom: z.string(),
+  /** Ce que l'application sait en faire : « outil » se pose en un clic ; « skills » se choisit ; le reste n'est pas posé par ce bouton. */
+  action: z.enum(['outil', 'skills', 'plugin', 'connexion', 'guide', 'lien', 'a-decider']),
+  etat: z.enum(['a-poser', 'deja-la', 'pose', 'pas-ici']),
+  detail: z.string().nullable(),
+  /** Ce qu'il faut poser avant lui (uv, Node.js). */
+  manque: z.string().nullable(),
+  importes: z.number()
+})
+export const ApercuEquipeSchema = z.object({
+  equipe: z.enum(EQUIPES),
+  nom: z.string(),
+  avertissement: z.string().nullable(),
+  etapes: z.array(EtapeEquipeSchema),
+  aPoser: z.number(),
+  avant: z.array(z.string()),
+  /** Ce que « Retirer l'équipe » défairait : outils posés pour elle et skills qu'elle a fait importer. */
+  retirables: z.number()
+})
+export type ApercuEquipe = z.infer<typeof ApercuEquipeSchema>
+
 export const SkillEquipeVueSchema = z.object({
   path: z.string(),
   name: z.string(),
@@ -710,6 +733,13 @@ export const CONTRAT = {
     entree: z.object({ membre: z.string().max(40), chemins: z.array(z.string().max(300)).min(1).max(100), confirme: z.boolean().optional() }),
     sortie: z.object({ importes: z.array(SlugSchema), dejaLa: z.number(), refuses: z.array(z.object({ path: z.string(), raison: z.string() })) })
   },
+  'equipes.apercu': { entree: z.object({ equipe: z.enum(EQUIPES) }), sortie: ApercuEquipeSchema },
+  // « accord » : la mise en garde de l'équipe a été lue (exigé seulement pour celles qui en ont une)
+  'equipes.installer': {
+    entree: z.object({ equipe: z.enum(EQUIPES), accord: z.boolean() }),
+    sortie: z.object({ resultats: z.array(z.object({ nom: z.string(), issue: z.enum(['pose', 'deja-la', 'echec', 'saute']), message: z.string().nullable() })) })
+  },
+  'equipes.retirer': { entree: z.object({ equipe: z.enum(EQUIPES) }), sortie: BilanSchema },
   'outils.proposes': { entree: Vide, sortie: z.object({ verifieLe: z.string(), entrees: z.array(OutilProposeSchema) }) },
   // « accord » : la personne a accepté la licence et l'installation d'un programme sur son ordinateur
   'outils.ajouter': { entree: z.object({ id: z.string().max(40), accord: z.literal(true), projetId: Id.optional() }), sortie: z.object({ version: z.string(), lancee: z.boolean().nullable(), connexion: z.string().nullable(), pathAjouter: z.string().nullable() }) },
