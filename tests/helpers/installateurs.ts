@@ -1,4 +1,4 @@
-// Faux « winget », « npm » et lecture du PATH : ils posent et retirent de vrais fichiers dans le faux dossier personnel.
+// Faux « winget », « npm », « uv » et lecture du PATH : ils posent et retirent de vrais fichiers dans le faux dossier personnel.
 import { rm, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { Lancer } from '../../src/main/fs/processus'
@@ -6,6 +6,8 @@ import { ecrireFichier } from './disque'
 import type { BancServices } from './services'
 
 const WINGET_ABSENT = 0x8a150014
+/** Programme fourni par chaque paquet Python (le nom du paquet n'est pas toujours celui du programme). */
+const PROGRAMMES_UV: Record<string, string> = { skillspector: 'skillspector', garak: 'garak', 'cisco-ai-mcp-scanner': 'mcp-scanner', semgrep: 'semgrep' }
 const COMMANDES: Record<string, string> = { 'jqlang.jq': 'jq', 'JohnMacFarlane.Pandoc': 'pandoc', 'OpenJS.NodeJS.LTS': 'node', 'GitHub.cli': 'gh' }
 
 export interface OptionsInstallateurs {
@@ -22,6 +24,8 @@ export interface OptionsInstallateurs {
 export function fauxInstallateurs(banc: () => BancServices, options: OptionsInstallateurs) {
   const winget = new Map<string, string>()
   const npm = new Map<string, string>()
+  /** Paquets Python posés par uv : nom → version. */
+  const uv = new Map<string, string>()
   const appels: string[] = []
   const inscrit = { personnel: ['C:\\Deja'] }
   const dossierDe = (id: string): string => join(banc().home, 'paquets', id)
@@ -63,6 +67,27 @@ export function fauxInstallateurs(banc: () => BancServices, options: OptionsInst
       await rm(dossierDe(id), { recursive: true, force: true })
       return { code: 0, stdout: '' }
     }
+    if (programme === 'uv.exe') {
+      // uv est lancé avec « --no-progress » d'abord, puis « tool … »
+      const [, , action, ...reste] = args
+      appels.push(`uv tool ${[action, ...reste].join(' ')}`)
+      if (action === 'dir') return { code: 0, stdout: `${bin('uvtools')}\n` }
+      if (action === 'list') {
+        if (options.panne) return { code: 2, stdout: '' }
+        return { code: 0, stdout: [...uv].map(([nom, v]) => `${nom} v${v}\n- ${PROGRAMMES_UV[nom]}.exe\n`).join('') }
+      }
+      if (action === 'install') {
+        if (options.echec === 'rien') return { code: 1, stdout: '' }
+        const [nom, version] = reste.at(-1)!.split('==') as [string, string]
+        uv.set(nom, version)
+        await poser(`uvtools/${PROGRAMMES_UV[nom]}.exe`)
+        return { code: 0, stdout: '' }
+      }
+      const nom = reste.at(-1)!
+      uv.delete(nom)
+      await unlink(bin('uvtools', `${PROGRAMMES_UV[nom]}.exe`))
+      return { code: 0, stdout: '' }
+    }
     if (programme === 'node.exe' && args[0]!.endsWith('npm-cli.js')) {
       const [, action] = args as [string, string]
       appels.push(`npm ${args.slice(1).join(' ')}`)
@@ -75,7 +100,8 @@ export function fauxInstallateurs(banc: () => BancServices, options: OptionsInst
       if (action === 'install') {
         const [nom, version] = args[3]!.split('@') as [string, string]
         npm.set(nom, version)
-        await poser(`global/${nom}/package.json`, JSON.stringify({ bin: { netlify: 'bin/run.js' } }))
+        await poser(`global/${nom}/package.json`, JSON.stringify({ bin: { netlify: 'bin/run.js', promptfoo: 'dist/entrypoint.js' } }))
+        await poser(`global/${nom}/dist/entrypoint.js`)
         await poser('netlify.cmd')
       } else {
         npm.delete(args[3]!)
@@ -87,5 +113,5 @@ export function fauxInstallateurs(banc: () => BancServices, options: OptionsInst
     return { code: 0, stdout: '1.0.0' }
   }
   const faits = (debut: string): string[] => appels.filter((a) => a.startsWith(debut))
-  return { lancer, winget, npm, appels, faits, poser, poserNode, inscrit, dossierDe }
+  return { lancer, winget, npm, uv, appels, faits, poser, poserNode, inscrit, dossierDe }
 }

@@ -7,7 +7,7 @@ import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, CaseCarte, Chargement, Dialogue, Donnee, dateJour, useNotifs } from '../ui'
 import { t } from '../i18n'
 
-const VOIES = { winget: t('l’installateur de Windows'), npm: t('l’installateur de Node.js') } as const
+const VOIES = { winget: t('l’installateur de Windows'), npm: t('l’installateur de Node.js'), uv: t('l’installateur de Python (uv)') } as const
 
 /** Désinstaller un programme ne s'annule pas d'un clic : la personne le confirme. */
 export function RetirerOutil({ nom, libelle, occupe, onConfirmer }: { nom: string; libelle: string; occupe: boolean; onConfirmer: () => void }) {
@@ -51,7 +51,7 @@ function Liste({ onChoisir }: { onChoisir: (o: OutilPropose) => void }) {
   if (!r.donnees) return <Chargement texte={t('Lecture de la liste…')} />
   return (
     <>
-      <p className="text-sm text-doux">{t('Une liste courte, comparée aux sources de Microsoft et de Node.js le {0}.', dateJour(r.donnees.verifieLe))}</p>
+      <p className="text-sm text-doux">{t('Une liste courte, comparée aux sources de Microsoft, de Node.js et de Python le {0}.', dateJour(r.donnees.verifieLe))}</p>
       <fieldset className="flex flex-col gap-2">
         <legend className="sr-only">{t('Outils proposés')}</legend>
         {r.donnees.entrees.map((o) => (
@@ -156,10 +156,17 @@ export function AjouterOutil({ onChange }: { onChange: () => void }) {
             <p>
               <Donnee>{choix.nom}</Donnee>{' '}{t('est installé (version')}{' '}<Donnee>{installe.version}</Donnee>).
             </p>
-            {installe.lancee ? (
+            {installe.lancee === null ? (
+              <Alerte ton="info">{t('Il est installé. L’application ne l’a pas lancé : son premier lancement crée des fichiers dans votre dossier personnel.')}</Alerte>
+            ) : installe.lancee ? (
               <Alerte ton="ok">{t('Il se lance correctement. Fermez puis rouvrez Claude Code pour qu’il le voie.')}</Alerte>
             ) : (
               <Alerte ton="attention">{t('Il ne se lance pas encore depuis l’application : fermez votre session Windows, rouvrez-la, puis relisez l’état des lieux.')}</Alerte>
+            )}
+            {installe.pathAjouter && (
+              <Alerte ton="attention">
+                <p>{t('Windows ne le trouvera pas encore : le dossier où ce programme est rangé n’est pas dans la liste de ceux que Windows consulte. Pour l’y ajouter, ouvrez l’« Invite de commandes » de Windows et tapez')} <Donnee>{installe.pathAjouter}</Donnee>.</p>
+              </Alerte>
             )}
             {installe.connexion && (
               <p>

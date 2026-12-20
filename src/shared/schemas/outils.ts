@@ -15,7 +15,9 @@ const Commun = {
   licenceUrl: Https,
   documentation: Https,
   /** La commande que la personne tapera elle-même pour relier l'outil à son compte. */
-  connexion: z.string().optional()
+  connexion: z.string().optional(),
+  /** Comment vérifier qu'il se lance : « version » (par défaut), « aide », ou « aucun » quand le lancer écrit des fichiers chez la personne. */
+  essai: z.enum(['version', 'aide', 'aucun']).optional()
 }
 
 const FicheSchema = z.discriminatedUnion('type', [
@@ -28,6 +30,17 @@ const FicheSchema = z.discriminatedUnion('type', [
     paquet: z.string().regex(/^(@[a-z0-9-]+\/)?[a-z0-9][a-z0-9.-]*$/),
     version: z.string().regex(/^\d+\.\d+\.\d+$/),
     nodeMinimum: z.string().regex(/^\d+(\.\d+)?$/)
+  }),
+  // Programme Python posé par uv : version exacte du programme (ses dépendances, elles, sont résolues à l'installation)
+  z.object({
+    ...Commun,
+    type: z.literal('uv'),
+    paquet: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/),
+    version: z.string().regex(/^\d+\.\d+\.\d+$/),
+    /** Version de Python à demander à uv quand le programme n'en accepte qu'une partie. */
+    python: z.string().regex(/^3\.\d+$/).optional(),
+    /** Jour où ce paquet a été comparé à son dépôt et à PyPI. */
+    verifieLe: z.iso.date()
   })
 ])
 export type FicheOutil = z.infer<typeof FicheSchema>

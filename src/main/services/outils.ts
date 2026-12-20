@@ -5,14 +5,18 @@ import { getOutils, type FicheOutil } from '@shared/schemas/outils'
 import { trouverProjet } from '../core/projets'
 import { installerOutil } from '../fs/changements'
 import { posteAJour } from '../fs/claude-code'
-import { assezRecent, seLance, trouverCommande, trouverNode, type Moyens } from '../fs/outils'
+import { assezRecent, declare, seLance, trouverCommande, trouverNode, trouverUv, uvDansLePath, type Moyens, type Voie } from '../fs/outils'
 import { contexteChangements } from './changements'
 import { ErreurUtilisateur, reprendre, type Services } from './contexte'
 
 export const moyens = async (s: Services): Promise<Moyens> => ({ poste: await posteAJour(s.poste, s.lancer), lancer: s.lancer })
 
+/** La voie d'installation d'une fiche, telle que la couche d'installation la comprend. */
+const voieDe = (f: FicheOutil): Voie => (f.type === 'uv' ? { type: 'uv', paquet: f.paquet, ...(f.python ? { python: f.python } : {}) } : { type: f.type, paquet: f.paquet })
+
 /** Ce qui manque avant de pouvoir installer cet outil, ou null. */
 async function manque(m: Moyens, f: FicheOutil): Promise<string | null> {
+  if (f.type === 'uv') return (await trouverUv(m.poste)) === null ? 'uv' : null
   if (f.type !== 'npm') return null
   const node = await trouverNode(m)
   return node?.npm && assezRecent(node.version, f.nodeMinimum) ? null : `Node.js ${f.nodeMinimum} ou plus récent`
@@ -30,12 +34,13 @@ export async function outilsProposes(s: Services): Promise<Sortie<'outils.propos
       description: f.description,
       commande: f.commande,
       avec: f.type,
-      paquet: f.type === 'npm' ? `${f.paquet} ${f.version}` : f.paquet,
+      paquet: f.type === 'winget' ? f.paquet : `${f.paquet} ${f.version}`,
       licence: f.licence,
       licenceUrl: f.licenceUrl,
       documentation: f.documentation,
       // La commande seule : interroger l'installateur pour toute la liste serait long. Il est consulté avant d'installer
-      dejaLa: (await trouverCommande(m.poste, m.lancer, f.commande)) !== null,
+      // uv ne touche pas au PATH : un programme qu'il a posé n'est connu que de lui
+      dejaLa: (await trouverCommande(m.poste, m.lancer, f.commande)) !== null || (f.type === 'uv' && (await declare(m, voieDe(f)).catch(() => null)) !== null),
       manque: await manque(m, f)
     })
   }
@@ -47,9 +52,16 @@ export async function ajouterOutil(s: Services, e: Entree<'outils.ajouter'>): Pr
   if (!fiche) throw new ErreurUtilisateur('Cet outil n’est pas proposé par l’application.')
   const avant = await manque(await moyens(s), fiche)
   if (avant !== null) throw new ErreurUtilisateur(`Cet outil demande ${avant} : ajoutez-le d’abord depuis cette liste.`)
-  const voie = { type: fiche.type, paquet: fiche.paquet }
+  const voie = voieDe(fiche)
   if (e.projetId !== undefined) trouverProjet(s.etat.get(), e.projetId)
-  const fait = await installerOutil(contexteChangements(s), { commande: fiche.commande, voie, version: fiche.type === 'npm' ? fiche.version : undefined, projetId: e.projetId })
+  const fait = await installerOutil(contexteChangements(s), { commande: fiche.commande, voie, version: fiche.type === 'winget' ? undefined : fiche.version, projetId: e.projetId })
   await reprendre(s, e.projetId)
-  return { version: String(fait.apres ?? ''), lancee: await seLance(await moyens(s), voie, fiche.commande), connexion: fiche.connexion ?? null }
+  const apres = await moyens(s)
+  return {
+    version: String(fait.apres ?? ''),
+    lancee: await seLance(apres, voie, fiche.commande, fiche.essai),
+    connexion: fiche.connexion ?? null,
+    // uv ne modifie pas le PATH : la commande qui l'y inscrit est à taper par la personne
+    pathAjouter: fiche.type === 'uv' && !(await uvDansLePath(apres).catch(() => true)) ? 'uv tool update-shell' : null
+  }
 }

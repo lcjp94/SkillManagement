@@ -1233,7 +1233,6 @@
  "Une installation plus récente existe dans ce dossier : la dernière installation ne peut plus être annulée seule.": "A more recent installation exists in this folder: the last installation can no longer be cancelled on its own.",
  "Une ligne dépasse {0} caractères : elle ne peut pas être analysée sérieusement": "A line is longer than {0} characters: it cannot be checked properly",
  "Une liste courte, comparée aux pages des éditeurs le {0}.": "A short list, compared with the publishers’ pages on {0}.",
- "Une liste courte, comparée aux sources de Microsoft et de Node.js le {0}.": "A short list, compared with Microsoft’s and Node.js’s sources on {0}.",
  "Une rédaction est déjà en cours : attendez qu’elle se termine ou annulez-la.": "A writing job is already in progress: wait for it to finish or cancel it.",
  "Une tâche, une conversation : entre deux sujets, tapez": "One task, one conversation: between two subjects, type",
  "Utilisez-vous déjà l’un de ces services ? (facultatif)": "Do you already use any of these services? (optional)",
@@ -1634,5 +1633,15 @@
  "Cet élément n’a pas de skills à importer depuis cet écran.": "This item has no skills to import from this screen.",
  "Ce fichier n’est pas dans la liste vérifiée de cet élément.": "This file is not in the verified list for this item.",
  "Fichier illisible.": "Unreadable file.",
- "Cocher les vérifiés du domaine {0}": "Tick the verified ones of the {0} domain"
+ "Cocher les vérifiés du domaine {0}": "Tick the verified ones of the {0} domain",
+ "Une liste courte, comparée aux sources de Microsoft, de Node.js et de Python le {0}.": "A short list, compared with Microsoft’s, Node.js’s and Python’s sources on {0}.",
+ "l’installateur de Python (uv)": "the Python installer (uv)",
+ "Analyse approfondie des skills avant de les installer. L’application la reconnaît une fois posée.": "In-depth analysis of skills before you install them. The application recognises it once it is installed.",
+ "Tester la robustesse d’un modèle de langage (injections, fuites). Demande les clés des services testés.": "Test how robust a language model is (injections, leaks). Needs the keys of the services under test.",
+ "Analyser des connexions à des services pour y repérer des risques. Certains de ses moteurs peuvent demander un compte.": "Analyse connections to services to spot risks. Some of its engines may ask for an account.",
+ "Chercher des failles de sécurité dans du code.": "Look for security flaws in code.",
+ "Évaluer et comparer des consignes et des modèles de langage, et tester leur sécurité.": "Evaluate and compare instructions and language models, and test their security.",
+ "Il est installé. L’application ne l’a pas lancé : son premier lancement crée des fichiers dans votre dossier personnel.": "It is installed. The application did not launch it: its first launch creates files in your personal folder.",
+ "Windows ne le trouvera pas encore : le dossier où ce programme est rangé n’est pas dans la liste de ceux que Windows consulte. Pour l’y ajouter, ouvrez l’« Invite de commandes » de Windows et tapez": "Windows will not find it yet: the folder where this program is stored is not in the list of folders Windows looks in. To add it, open the Windows “Command Prompt” and type",
+ "uv n’a pas été trouvé : ajoutez-le d’abord depuis « Outils de l’ordinateur ».": "uv was not found: add it first from “Computer tools”."
 }

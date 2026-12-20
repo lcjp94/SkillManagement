@@ -168,7 +168,7 @@ export function MiseEnPlace({ id }: { id: string }) {
   const installerElement = async (e: Element): Promise<void> => {
     if (e.genre === 'outil') {
       const r = await appeler('outils.ajouter', { id: e.id, accord: true, projetId: id })
-      suivre(cleElement(e), r.lancee ? {} : { note: t('Il ne se lance pas encore depuis l’application : fermez votre session Windows, rouvrez-la, puis revenez ici.') })
+      suivre(cleElement(e), r.lancee === false ? { note: t('Il ne se lance pas encore depuis l’application : fermez votre session Windows, rouvrez-la, puis revenez ici.') } : {})
       return
     }
     const dossier = portee === 'partout' ? ('aucun' as const) : { projetId: id }
