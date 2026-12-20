@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { CHOIX_LANGUE, type Langue } from './i18n'
 import { PorteeReglageSchema } from './schemas/changements'
+import { EQUIPES, NATURES, STATUTS, VOIES } from './schemas/equipes-types'
 import { AssistantIdSchema, LevelIdSchema, SlugSchema } from './schemas/catalog'
 import { ProfileSchema, ProjectSchema } from './schemas/state'
 
@@ -639,6 +640,32 @@ export const OutilProposeSchema = z.object({
 })
 export type OutilPropose = z.infer<typeof OutilProposeSchema>
 
+// --- Équipes ---------------------------------------------------------------------------------------
+
+export const MembreVueSchema = z.object({
+  id: z.string(),
+  nom: z.string(),
+  nature: z.enum(NATURES),
+  voie: z.enum(VOIES),
+  statut: z.enum(STATUTS),
+  depot: z.string(),
+  commit: z.string(),
+  licence: z.string(),
+  version: z.string().nullable(),
+  paquet: z.string().nullable(),
+  cles: z.array(z.string()),
+  prerequis: z.array(z.string()),
+  analyse: z.object({ propres: z.number(), aExaminer: z.number(), refuses: z.number(), illisibles: z.number() }).nullable(),
+  compagnons: z.number().nullable(),
+  remarque: z.string(),
+  /** Relu sur l'ordinateur ; « non-releve » quand l'application n'a aucun moyen sûr de le savoir. */
+  etat: z.enum(['present', 'absent', 'non-releve'])
+})
+export type MembreVue = z.infer<typeof MembreVueSchema>
+
+export const EquipeVueSchema = z.object({ id: z.enum(EQUIPES), nom: z.string(), mission: z.string(), avertissement: z.string().nullable(), membres: z.array(MembreVueSchema) })
+export type EquipeVue = z.infer<typeof EquipeVueSchema>
+
 // --- Les canaux ----------------------------------------------------------------------------------
 
 export const CONTRAT = {
@@ -654,6 +681,7 @@ export const CONTRAT = {
   'changements.defaireTout': { entree: Vide, sortie: BilanSchema },
   'extensions.disponibles': { entree: z.object({ recherche: z.string().max(100) }), sortie: z.object({ entrees: z.array(ExtensionProposeeSchema), total: z.number() }) },
   'extensions.installer': { entree: z.object({ dossier: DossierInventaireSchema, id: z.string().max(210), portee: PorteeReglageSchema }), sortie: Rien },
+  'equipes.liste': { entree: Vide, sortie: z.object({ verifieLe: z.string(), equipes: z.array(EquipeVueSchema) }) },
   'outils.proposes': { entree: Vide, sortie: z.object({ verifieLe: z.string(), entrees: z.array(OutilProposeSchema) }) },
   // « accord » : la personne a accepté la licence et l'installation d'un programme sur son ordinateur
   'outils.ajouter': { entree: z.object({ id: z.string().max(40), accord: z.literal(true), projetId: Id.optional() }), sortie: z.object({ version: z.string(), lancee: z.boolean(), connexion: z.string().nullable() }) },

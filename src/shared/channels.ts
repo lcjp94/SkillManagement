@@ -14,6 +14,7 @@ export const CANAUX = [
   'changements.defaireTout',
   'extensions.disponibles',
   'extensions.installer',
+  'equipes.liste',
   'outils.proposes',
   'outils.ajouter',
   'connexions.proposees',

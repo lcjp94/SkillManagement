@@ -1,0 +1,577 @@
+{
+  "verifieLe": "2026-12-20",
+  "equipes": [
+    {
+      "id": "attack",
+      "nom": "Attack Team",
+      "mission": "Tester la sécurité d’un système que vous possédez ou pour lequel vous avez une autorisation écrite.",
+      "avertissement": "Réservé aux systèmes autorisés : ces éléments servent à attaquer des systèmes. Ne les employez que sur ce que vous possédez ou avec une autorisation écrite."
+    },
+    {
+      "id": "recon",
+      "nom": "Recon Team",
+      "mission": "Rassembler des informations sur une cible : sources ouvertes, services exposés, vulnérabilités connues.",
+      "avertissement": "Réservé aux systèmes autorisés : ces éléments servent à attaquer des systèmes. Ne les employez que sur ce que vous possédez ou avec une autorisation écrite."
+    },
+    {
+      "id": "reverse",
+      "nom": "Reverse Team",
+      "mission": "Analyser des programmes dont on n’a pas le code.",
+      "avertissement": "Réservé aux systèmes autorisés : ces éléments servent à attaquer des systèmes. Ne les employez que sur ce que vous possédez ou avec une autorisation écrite."
+    },
+    {
+      "id": "code",
+      "nom": "Code Team",
+      "mission": "Relire et auditer du code : failles, revues de sécurité, chasse aux bogues.",
+      "avertissement": null
+    },
+    {
+      "id": "guard",
+      "nom": "Guard Team",
+      "mission": "Vérifier les skills, les connexions et les modèles que vous utilisez.",
+      "avertissement": null
+    }
+  ],
+  "membres": [
+    {
+      "id": "hexstrike-ai",
+      "equipe": "attack",
+      "nom": "HexStrike AI",
+      "depot": "https://github.com/0x4m4/hexstrike-ai",
+      "commit": "d689933ff579d839c676c82b231f8e98326c5f04",
+      "licence": "MIT",
+      "nature": "serveur-mcp",
+      "voie": "guide",
+      "statut": "retenu-guide",
+      "prerequis": [
+        "Python 3",
+        "outils offensifs installés (Kali)"
+      ],
+      "remarque": "Serveur à cloner (aucun paquet publié), qui pilote des outils offensifs déjà installés (Kali). Il écoute en local, sans authentification vue dans le code."
+    },
+    {
+      "id": "pentest-ai-agents",
+      "equipe": "attack",
+      "nom": "Pentest AI Agents",
+      "depot": "https://github.com/0xSteph/pentest-ai-agents",
+      "commit": "e5d7aa02c4c0c29a90e4789034b45e0cb7488e89",
+      "licence": "MIT",
+      "nature": "extension-claude",
+      "voie": "plugin",
+      "statut": "retenu",
+      "version": "3.4.0",
+      "place": "pentest-ai-agents",
+      "analyse": {
+        "propres": 32,
+        "aExaminer": 11,
+        "refuses": 10,
+        "illisibles": 0
+      },
+      "remarque": "Extension pour Claude Code : 53 agents spécialisés."
+    },
+    {
+      "id": "kali-mcp",
+      "equipe": "attack",
+      "nom": "Kali MCP Server",
+      "depot": "https://github.com/Wh0am123/MCP-Kali-Server",
+      "commit": "00154c053845b2ec4c3eef49ad09dd9bb2d3b7aa",
+      "licence": "MIT",
+      "nature": "serveur-mcp",
+      "voie": "guide",
+      "statut": "a-decider",
+      "prerequis": [
+        "machine Kali (virtuelle ou WSL)"
+      ],
+      "remarque": "Deux dépôts sont candidats : l’un est empaqueté dans Kali, l’autre demande Docker. Le choix n’est pas fait."
+    },
+    {
+      "id": "claude-red",
+      "equipe": "attack",
+      "nom": "Claude-Red",
+      "depot": "https://github.com/SnailSploit/Claude-Red",
+      "commit": "6196ba7464662de34e8744d359f175d1a7bca530",
+      "licence": "MIT",
+      "nature": "collection-de-skills",
+      "voie": "skills",
+      "statut": "retenu",
+      "version": "v0.3.0",
+      "analyse": {
+        "propres": 22,
+        "aExaminer": 18,
+        "refuses": 35,
+        "illisibles": 4
+      },
+      "remarque": "Collection de 79 skills de sécurité offensive (version 0.3.0). Les autres dépôts du même nom sont des copies."
+    },
+    {
+      "id": "burp-ai-agent",
+      "equipe": "attack",
+      "nom": "Burp AI Agent",
+      "depot": "https://github.com/six2dez/burp-ai-agent",
+      "commit": "b1738c0ef310faee85c59df45827555a6345376a",
+      "licence": "MIT",
+      "nature": "extension-logiciel-tiers",
+      "voie": "guide",
+      "statut": "retenu-guide",
+      "version": "v1.1.0",
+      "prerequis": [
+        "Burp Suite"
+      ],
+      "remarque": "Module de Burp Suite (logiciel tiers) : il se pose dans Burp, pas dans Claude. Des avis de sécurité ont déjà été publiés sur ce dépôt."
+    },
+    {
+      "id": "metasploit-mcp",
+      "equipe": "attack",
+      "nom": "Metasploit MCP",
+      "depot": "https://github.com/GH05TCREW/MetasploitMCP",
+      "commit": "afc792d9ee17540f8a94349b20a3b203e6961a92",
+      "licence": "Apache-2.0",
+      "nature": "serveur-mcp",
+      "voie": "guide",
+      "statut": "retenu-guide",
+      "cles": [
+        "MSF_PASSWORD"
+      ],
+      "prerequis": [
+        "Metasploit Framework",
+        "msfrpcd lancé"
+      ],
+      "remarque": "Se relie à Metasploit, qui doit être installé et lancé avec son service de commande à distance. Demande un mot de passe que vous définissez."
+    },
+    {
+      "id": "claude-osint",
+      "equipe": "recon",
+      "nom": "Claude-OSINT",
+      "depot": "https://github.com/elementalsouls/Claude-OSINT",
+      "commit": "c359ec1b44d01d324ba98698277e96ccbcd3e890",
+      "licence": "MIT",
+      "nature": "collection-de-skills",
+      "voie": "skills",
+      "statut": "retenu",
+      "analyse": {
+        "propres": 5,
+        "aExaminer": 0,
+        "refuses": 4,
+        "illisibles": 1
+      },
+      "compagnons": 19,
+      "remarque": "Collection de 10 skills de renseignement en sources ouvertes."
+    },
+    {
+      "id": "mcp-for-security",
+      "equipe": "recon",
+      "nom": "MCP for Security",
+      "depot": "https://github.com/cyproxio/mcp-for-security",
+      "commit": "51dd537f5829470ebe508afd33186bd1a0459256",
+      "licence": "MIT",
+      "nature": "serveur-mcp",
+      "voie": "aucune",
+      "statut": "ecarte",
+      "remarque": "Dépôt archivé par son auteur : aucun correctif de sécurité à attendre."
+    },
+    {
+      "id": "cve-mcp-server",
+      "equipe": "recon",
+      "nom": "CVE MCP Server",
+      "depot": "https://github.com/mukul975/cve-mcp-server",
+      "commit": "d666bac3743574cecc98bcbf524558c2bf0d8e61",
+      "licence": "Apache-2.0",
+      "nature": "serveur-mcp",
+      "voie": "guide",
+      "statut": "ecarte",
+      "cles": [
+        "GITHUB_TOKEN",
+        "ABUSEIPDB_API_KEY",
+        "GREYNOISE_API_KEY",
+        "SHODAN_API_KEY",
+        "VIRUSTOTAL_API_KEY"
+      ],
+      "remarque": "Écarté : le paquet du même nom sur PyPI est un autre projet, et le dépôt demande cinq clés de services."
+    },
+    {
+      "id": "shodan-mcp",
+      "equipe": "recon",
+      "nom": "Shodan MCP",
+      "depot": "https://github.com/Cyreslab-AI/shodan-mcp-server",
+      "commit": "3744c07de46f76324077bb33f4500c0bfcb7d948",
+      "licence": "MIT",
+      "nature": "serveur-mcp",
+      "voie": "guide",
+      "statut": "a-decider",
+      "cles": [
+        "SHODAN_API_KEY"
+      ],
+      "remarque": "Six dépôts portent ce nom et aucun n’a pu être vérifié. Le choix n’est pas fait."
+    },
+    {
+      "id": "bloodhound-mcp",
+      "equipe": "recon",
+      "nom": "BloodHound MCP",
+      "depot": "https://github.com/mwnickerson/bloodhound_mcp",
+      "commit": "cdb17097e761c8a8622cb93bc3ba49a9e150bb6e",
+      "licence": "GPL-3.0",
+      "nature": "serveur-mcp",
+      "voie": "guide",
+      "statut": "retenu-guide",
+      "cles": [
+        "BLOODHOUND_TOKEN_ID",
+        "BLOODHOUND_TOKEN_KEY"
+      ],
+      "prerequis": [
+        "BloodHound CE"
+      ],
+      "remarque": "Se relie à BloodHound CE, à installer vous-même. Licence GPL-3.0 : rien n’est copié dans l’application."
+    },
+    {
+      "id": "virustotal-mcp",
+      "equipe": "recon",
+      "nom": "VirusTotal MCP",
+      "depot": "https://github.com/w0h1v/mcp-virustotal",
+      "commit": "dbc5ef7d57695851001cf13c77bddb924c6b6f4b",
+      "licence": "MIT",
+      "nature": "serveur-mcp",
+      "voie": "npm",
+      "statut": "retenu",
+      "version": "1.0.42",
+      "paquet": "@burtthecoder/mcp-virustotal",
+      "cles": [
+        "VIRUSTOTAL_API_KEY"
+      ],
+      "prerequis": [
+        "Node.js 20"
+      ],
+      "remarque": "Programme publié sur npm (version 1.0.42). Le dépôt a changé de propriétaire, le publieur du paquet est resté le même. Une clé VirusTotal est obligatoire."
+    },
+    {
+      "id": "ida-pro-mcp",
+      "equipe": "reverse",
+      "nom": "IDA Pro MCP",
+      "depot": "https://github.com/mrexodia/ida-pro-mcp",
+      "commit": "127f4da7aaad8a5eceee98b28a82f7387d22cb4f",
+      "licence": "MIT",
+      "nature": "serveur-mcp",
+      "voie": "guide",
+      "statut": "retenu-guide",
+      "version": "1.4.0",
+      "paquet": "ida-pro-mcp",
+      "prerequis": [
+        "IDA Pro payant",
+        "uv"
+      ],
+      "remarque": "Se relie à IDA Pro (logiciel payant, à posséder). S’installe avec uv."
+    },
+    {
+      "id": "jadx-ai-mcp",
+      "equipe": "reverse",
+      "nom": "JADX AI MCP",
+      "depot": "https://github.com/zinja-coder/jadx-ai-mcp",
+      "commit": "e2275bfb47afbc9e6b7022a19e78456b1ff7f078",
+      "licence": "Apache-2.0",
+      "nature": "extension-logiciel-tiers",
+      "voie": "guide",
+      "statut": "retenu-guide",
+      "version": "v6.5.0",
+      "prerequis": [
+        "JADX",
+        "uv"
+      ],
+      "remarque": "Module de JADX, à poser dans JADX lui-même (version 6.5.0)."
+    },
+    {
+      "id": "binary-ninja-mcp",
+      "equipe": "reverse",
+      "nom": "Binary Ninja MCP",
+      "depot": "https://github.com/fosdickio/binary_ninja_mcp",
+      "commit": "8c5134ee46e2bf44f9a4d846bd971c3e39b3e306",
+      "licence": "GPL-3.0",
+      "nature": "extension-logiciel-tiers",
+      "voie": "guide",
+      "statut": "retenu-guide",
+      "version": "v1.2.1",
+      "prerequis": [
+        "Binary Ninja payant"
+      ],
+      "remarque": "Module de Binary Ninja (logiciel payant). Licence GPL-3.0."
+    },
+    {
+      "id": "ghidra-mcp",
+      "equipe": "reverse",
+      "nom": "GhidraMCP",
+      "depot": "https://github.com/LaurieWired/GhidraMCP",
+      "commit": "1e980252087b2479a21b9ca6d82d5829538651a7",
+      "licence": "Apache-2.0",
+      "nature": "extension-logiciel-tiers",
+      "voie": "guide",
+      "statut": "retenu-guide",
+      "version": "2.0",
+      "prerequis": [
+        "Ghidra 12.1.4",
+        "Java",
+        "uv"
+      ],
+      "remarque": "Module de Ghidra, à poser dans Ghidra, qui demande Java."
+    },
+    {
+      "id": "wiremcp",
+      "equipe": "reverse",
+      "nom": "WireMCP",
+      "depot": "https://github.com/0xKoda/WireMCP",
+      "commit": "7f45f8b2b4adeb76be8c6227eefb38533fdd6b1e",
+      "licence": "MIT",
+      "nature": "serveur-mcp",
+      "voie": "guide",
+      "statut": "a-decider",
+      "prerequis": [
+        "Wireshark (tshark)",
+        "Node.js"
+      ],
+      "remarque": "Pilote Wireshark. Dernière mise à jour en juillet 2025 ; peut demander des droits d’administrateur. Le choix n’est pas fait."
+    },
+    {
+      "id": "radare2-mcp",
+      "equipe": "reverse",
+      "nom": "radare2MCP",
+      "depot": "https://github.com/radareorg/radare2-mcp",
+      "commit": "2b431cdd20ca6f8fb50e5cac5e65529e747ed415",
+      "licence": "MIT",
+      "nature": "serveur-mcp",
+      "voie": "guide",
+      "statut": "retenu-guide",
+      "version": "1.9.0",
+      "prerequis": [
+        "radare2 6.2.6+"
+      ],
+      "remarque": "S’installe avec le gestionnaire de radare2 (r2pm), pas avec l’application."
+    },
+    {
+      "id": "cybersecurity-skills",
+      "equipe": "code",
+      "nom": "Cybersecurity Skills",
+      "depot": "https://github.com/mukul975/Anthropic-Cybersecurity-Skills",
+      "commit": "87435c9b130524649ac81fbc06a886d074600ba5",
+      "licence": "Apache-2.0",
+      "nature": "extension-claude",
+      "voie": "plugin",
+      "statut": "retenu",
+      "version": "1.3.0",
+      "place": "anthropic-cybersecurity-skills",
+      "analyse": {
+        "propres": 601,
+        "aExaminer": 117,
+        "refuses": 100,
+        "illisibles": 0
+      },
+      "compagnons": 3666,
+      "remarque": "818 skills répartis en 29 domaines, posés comme extension. Ce n’est pas un produit d’Anthropic malgré son nom. Les 3 666 fichiers qui accompagnent les skills ne sont pas analysés."
+    },
+    {
+      "id": "security-review",
+      "equipe": "code",
+      "nom": "Security Review",
+      "depot": "https://github.com/anthropics/claude-code-security-review",
+      "commit": "0c6a49f1fa56a1d472575da86a94dbc1edb78eda",
+      "licence": "MIT",
+      "nature": "extension-claude",
+      "voie": "plugin",
+      "statut": "retenu",
+      "place": "claude-plugins-official",
+      "prerequis": [
+        "Python 3.10",
+        "dépôt git"
+      ],
+      "remarque": "Extension officielle de Claude Code. Elle crée un dossier de travail sous ~/.claude/security/ à son premier usage."
+    },
+    {
+      "id": "bug-bounty-prompts",
+      "equipe": "code",
+      "nom": "Bug Bounty Prompts",
+      "depot": "https://github.com/mdpsec/bug-bounty-hunting-prompts",
+      "commit": "ae64f40d05299cb2dd3fe5f731434e9ff5efc99d",
+      "licence": "MIT",
+      "nature": "extension-claude",
+      "voie": "plugin",
+      "statut": "retenu",
+      "version": "v1.0.0",
+      "place": "bug-bounty-hunting-prompts",
+      "analyse": {
+        "propres": 13,
+        "aExaminer": 0,
+        "refuses": 0,
+        "illisibles": 0
+      },
+      "compagnons": 27,
+      "remarque": "13 consignes de chasse aux failles, posées comme extension (version 1.0.0)."
+    },
+    {
+      "id": "trail-of-bits-skills",
+      "equipe": "code",
+      "nom": "Trail of Bits Skills",
+      "depot": "https://github.com/trailofbits/skills",
+      "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "licence": "CC-BY-SA-4.0",
+      "nature": "extension-claude",
+      "voie": "plugin",
+      "statut": "retenu",
+      "place": "trailofbits",
+      "analyse": {
+        "propres": 89,
+        "aExaminer": 4,
+        "refuses": 7,
+        "illisibles": 0
+      },
+      "compagnons": 708,
+      "remarque": "Une centaine de skills d’audit. Licence CC-BY-SA-4.0 : rien n’est embarqué dans l’application, tout est lu sur GitHub à votre demande."
+    },
+    {
+      "id": "pentest-agent",
+      "equipe": "code",
+      "nom": "Pentest Agent",
+      "depot": "https://github.com/Stickman230/claude-pentest",
+      "commit": "0987f0355d1b9916c1f69ee007d75c6e3c64c625",
+      "licence": "MIT",
+      "nature": "extension-claude",
+      "voie": "plugin",
+      "statut": "a-decider",
+      "version": "v2.2.6",
+      "place": "claude-pentest",
+      "analyse": {
+        "propres": 6,
+        "aExaminer": 1,
+        "refuses": 0,
+        "illisibles": 0
+      },
+      "compagnons": 161,
+      "remarque": "Plusieurs petits dépôts se ressemblent ; la proposition (7 skills, version 2.2.6) n’a pas été validée."
+    },
+    {
+      "id": "semgrep-mcp",
+      "equipe": "code",
+      "nom": "Semgrep MCP",
+      "depot": "https://github.com/semgrep/semgrep",
+      "commit": "1ddf67633d7d8330ca701918e1904a750772017c",
+      "licence": "LGPL-2.1",
+      "nature": "outil",
+      "voie": "uv",
+      "statut": "retenu",
+      "version": "1.190.0",
+      "paquet": "semgrep",
+      "commande": "semgrep",
+      "prerequis": [
+        "uv"
+      ],
+      "remarque": "Le dépôt dédié est archivé : le serveur fait désormais partie du programme semgrep (version 1.190.0, licence LGPL-2.1)."
+    },
+    {
+      "id": "skillspector",
+      "equipe": "guard",
+      "nom": "SkillSpector",
+      "depot": "https://github.com/NVIDIA/SkillSpector",
+      "commit": "c41a67a6e4a1832d0af964e4880f3f930863f602",
+      "licence": "Apache-2.0",
+      "nature": "outil",
+      "voie": "uv",
+      "statut": "retenu",
+      "version": "2.14.0",
+      "paquet": "skillspector",
+      "commande": "skillspector",
+      "prerequis": [
+        "uv",
+        "Python 3.12 ou 3.13"
+      ],
+      "remarque": "Analyse approfondie de skills, reconnue par l’application une fois installée. Demande Python 3.12 ou 3.13."
+    },
+    {
+      "id": "garak",
+      "equipe": "guard",
+      "nom": "garak",
+      "depot": "https://github.com/NVIDIA/garak",
+      "commit": "2f6ce45b6f0a375a0274581ac44b8e018703ec5f",
+      "licence": "Apache-2.0",
+      "nature": "outil",
+      "voie": "uv",
+      "statut": "retenu",
+      "version": "0.18.0",
+      "paquet": "garak",
+      "commande": "garak",
+      "prerequis": [
+        "uv"
+      ],
+      "remarque": "Teste des modèles de langage : demande les clés des services testés."
+    },
+    {
+      "id": "mcp-scanner",
+      "equipe": "guard",
+      "nom": "MCP Scanner",
+      "depot": "https://github.com/cisco-ai-defense/mcp-scanner",
+      "commit": "1b1401af43a73a86283b3a9f8b15ce5cc57df301",
+      "licence": "Apache-2.0",
+      "nature": "outil",
+      "voie": "uv",
+      "statut": "retenu",
+      "version": "4.8.9",
+      "paquet": "cisco-ai-mcp-scanner",
+      "commande": "mcp-scanner",
+      "prerequis": [
+        "uv",
+        "Python 3.13"
+      ],
+      "remarque": "Analyse de connexions à des services. Certains de ses moteurs peuvent demander un compte : non vérifié."
+    },
+    {
+      "id": "promptfoo",
+      "equipe": "guard",
+      "nom": "Promptfoo",
+      "depot": "https://github.com/promptfoo/promptfoo",
+      "commit": "475fbc6464577f8443862c9d1ddd14d982c6382d",
+      "licence": "MIT",
+      "nature": "outil",
+      "voie": "npm",
+      "statut": "retenu",
+      "version": "0.128.0",
+      "paquet": "promptfoo",
+      "commande": "promptfoo",
+      "prerequis": [
+        "Node.js"
+      ],
+      "analyse": {
+        "propres": 20,
+        "aExaminer": 0,
+        "refuses": 0,
+        "illisibles": 0
+      },
+      "remarque": "Évaluation de consignes et de modèles, installée par npm (version 0.128.0). Sa collecte éventuelle de statistiques n’a pas été vérifiée."
+    },
+    {
+      "id": "agent-scan",
+      "equipe": "guard",
+      "nom": "Agent Scan",
+      "depot": "https://github.com/snyk/agent-scan",
+      "commit": "32a9920ee0e887379efa0358831fa333a38e58cc",
+      "licence": "Apache-2.0",
+      "nature": "outil",
+      "voie": "uv",
+      "statut": "a-decider",
+      "version": "0.7.4",
+      "paquet": "snyk-agent-scan",
+      "cles": [
+        "SNYK_TOKEN"
+      ],
+      "prerequis": [
+        "uv"
+      ],
+      "remarque": "Demande un jeton Snyk et exécute les commandes des connexions qu’il analyse. Le choix n’est pas fait."
+    },
+    {
+      "id": "awesome-mcp-security",
+      "equipe": "guard",
+      "nom": "Awesome MCP Security",
+      "depot": "https://github.com/Puliczek/awesome-mcp-security",
+      "commit": "15990982fe39aa37d9c4e5181998fd91d32010f2",
+      "licence": "aucune",
+      "nature": "lecture",
+      "voie": "lien",
+      "statut": "retenu",
+      "remarque": "Liste de lecture, sans licence : l’application ne copie rien, elle donne seulement le lien."
+    }
+  ]
+}

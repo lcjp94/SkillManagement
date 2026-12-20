@@ -11,6 +11,7 @@ Code : `src/renderer/src/` (écrans dans `screens/`, composants dans `ui.tsx`, t
 | Nouveau projet (4 étapes) | nom → besoins (+ « autre besoin ») → assistants et dossier (sélecteur natif, mémorisé) → proposition avec couverture, lacunes, arborescence et espace ; « Enregistrer » ou « Enregistrer et appliquer » |
 | Fiche projet | onglets *Skills* (cocher/écarter, couverture, ajouter, suggestions d'ajouts et de retraits sans rien appliquer), *Arborescence*, *Déploiements* (aperçu, installation, désinstallation, annulation, ouvrir le dossier), *Historique* ; modifier, dupliquer, exporter, archiver, supprimer (propose de désinstaller d'abord) |
 | Bibliothèque | recherche, catégorie, badges *Installé* / *Sélectionné*, « Ajouter à un projet » puis message avec le bouton « Installer » |
+| Équipes | cinq lots d'éléments de sécurité (Attack, Recon, Reverse, Code, Guard), **en lecture seule** : statut (retenu, à installer soi-même, choix en attente, écarté), présence relue sur l'ordinateur (extension, programme) ou « non relevé », licence, version, avertissement d'usage des équipes offensives, détail (dépôt et commit relevés, prérequis, clés à définir, analyse à blanc). Aucun bouton d'action : rien ne s'installe encore |
 | Réglages | profil, thème (automatique, clair, sombre) |
 | À propos | auteur et lien LinkedIn, copyright, version, licence |
 

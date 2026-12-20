@@ -29,7 +29,7 @@ export type Dictionnaire = Readonly<Record<string, string>>
 export const CHAMPS_TEXTE: ReadonlySet<string> = new Set([
   'name', 'nom', 'description', 'libelle', 'libelleInstaller', 'libelleCible', 'raison', 'raisons', 'message', 'remarque', 'pourquoi',
   'texte', 'avertissement', 'avertissements', 'erreur', 'erreurs', 'note', 'aFaire', 'manque', 'requiert', 'besoinsLibelles',
-  'retires', 'restaures', 'titre', 'detail'
+  'retires', 'restaures', 'titre', 'detail', 'mission', 'prerequis'
 ])
 
 interface Modele {

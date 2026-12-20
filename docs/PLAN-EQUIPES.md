@@ -1,0 +1,150 @@
+# Plan : les « équipes » thématiques (sécurité)
+
+Date : 20 décembre 2026. Plan seulement, rien n'est codé. Demande : cinq équipes (Attack, Recon, Reverse, Code, Guard) regroupant 30 éléments nommés, avec installation et retrait des serveurs MCP.
+
+> **État au 20 décembre 2026 : E0 et E1 faits.** Résultats de E0 dans [EQUIPES-VERIFICATIONS.md](EQUIPES-VERIFICATIONS.md) ; catalogue dans `src/shared/data/equipes.json` ; écran « Équipes » en lecture seule (entrée de menu, `#/equipes`). La règle d'exfiltration a été resserrée avant E1 (voir `ANALYSE.md`). Ce qui change dans ce plan : les **sous-agents ne sont plus nécessaires** (Pentest AI Agents est une extension, étape E7 supprimée) ; **6 des 30 éléments passent par `claude plugin`** ; l'analyse actuelle refuserait 12 à 44 % de ces collections (§ 4.1 devient une décision à prendre, avec la règle d'exfiltration à corriger d'abord) ; une extension pose ses scripts **sans analyse** (§ 4.2 de EQUIPES-VERIFICATIONS.md) ; deux noms de paquets PyPI appartiennent à d'autres projets, donc **chaque paquet doit être vérifié contre son dépôt**. Les tableaux des § 1 et 2 ci-dessous sont ceux d'avant E0 : le compte rendu fait foi.
+
+## 1. Ce qui a été constaté
+
+**Ces 30 éléments ne sont pas des skills.** Ils se répartissent en cinq natures, qui s'installent chacune autrement :
+
+| Nature | Exemples | Ce que l'application sait faire aujourd'hui |
+|---|---|---|
+| Skills / collections de skills | Claude-Red, Claude-OSINT, Cybersecurity Skills, Trail of Bits | Oui : import GitHub tracé, analysé, mis à jour (S1 à S3) |
+| Sous-agents Claude Code | Pentest AI Agents | **Non** : aucun support de `.claude/agents` |
+| Serveurs MCP | Metasploit, CVE, Shodan, VirusTotal, WireMCP, radare2 | Partiellement : seulement une adresse `https` ou un paquet `npm` à version exacte, **jamais avec clé** |
+| Extensions dans un logiciel tiers | IDA, JADX, Binary Ninja, Ghidra, Burp | **Non**, et pas souhaitable : logiciels souvent payants, installation propre à chacun |
+| Outils en ligne de commande | garak, Promptfoo, Agent Scan, MCP Scanner, SkillSpector | Voies `winget` et `npm` seulement ; **pas de voie Python** (`uv`) |
+| Liste à lire | Awesome MCP Security | Rien à installer : un lien |
+
+Aucun des serveurs de la liste n'est un paquet `npm` déjà épinglé comme ceux de `connexions.json` ; la plupart sont en Python.
+
+## 2. Les 30 éléments : candidat trouvé et point d'attention
+
+Relevé sur GitHub le 20 décembre 2026 (dépôt, licence, dernier envoi). **Ce sont des candidats, pas des fiches vérifiées** : la phase E0 les confronte à leur documentation et les essaie.
+
+### Attack Team
+| Élément | Candidat | Licence | Nature et attention |
+|---|---|---|---|
+| HexStrike AI | `0x4m4/hexstrike-ai` | MIT | Serveur MCP qui pilote 150 outils offensifs : ceux-ci doivent déjà exister (Kali). Guidé |
+| Pentest AI Agents | `0xSteph/pentest-ai-agents` | MIT | **Sous-agents** : nature non gérée |
+| Kali MCP Server | **ambigu** ; candidat `Wh0am123/MCP-Kali-Server` (dernier envoi mars 2026) | MIT | Pont vers une machine Kali : une adresse distante à saisir. Guidé |
+| Claude-Red | `SnailSploit/Claude-Red` (ou `elementalsouls/Claude-BugHunter`, autre dépôt) | MIT | Skills offensifs : voir § 4 (analyse) |
+| Burp AI Agent | `six2dez/burp-ai-agent` | MIT | Extension de Burp Suite. Guidé |
+| Metasploit MCP | `GH05TCREW/MetasploitMCP` | Apache-2.0 | Demande Metasploit et son service RPC. Python. Guidé |
+
+### Recon Team
+| Élément | Candidat | Licence | Nature et attention |
+|---|---|---|---|
+| Claude-OSINT | `elementalsouls/Claude-OSINT` | MIT | 8 skills |
+| MCP for Security | `cyproxio/mcp-for-security` | MIT | **Dépôt archivé** (mars 2026) |
+| Shodan MCP | **ambigu** : `Cyreslab-AI/shodan-mcp-server`, `Vorota-ai/shodan-mcp`, `ADEOSec/mcp-shodan` | MIT / Apache | Clé Shodan obligatoire |
+| CVE MCP Server | `mukul975/cve-mcp-server` | Apache-2.0 | Python, 21 services interrogés, clés facultatives (à vérifier) |
+| BloodHound MCP | **ambigu** : `MorDavid/BloodHound-MCP-AI` (**sans licence**), `mwnickerson/bloodhound_mcp` (GPL-3.0) | | Demande BloodHound CE et sa base. Guidé |
+| VirusTotal MCP | `w0h1v/mcp-virustotal` (ancien `BurtTheCoder/…`) | MIT | **Le dépôt a changé de propriétaire** : vérifier l'éditeur du paquet `npm` avant tout. Clé obligatoire |
+
+### Reverse Team
+| Élément | Candidat | Licence | Nature et attention |
+|---|---|---|---|
+| IDA Pro MCP | `mrexodia/ida-pro-mcp` | MIT | Demande IDA Pro (payant). Guidé |
+| JADX AI MCP | `zinja-coder/jadx-ai-mcp` | Apache-2.0 | Extension de JADX (Java). Guidé |
+| Binary Ninja MCP | `fosdickio/binary_ninja_mcp` | **GPL-3.0** | Extension de Binary Ninja (payant). Guidé |
+| GhidraMCP | `LaurieWired/GhidraMCP` | Apache-2.0 | Extension Ghidra + pont Python. Guidé |
+| WireMCP | `0xKoda/WireMCP` | MIT | Demande Wireshark ; la capture en direct demande des droits d'administrateur (l'application ne les lance jamais). Dernier envoi : juillet 2025 |
+| radare2MCP | `radareorg/radare2-mcp` | MIT | Programme en C, demande radare2 |
+
+### Code Team
+| Élément | Candidat | Licence | Nature et attention |
+|---|---|---|---|
+| Cybersecurity Skills | `mukul975/Anthropic-Cybersecurity-Skills` | Apache-2.0 | **817 skills**, 29 domaines. Le nom du dépôt contient « Anthropic » mais ce n'est pas un produit d'Anthropic : afficher l'éditeur réel |
+| Security Review | `anthropics/claude-code-security-review` (MIT) est une action GitHub ; Claude Code a déjà une commande de revue de sécurité | | **À préciser** : rien à installer, ou l'action pour l'intégration continue |
+| Bug Bounty Prompts | **introuvable** (seulement de petits dépôts sans suite) | | Lien nécessaire |
+| Trail of Bits Skills | `trailofbits/skills` | **CC-BY-SA-4.0** | Probablement une extension (place de marché). Partage dans les mêmes conditions : ne jamais embarquer son contenu dans l'installeur |
+| Pentest Agent | **ambigu**, plusieurs petits dépôts | | Lien nécessaire |
+| Semgrep MCP | `semgrep/mcp` | MIT | **Dépôt archivé** (octobre 2025) ; probablement intégré depuis à la commande `semgrep` : à vérifier |
+
+### Guard Team
+| Élément | Candidat | Licence | Nature et attention |
+|---|---|---|---|
+| SkillSpector | `NVIDIA/SkillSpector` | Apache-2.0 | Déjà reconnu par l'application (analyse approfondie facultative) : il manque l'installation |
+| garak | `NVIDIA/garak` | Apache-2.0 | Outil Python. Teste des modèles de langage, avec leurs clés |
+| MCP Scanner | `cisco-ai-defense/mcp-scanner` | Apache-2.0 | Outil Python ; certains moteurs demandent un compte (à vérifier) |
+| Promptfoo | `promptfoo/promptfoo` | MIT | `npm` : la voie existe déjà |
+| Agent Scan | `snyk/agent-scan` | Apache-2.0 | Outil Python. **À vérifier : envoie-t-il des données à un service ?** (l'application ne se connecte à internet que sur demande) |
+| Awesome MCP Security | `Puliczek/awesome-mcp-security` | **aucune** | Une liste : un lien « À lire », jamais une copie |
+
+## 3. Modèle : une équipe est un lot d'éléments déjà gérés
+
+Pas de nouveau moteur d'installation : une équipe **orchestre** ce qui existe.
+
+- **Catalogue** `src/shared/data/equipes.json` (même forme que `connexions.json` et `outils.json`), validé par zod. Une équipe : nom, mission, avertissement, membres. Un membre : nature, dépôt, licence, éditeur, **version exacte ou commit épinglé**, date de vérification, prérequis, clés demandées, niveau de risque.
+- **Skills** : l'import GitHub existant, au commit épinglé. Pour les grandes collections (817), choix **par domaine**, jamais « tout » : chaque skill coûte du contexte, ce qui contredit l'économie de jetons de l'application.
+- **Serveurs MCP** : on étend `connexions` (voir § 5).
+- **Outils** : on ajoute la voie `uv` (`uv tool install paquet==version`, retrait `uv tool uninstall`) à côté de `winget` et `npm`. `uv` est déjà dans la liste des outils.
+- **Éléments guidés** (extensions de logiciels tiers, Kali, Metasploit, BloodHound) : l'application **détecte et explique, n'installe pas**. Fiche avec « présent / absent », lien officiel, étapes. Seul ce qui est posé par l'application est retiré, comme partout.
+- **Listes** : un lien.
+- **Journal** : chaque changement reçoit une étiquette `equipe`. « Retirer l'équipe » défait en ordre inverse (skills, puis connexions, puis outils), et **ne retire pas un élément encore demandé par une autre équipe**. Ce qui existait avant n'est jamais retiré (règle actuelle).
+- **Portée** : par défaut **projet ou local, jamais « partout »**. Une équipe offensive chargée dans chaque session coûte des jetons et élargit ce qu'une injection de consigne peut atteindre.
+
+## 4. Sécurité : les points à trancher
+
+1. **L'analyse des skills va refuser des skills offensifs.** Les règles actuelles refusent sans possibilité de forcer ce qui touche à l'exécution distante, la destruction, l'exfiltration ou le contournement de garde-fous : c'est le vocabulaire normal de Claude-Red ou de Pentest AI Agents. Avant toute décision, **mesurer** (E0) combien de skills de chaque équipe sont refusés. Options ensuite : garder le refus (ces skills restent non installables), ou une confirmation renforcée propre aux équipes offensives, limitée aux motifs attendus (vocabulaire d'exploitation) et gardant le refus pour l'exfiltration, l'obfuscation et l'injection. **Je ne toucherai pas aux règles sans votre décision.**
+2. **L'analyse ne certifie pas un serveur MCP ni un outil** (déjà écrit dans `PLAN-REFONTE.md`). Protections : version exacte, éditeur affiché, licence, date de dernier envoi, mention « dépôt archivé » ou « changé de propriétaire ».
+3. **Avertissement d'usage** à la première activation d'une équipe Attack, Recon ou Reverse : à n'utiliser que sur des systèmes que vous possédez ou pour lesquels vous avez une autorisation écrite. Un accord à cocher, une fois.
+4. **Clés** (Shodan, VirusTotal…) : jamais saisies ni stockées par l'application. Le serveur reçoit `${VARIABLE}`; l'application indique comment la définir sous Windows et **vérifie seulement qu'elle existe**, sans jamais la lire.
+5. **Injection de consigne** : Shodan, VirusTotal, CVE et OSINT ramènent du texte venu de tiers dans la conversation. Proposer, sans jamais l'imposer, les garde-fous de refus existants (ex. lecture de `.env`). Les permissions de Claude Code ne sont jamais assouplies.
+6. **Licences** : rien n'est embarqué dans l'installeur ; tout est lu sur GitHub à la demande de la personne (comme S1 à S3). C'est ce qui rend possible le GPL-3.0 et le CC-BY-SA-4.0.
+7. **Administrateur** : WireMCP, Wireshark, Metasploit peuvent en demander. L'application ne l'obtient jamais d'elle-même.
+
+## 5. Installer et retirer des serveurs MCP : ce qu'il faut ajouter
+
+| Besoin | Aujourd'hui | À ajouter |
+|---|---|---|
+| Lancement par `npx` à version exacte | oui | rien |
+| Lancement par `uvx` à version exacte (`paquet==x.y.z`) | non | nouveau type de fiche `programme-python`, prérequis `uv` (déjà installable) |
+| Lancement depuis un dépôt cloné | non | **refusé** : cloner puis exécuter du code non épinglé |
+| Clé d'API | refusée | champ `cles: [NOM_VARIABLE]` ; présence vérifiée, valeur jamais lue |
+| Prérequis (Java, Wireshark, Metasploit, IDA…) | non | `prerequis[]` détectés (commande, dossier, port local) ; affichés « présent / absent » ; installation toujours à la personne |
+| Vérification | `claude mcp get` | idem, plus un message dédié « le logiciel n'est pas ouvert » |
+| Retrait | `logout` puis `remove` | idem ; `uvx` ne pose rien de permanent : retirer la connexion suffit (le cache de `uv` reste, noté dans la doc) |
+| Application Claude (discussion) | `npx` seulement | pas de nouveauté : les serveurs Python restent pour Claude Code |
+
+## 6. Jalons
+
+Chaque jalon se termine comme les précédents : typecheck, lint, tests, build, parcours dans l'application compilée, documentation, compte rendu de ce qui n'a **pas** été vérifié. Taille indicative (non mesurée) entre parenthèses.
+
+| Jalon | Contenu | Critère de sortie |
+|---|---|---|
+| **E0 · Vérifications** (petit, sans code) | Un dépôt retenu par élément ; lire README et manifestes : nature, méthode d'installation, version, prérequis, clés, ports, système, licence, éditeur ; **analyser à blanc** chaque lot de skills avec l'analyseur actuel ; essai d'installation dans un espace jetable, avec votre accord, comme pour `jq` | `docs/EQUIPES-VERIFICATIONS.md` et un `equipes.json` brouillon ; décision sur le § 4.1 |
+| **E1 · Catalogue et écran en lecture seule** (moyen) | Schéma zod, `equipes.json`, écran « Équipes » : membres, état relu sur le disque, prérequis, licences, avertissements. Rien ne s'installe | Tests de schéma (versions épinglées, liens `https`, licence et date présentes) ; anglais complet |
+| **E2 · Skills d'équipe** (moyen) | Import au commit épinglé, sélection par domaine, résultat d'analyse par skill, étiquette `equipe` au journal | Un skill refusé est montré avec sa raison, jamais installé |
+| **E3 · Serveurs MCP** (gros) | Type `programme-python`, clés par variable, prérequis détectés, ajout, vérification, retrait | Essai avec le vrai `claude mcp` en configuration jetable ; retrait rend l'état d'avant |
+| **E4 · Outils Python** (moyen) | Voie `uv` pour garak, MCP Scanner, Agent Scan, SkillSpector ; `promptfoo` par `npm` | Installer puis retirer chacun dans un préfixe jetable ; déjà présent : jamais retiré |
+| **E5 · Équipe en un clic** (moyen) | Aperçu de tout ce qui sera posé, portée projet par défaut, accord d'usage, installation dans l'ordre, retrait en ordre inverse sans toucher à ce qu'une autre équipe utilise, reprise après coupure | Parcours complet par équipe ; « retirer l'équipe » rend l'état d'avant |
+| **E6 · Éléments guidés** (petit) | Fiches de détection et d'explication pour IDA, Ghidra, JADX, Binary Ninja, Burp, Kali, Metasploit, BloodHound | Aucun fichier posé sans l'être par une voie du journal |
+| ~~E7 · Sous-agents~~ | Supprimée par E0 : Pentest AI Agents est une extension Claude Code, la voie `claude plugin` suffit | |
+| **E2 bis · Analyse d'une extension avant installation** (moyen, à décider) | L'application lit l'extension au commit épinglé, analyse **tous** ses fichiers texte (scripts compris), montre le résultat, puis installe | Aucune extension posée sans analyse |
+
+Ordre conseillé : E0, E1, E2, E4, E3, E5, E6. Les skills et les outils d'abord : ils réutilisent le plus de code existant et se testent sans logiciel tiers.
+
+## 7. Ce qui ne sera pas vérifiable ici
+
+- Le poste de développement est un Windows 11 : aucune machine Kali, aucun IDA, Binary Ninja ni Burp. Les éléments guidés ne seront essayés que jusqu'à la détection « absent ».
+- Metasploit, BloodHound et Wireshark ne sont pas installés : leurs serveurs ne seront pas lancés contre le vrai logiciel, sauf si vous les installez.
+- Les clés (Shodan, VirusTotal) n'ont pas de compte d'essai : jamais appelées pour de vrai.
+- macOS et Linux : aucun essai, comme pour le reste de l'application.
+
+## 8. Questions ouvertes
+
+1. Les cinq éléments à décider (Kali MCP, Shodan MCP, WireMCP, Pentest Agent, Agent Scan) : voir EQUIPES-VERIFICATIONS.md § 4.
+2. Politique d'analyse du § 4.1, maintenant que la mesure est faite.
+3. Extension complète sans analyse, ou analyse préalable de ses fichiers (E2 bis).
+4. Où placer l'écran : une entrée « Équipes » dans le menu, ou un onglet de la Bibliothèque.
+
+## 9. Ce que E1 a fait (20 décembre 2026)
+
+- **Catalogue** `src/shared/data/equipes.json` : 5 équipes, 30 membres. Schéma `src/shared/schemas/equipes.ts` (valeurs permises dans `equipes-types.ts`, sans données, pour que l'interface ne les embarque pas). Le chargement échoue si un commit n'a pas 40 caractères, si le dépôt n'est pas un `https://github.com/…`, si une licence manque, si un paquet `npm` ou `uv` n'a pas sa version exacte, ou si une extension n'a pas le nom de sa place.
+- **Écran « Équipes »** (menu, `#/equipes`), canal `equipes.liste`, service `src/main/services/equipes.ts`. **Lecture seule** : aucun bouton, rien d'écrit. « Présent » n'est dit que pour ce que l'application sait relever : une extension de Claude Code (par le nom de sa place) et un programme (par sa commande, pour 5 d'entre eux). Tout le reste est « Non relevé » : jamais « présent » ni « absent » sans preuve.
+- **Choix pris par défaut, à confirmer** : entrée de menu « Équipes » plutôt qu'un onglet de la Bibliothèque (le sujet couvre aussi des outils et des connexions, pas seulement des skills) ; les 5 membres « à décider » sont affichés avec la pastille « Choix en attente », sans action, de même que les 2 écartés avec leur raison.
+- **Pas fait volontairement** : la détection d'une connexion déjà branchée, d'un skill déjà importé ou d'un logiciel tiers (IDA, Ghidra, Burp…). Elle viendra avec l'étape qui pose ces éléments (E2 pour les skills, E3 pour les connexions, E6 pour les logiciels tiers).
+- **Anglais** : mission, avertissement, remarque et prérequis de chaque membre sont traduits ; un test l'exige.
