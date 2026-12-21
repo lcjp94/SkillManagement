@@ -207,7 +207,7 @@ function DialogueApercu({ fiche, d, racineInitiale, onFermer, onChange }: { fich
   const bascule = (liste: string[], set: (l: string[]) => void, valeur: string, coche: boolean) => set(coche ? [...liste, valeur] : liste.filter((v) => v !== valeur))
   const manqueConfirmation = apercu ? apercu.apercu.ecrasements.some((k) => !ecrasements.includes(k)) : true
   const aEcrire = apercu?.choix.aEcrire.length ?? 0
-  const nouveaux = apercu ? apercu.choix.aEcrire.filter((s) => !apercu.choix.dejaInstalles.includes(s)) : []
+  const nouveaux = apercu ? apercu.choix.aEcrire.filter((s) => !apercu.choix.dejaInstalles.includes(s) && !apercu.choix.misesAJour.includes(s)) : []
 
   return (
     <Dialogue
@@ -276,6 +276,19 @@ function DialogueApercu({ fiche, d, racineInitiale, onFermer, onChange }: { fich
                 <h3 className="font-semibold">{t('Nouveaux skills')}</h3>
                 <ul className="list-disc pl-5">
                   {nouveaux.map((s) => (
+                    <li key={s}>
+                      <Donnee>{nom(s)}</Donnee>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {apercu.choix.misesAJour.length > 0 && (
+              <section className="flex flex-col gap-1.5">
+                <h3 className="font-semibold">{t('Nouvelle version à installer')}</h3>
+                <p className="text-sm text-doux">{t('Ces skills sont déjà installés ici, dans une version plus ancienne que celle de votre bibliothèque. Les fichiers remplacés sont gardés en sauvegarde.')}</p>
+                <ul className="list-disc pl-5">
+                  {apercu.choix.misesAJour.map((s) => (
                     <li key={s}>
                       <Donnee>{nom(s)}</Donnee>
                     </li>

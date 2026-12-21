@@ -18,6 +18,7 @@ function intitule(c: ChangementVue): string {
   if (c.nature === 'connexion') return t('Connexion ajoutée')
   if (c.nature === 'outil') return t('Outil installé')
   if (c.nature === 'extension-installee') return t('Extension installée')
+  if (c.nature === 'place-extensions') return t('Dossier d’extensions préparé')
   if (c.nature === 'extension-etat') return c.apres === false ? t('Extension désactivée') : t('Extension réactivée')
   return c.apres === null || c.apres === 'on' ? t('Skill réveillé') : 'Skill mis en sommeil'
 }
@@ -25,7 +26,7 @@ function intitule(c: ChangementVue): string {
 const LIEUX = { partout: t('Tous vos projets'), ici: t('Ce dossier, pour vous seul'), equipe: t('Ce dossier, partagé') } as const
 const nomCourt = (c: ChangementVue): string => (c.nature === 'extension-installee' || c.nature === 'extension-etat' ? c.nom.split('@')[0]! : c.nom)
 /** Ce qui a été ajouté se retire ; un réglage se défait. */
-const ajout = (c: ChangementVue): boolean => c.nature === 'extension-installee' || c.nature === 'connexion' || c.nature === 'outil'
+const ajout = (c: ChangementVue): boolean => c.nature === 'extension-installee' || c.nature === 'connexion' || c.nature === 'outil' || c.nature === 'place-extensions'
 
 function LigneChangement({ c, onDefaire, occupe }: { c: ChangementVue; onDefaire?: () => void; occupe: boolean }) {
   return (

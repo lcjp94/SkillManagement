@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { CHOIX_LANGUE, type Langue } from './i18n'
 import { PorteeReglageSchema } from './schemas/changements'
+import { EQUIPES, NATURES, STATUTS, VOIES } from './schemas/equipes-types'
 import { AssistantIdSchema, LevelIdSchema, SlugSchema } from './schemas/catalog'
 import { ProfileSchema, ProjectSchema } from './schemas/state'
 
@@ -26,6 +27,21 @@ const Analyse = z.enum(['clean', 'warning', 'danger'])
 
 // --- Référentiels et catalogue -----------------------------------------------------------------
 
+/** D'où vient un skill importé : de quoi le retrouver et savoir quelle version on a. Absent pour un skill intégré ou rédigé ici. */
+export const ProvenanceVueSchema = z.object({
+  repo: z.string(),
+  path: z.string(),
+  /** Lien permanent vers le fichier, à la version importée (ou à la version courante si elle est inconnue). */
+  url: z.string(),
+  commit: z.string().optional(),
+  /** `null` : le dépôt ne déclare aucune licence ; absent : non relevée. */
+  licence: z.string().nullable().optional(),
+  version: z.string().optional(),
+  importeLe: z.string().optional(),
+  misAJourLe: z.string().optional()
+})
+export type ProvenanceVue = z.infer<typeof ProvenanceVueSchema>
+
 export const SkillVueSchema = z.object({
   slug: SlugSchema,
   name: z.string(),
@@ -36,7 +52,10 @@ export const SkillVueSchema = z.object({
   source: z.enum(['integre', 'genere', 'importe']),
   analyse: Analyse,
   environments: z.array(AssistantIdSchema),
-  levels: z.array(LevelIdSchema)
+  levels: z.array(LevelIdSchema),
+  /** Titres du texte du skill (cinq au plus) : ce qu'il contient, pour l'info-bulle. */
+  sections: z.array(z.string()),
+  provenance: ProvenanceVueSchema.optional()
 })
 export type SkillVue = z.infer<typeof SkillVueSchema>
 
@@ -78,15 +97,31 @@ export const CouvertureVueSchema = z.object({
 })
 export type CouvertureVue = z.infer<typeof CouvertureVueSchema>
 
+/** Où en est un skill importé par rapport à son dépôt. « modifie » : le dépôt a une autre version que la nôtre. */
+export const EtatMajSkillSchema = z.enum(['a-jour', 'modifie', 'supprime', 'inaccessible', 'fige'])
+export type EtatMajSkill = z.infer<typeof EtatMajSkillSchema>
+
 export const BibliothequeSkillSchema = SkillVueSchema.extend({
   selectionneDans: z.array(z.object({ id: Id, nom: z.string() })),
-  installe: z.boolean()
+  installe: z.boolean(),
+  /** La personne ne veut plus de proposition de mise à jour pour ce skill. */
+  fige: z.boolean(),
+  /** Une version précédente est gardée : on peut y revenir. */
+  precedente: z.boolean(),
+  /** Résultat de la dernière vérification (absent : jamais vérifié). */
+  verification: EtatMajSkillSchema.optional()
 })
 export type BibliothequeSkill = z.infer<typeof BibliothequeSkillSchema>
 
 // --- Projets -------------------------------------------------------------------------------------
 
-export const EtatProjetSchema = z.object({ type: z.enum(['jamais', 'a-jour', 'a-installer']), nombre: z.number().int().nonnegative() })
+export const EtatProjetSchema = z.object({
+  type: z.enum(['jamais', 'a-jour', 'a-installer']),
+  /** Skills à écrire : ceux qui manquent, et ceux qui sont installés dans une version plus ancienne. */
+  nombre: z.number().int().nonnegative(),
+  /** Parmi eux, ceux qui sont déjà installés mais pas dans leur version actuelle. */
+  misesAJour: z.number().int().nonnegative()
+})
 export type EtatProjet = z.infer<typeof EtatProjetSchema>
 
 export const ProjetCarteSchema = z.object({
@@ -116,6 +151,8 @@ export const DeploiementVueSchema = z.object({
   partout: z.boolean(),
   installes: z.array(z.object({ slug: SlugSchema, etat: z.enum(['installe', 'modifie']) })),
   aInstaller: z.array(SlugSchema),
+  /** Installés dans ce dossier, mais dans une version plus ancienne que celle du skill aujourd'hui. */
+  misesAJour: z.array(SlugSchema),
   /** Texte du bouton d'installation : « Installer 3 nouveaux skills », « Tout est déjà installé »… */
   libelleInstaller: z.string(),
   /** Dernière installation de cet assistant dans ce dossier ; annulable seulement si aucune plus récente n'existe dans le dossier. */
@@ -234,7 +271,7 @@ export const ApercuSchema = z.object({
 })
 export type ApercuVue = z.infer<typeof ApercuSchema>
 
-export const ChoixSkillsSchema = z.object({ aEcrire: z.array(z.string()), dejaInstalles: z.array(z.string()), libelle: z.string() })
+export const ChoixSkillsSchema = z.object({ aEcrire: z.array(z.string()), dejaInstalles: z.array(z.string()), misesAJour: z.array(z.string()), libelle: z.string() })
 
 export const DemandeDeploiementSchema = z.object({
   projetId: Id,
@@ -392,7 +429,41 @@ export const NouveauSkillSchema = z.object({
 
 export const ReferenceSkillSchema = z.object({ repo: z.string().max(200), path: z.string().max(300), ref: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/).optional() })
 
+export const VerificationSkillVueSchema = z.object({ slug: SlugSchema, name: z.string(), repo: z.string(), etat: EtatMajSkillSchema, message: z.string().optional() })
+export const MisesAJourSkillsVueSchema = z.object({
+  /** Date de la dernière vérification (null : jamais). */
+  verifieLe: z.string().nullable(),
+  /** La vérification automatique à l'ouverture est-elle activée ? Désactivée par défaut. */
+  auto: z.boolean(),
+  etats: z.record(SlugSchema, EtatMajSkillSchema)
+})
+export type MisesAJourSkillsVue = z.infer<typeof MisesAJourSkillsVueSchema>
+
+const VersionDistanteVueSchema = z.object({
+  commit: z.string().optional(),
+  version: z.string().optional(),
+  licence: z.string().nullable().optional(),
+  date: z.string().optional()
+})
+export const ApercuMiseAJourVueSchema = z.object({
+  slug: SlugSchema,
+  name: z.string(),
+  /** Le dépôt a exactement la même version que la nôtre. */
+  identique: z.boolean(),
+  actuelle: VersionDistanteVueSchema,
+  nouvelle: VersionDistanteVueSchema,
+  /** La licence déclarée par le dépôt n'est plus celle de l'import. */
+  licenceChangee: z.boolean(),
+  analyse: AnalyseSkillVueSchema,
+  ajoutees: z.number().int(),
+  retirees: z.number().int(),
+  lignes: z.array(z.object({ type: z.enum(['+', '-', ' ']), texte: z.string() })),
+  tronque: z.boolean()
+})
+export type ApercuMiseAJourVue = z.infer<typeof ApercuMiseAJourVueSchema>
+
 export const SkillDistantVueSchema = ReferenceSkillSchema.extend({ name: z.string(), description: z.string(), url: z.string() })
+export type SkillDistantVue = z.infer<typeof SkillDistantVueSchema>
 
 export const ApercuImportVueSchema = z.object({
   name: z.string(),
@@ -507,7 +578,7 @@ const Message = z.object({ message: z.string().nullable() })
 export const ChangementVueSchema = z.object({
   id: z.string(),
   le: z.string(),
-  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil', 'connexion-application', 'archive-skill']),
+  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil', 'connexion-application', 'archive-skill', 'place-extensions']),
   nom: z.string(),
   portee: PorteeReglageSchema,
   dossier: z.string().nullable(),
@@ -558,7 +629,7 @@ export const OutilProposeSchema = z.object({
   editeur: z.string(),
   description: z.string(),
   commande: z.string(),
-  avec: z.enum(['winget', 'brew', 'npm']),
+  avec: z.enum(['winget', 'brew', 'npm', 'uv']),
   paquet: z.string(),
   licence: z.string(),
   licenceUrl: z.string(),
@@ -568,6 +639,127 @@ export const OutilProposeSchema = z.object({
   manque: z.string().nullable()
 })
 export type OutilPropose = z.infer<typeof OutilProposeSchema>
+
+// --- Équipes ---------------------------------------------------------------------------------------
+
+export const MembreVueSchema = z.object({
+  id: z.string(),
+  nom: z.string(),
+  nature: z.enum(NATURES),
+  voie: z.enum(VOIES),
+  statut: z.enum(STATUTS),
+  depot: z.string(),
+  commit: z.string(),
+  licence: z.string(),
+  version: z.string().nullable(),
+  paquet: z.string().nullable(),
+  cles: z.array(z.string()),
+  prerequis: z.array(z.string()),
+  analyse: z.object({ propres: z.number(), aExaminer: z.number(), refuses: z.number(), illisibles: z.number() }).nullable(),
+  compagnons: z.number().nullable(),
+  remarque: z.string(),
+  /** Relu sur l'ordinateur ; « non-releve » quand l'application n'a aucun moyen sûr de le savoir. */
+  etat: z.enum(['present', 'absent', 'non-releve']),
+  /** Vrai si un guide d'installation existe pour cet élément. */
+  aUnGuide: z.boolean()
+})
+export type MembreVue = z.infer<typeof MembreVueSchema>
+
+/** Le guide d'un élément à installer soi-même : ce qui est déjà là sur l'ordinateur, les étapes, ce qu'il faut savoir avant. */
+export const GuideMembreSchema = z.object({
+  membre: z.string(),
+  nom: z.string(),
+  logiciels: z.array(z.object({ nom: z.string(), payant: z.boolean(), etat: z.enum(['present', 'non-trouve', 'non-releve']) })),
+  etapes: z.array(z.string()),
+  avertissements: z.array(z.string()),
+  /** Clés que le serveur lit : seule leur présence est connue, jamais leur valeur. */
+  cles: z.array(z.object({ nom: z.string(), definie: z.boolean() })),
+  commandes: z.array(z.string()),
+  /** Le guide d'origine, tel qu'il était au commit relevé. */
+  lien: z.string()
+})
+export type GuideMembre = z.infer<typeof GuideMembreSchema>
+
+export const EquipeVueSchema = z.object({ id: z.enum(EQUIPES), nom: z.string(), mission: z.string(), avertissement: z.string().nullable(), retirables: z.number(), membres: z.array(MembreVueSchema) })
+export type EquipeVue = z.infer<typeof EquipeVueSchema>
+
+/** Un skill d'une collection d'équipe, avec le verdict de la pré-analyse faite sur le fichier du commit relevé. */
+const EtapeEquipeSchema = z.object({
+  membre: z.string(),
+  nom: z.string(),
+  /** Ce que l'application sait en faire : « outil » se pose en un clic ; « skills » se choisit ; le reste n'est pas posé par ce bouton. */
+  action: z.enum(['outil', 'skills', 'plugin', 'connexion', 'guide', 'lien', 'a-decider']),
+  etat: z.enum(['a-poser', 'deja-la', 'pose', 'pas-ici']),
+  detail: z.string().nullable(),
+  /** Ce qu'il faut poser avant lui (uv, Node.js). */
+  manque: z.string().nullable(),
+  /** Clés que le serveur lit : seule leur présence est connue, jamais leur valeur. */
+  cles: z.array(z.object({ nom: z.string(), definie: z.boolean() })),
+  importes: z.number()
+})
+export const ApercuEquipeSchema = z.object({
+  equipe: z.enum(EQUIPES),
+  nom: z.string(),
+  avertissement: z.string().nullable(),
+  etapes: z.array(EtapeEquipeSchema),
+  aPoser: z.number(),
+  avant: z.array(z.string()),
+  /** Ce que « Retirer l'équipe » défairait : outils posés pour elle et skills qu'elle a fait importer. */
+  retirables: z.number()
+})
+export type ApercuEquipe = z.infer<typeof ApercuEquipeSchema>
+
+export const SkillEquipeVueSchema = z.object({
+  path: z.string(),
+  name: z.string(),
+  description: z.string(),
+  verdict: z.enum(['clean', 'warning', 'danger', 'illisible']),
+  raisons: z.array(z.string()),
+  dejaImporte: z.boolean()
+})
+export type SkillEquipeVue = z.infer<typeof SkillEquipeVueSchema>
+export const SkillsEquipeVueSchema = z.object({
+  membre: z.string(),
+  nom: z.string(),
+  depot: z.string(),
+  commit: z.string(),
+  licence: z.string(),
+  /** GitHub n'a pas rendu toute la liste : des skills peuvent manquer. */
+  tronque: z.boolean(),
+  domaines: z.array(z.object({ nom: z.string(), skills: z.array(SkillEquipeVueSchema) }))
+})
+export type SkillsEquipeVue = z.infer<typeof SkillsEquipeVueSchema>
+
+const ProblemeExtension = z.object({ chemin: z.string(), raison: z.string() })
+export const ExtensionAnalyseeVueSchema = z.object({
+  nom: z.string(),
+  description: z.string(),
+  version: z.string().nullable(),
+  composants: z.object({ skills: z.number(), agents: z.number(), commandes: z.number() }),
+  fichiers: z.number(),
+  /** Une partie seulement est listée ; le total dit combien il y en a. */
+  ecartes: z.array(ProblemeExtension),
+  ecartesTotal: z.number(),
+  aExaminer: z.array(z.object({ chemin: z.string(), raisons: z.array(z.string()) })),
+  aExaminerTotal: z.number(),
+  lance: z.object({ crochets: z.array(z.string()), serveurs: z.array(z.string()) }),
+  refus: z.string().nullable(),
+  /** Un accord explicite est demandé : points à examiner, ou programmes lancés par l'extension. */
+  confirmation: z.boolean(),
+  /** Posée par l'application pour cette équipe. */
+  pose: z.boolean()
+})
+export type ExtensionAnalyseeVue = z.infer<typeof ExtensionAnalyseeVueSchema>
+export const ExtensionEquipeVueSchema = z.object({
+  membre: z.string(),
+  nom: z.string(),
+  depot: z.string(),
+  commit: z.string(),
+  licence: z.string(),
+  extensions: z.array(ExtensionAnalyseeVueSchema),
+  horsAnalyse: z.array(z.object({ nom: z.string(), raison: z.string() }))
+})
+export type ExtensionEquipeVue = z.infer<typeof ExtensionEquipeVueSchema>
 
 // --- Les canaux ----------------------------------------------------------------------------------
 
@@ -584,9 +776,32 @@ export const CONTRAT = {
   'changements.defaireTout': { entree: Vide, sortie: BilanSchema },
   'extensions.disponibles': { entree: z.object({ recherche: z.string().max(100) }), sortie: z.object({ entrees: z.array(ExtensionProposeeSchema), total: z.number() }) },
   'extensions.installer': { entree: z.object({ dossier: DossierInventaireSchema, id: z.string().max(210), portee: PorteeReglageSchema }), sortie: Rien },
+  'equipes.liste': { entree: Vide, sortie: z.object({ verifieLe: z.string(), equipes: z.array(EquipeVueSchema) }) },
+  'equipes.guide': { entree: z.object({ membre: z.string().max(40) }), sortie: GuideMembreSchema },
+  'equipes.skills': { entree: z.object({ membre: z.string().max(40) }), sortie: SkillsEquipeVueSchema },
+  // Lit toute l'extension au commit relevé et l'analyse : rien n'est écrit
+  'equipes.extension': { entree: z.object({ membre: z.string().max(40) }), sortie: ExtensionEquipeVueSchema },
+  // « confirme » : les points signalés et les programmes lancés ont été lus ; « accord » : la mise en garde de l'équipe a été lue ;
+  // « projetId » : les extensions sont posées pour vous seul, dans le dossier de ce projet
+  'equipes.poserExtensions': {
+    entree: z.object({ membre: z.string().max(40), extensions: z.array(z.string().max(100)).min(1).max(20), projetId: Id, accord: z.boolean(), confirme: z.boolean().optional() }),
+    sortie: z.object({ resultats: z.array(z.object({ nom: z.string(), issue: z.enum(['pose', 'echec']), message: z.string().nullable() })) })
+  },
+  'equipes.importerSkills': {
+    entree: z.object({ membre: z.string().max(40), chemins: z.array(z.string().max(300)).min(1).max(100), confirme: z.boolean().optional() }),
+    sortie: z.object({ importes: z.array(SlugSchema), dejaLa: z.number(), refuses: z.array(z.object({ path: z.string(), raison: z.string() })) })
+  },
+  // « projetId » : le projet dont le dossier reçoit les connexions (pour vous seul, jamais « partout »)
+  'equipes.apercu': { entree: z.object({ equipe: z.enum(EQUIPES), projetId: Id.optional() }), sortie: ApercuEquipeSchema },
+  // « accord » : la mise en garde de l'équipe a été lue (exigé seulement pour celles qui en ont une)
+  'equipes.installer': {
+    entree: z.object({ equipe: z.enum(EQUIPES), accord: z.boolean(), projetId: Id.optional() }),
+    sortie: z.object({ resultats: z.array(z.object({ nom: z.string(), issue: z.enum(['pose', 'deja-la', 'echec', 'saute']), message: z.string().nullable() })) })
+  },
+  'equipes.retirer': { entree: z.object({ equipe: z.enum(EQUIPES) }), sortie: BilanSchema },
   'outils.proposes': { entree: Vide, sortie: z.object({ verifieLe: z.string(), entrees: z.array(OutilProposeSchema) }) },
   // « accord » : la personne a accepté la licence et l'installation d'un programme sur son ordinateur
-  'outils.ajouter': { entree: z.object({ id: z.string().max(40), accord: z.literal(true), projetId: Id.optional() }), sortie: z.object({ version: z.string(), lancee: z.boolean(), connexion: z.string().nullable() }) },
+  'outils.ajouter': { entree: z.object({ id: z.string().max(40), accord: z.literal(true), projetId: Id.optional() }), sortie: z.object({ version: z.string(), lancee: z.boolean().nullable(), connexion: z.string().nullable(), pathAjouter: z.string().nullable() }) },
   'connexions.proposees': { entree: z.object({ dossier: DossierInventaireSchema }), sortie: z.object({ verifieLe: z.string(), entrees: z.array(ConnexionProposeeSchema) }) },
   'connexions.ajouter': {
     entree: z.object({
@@ -712,19 +927,34 @@ export const CONTRAT = {
   'skills.analyser': { entree: NouveauSkillSchema, sortie: AnalyseSkillVueSchema },
   'skills.creer': { entree: NouveauSkillSchema.extend({ confirme: z.boolean().optional() }), sortie: z.object({ slug: SlugSchema }) },
   'skills.supprimer': { entree: z.object({ slug: SlugSchema }), sortie: Rien },
-  'sources.liste': { entree: Vide, sortie: z.object({ defaut: z.array(z.object({ repo: z.string(), libelle: z.string() })), perso: z.array(z.string()) }) },
+  'sources.liste': {
+    entree: Vide,
+    sortie: z.object({ defaut: z.array(z.object({ repo: z.string(), libelle: z.string(), licence: z.string().nullable(), verifieLe: z.string() })), perso: z.array(z.string()) })
+  },
   'sources.ajouter': { entree: z.object({ repo: z.string().max(200) }), sortie: z.object({ perso: z.array(z.string()) }) },
   'sources.retirer': { entree: z.object({ repo: z.string().max(200) }), sortie: z.object({ perso: z.array(z.string()) }) },
   'sources.adresse': { entree: z.object({ adresse: z.string().max(600) }), sortie: ReferenceSkillSchema.nullable() },
   'sources.rechercher': {
-    entree: z.object({ requete: z.string().max(200), repos: z.array(z.string().max(200)).max(12) }),
-    sortie: z.object({ resultats: z.array(SkillDistantVueSchema), total: z.number(), erreurs: z.array(z.object({ repo: z.string(), message: z.string() })) })
+    entree: z.object({ requete: z.string().max(200), repos: z.array(z.string().max(200)).max(20) }),
+    sortie: z.object({
+      resultats: z.array(SkillDistantVueSchema),
+      total: z.number(),
+      erreurs: z.array(z.object({ repo: z.string(), message: z.string() })),
+      /** Dépôts dont GitHub n'a pas rendu tous les fichiers : la recherche y est partielle. */
+      incomplets: z.array(z.string())
+    })
   },
   'sources.apercu': { entree: ReferenceSkillSchema, sortie: ApercuImportVueSchema },
   'maj.etat': { entree: Vide, sortie: MiseAJourVueSchema },
   'maj.verifier': { entree: Vide, sortie: MiseAJourVueSchema },
   'maj.telecharger': { entree: Vide, sortie: Rien },
   'maj.installer': { entree: Vide, sortie: Rien },
+  'skills.verifierMisesAJour': { entree: Vide, sortie: z.object({ verifieLe: z.string(), skills: z.array(VerificationSkillVueSchema) }) },
+  'skills.misesAJour': { entree: Vide, sortie: MisesAJourSkillsVueSchema },
+  'skills.apercuMiseAJour': { entree: z.object({ slug: SlugSchema }), sortie: ApercuMiseAJourVueSchema },
+  'skills.revenir': { entree: z.object({ slug: SlugSchema }), sortie: Rien },
+  'skills.figer': { entree: z.object({ slug: SlugSchema, fige: z.boolean() }), sortie: Rien },
+  'skills.verificationAuto': { entree: z.object({ actif: z.boolean() }), sortie: Rien },
   'sources.importer': { entree: ReferenceSkillSchema.extend({ confirme: z.boolean().optional(), remplacer: z.boolean().optional() }), sortie: z.object({ slug: SlugSchema }) }
 } as const satisfies Record<string, { entree: z.ZodType; sortie: z.ZodType }>
 

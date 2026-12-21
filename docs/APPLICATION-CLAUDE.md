@@ -19,7 +19,7 @@ L'application Claude lit ses connexions locales dans `claude_desktop_config.json
 L'application Claude reçoit un skill par un fichier ZIP que la personne envoie elle-même. Aucun moyen documenté de l'installer ou de le retirer depuis un autre programme.
 
 - **Format.** Un ZIP par skill : le dossier du skill à la racine, son `SKILL.md` dedans. Le nom fait 64 caractères au plus, la description 200 au plus ; un skill qui dépasse est refusé avec la raison (aucun des 102 skills intégrés ne dépasse).
-- **Écriture.** Le ZIP est écrit à la main (`core/archive-zip.ts`) : aucune bibliothèque de l'application n'en produit, et en ajouter une demandait un accord. Date fixe, donc mêmes octets d'une préparation à l'autre. Relu par `tar` de Windows, Python et .NET (essai du 15 décembre 2026), et par le test.
+- **Écriture.** Le ZIP est écrit à la main (`core/archive-zip.ts`) : yauzl, la bibliothèque de l'application pour lire les ZIP, ne sait pas en écrire. Date fixe, donc mêmes octets d'une préparation à l'autre. Relu par `tar` de Windows, Python et .NET (essai du 15 décembre 2026), et par le test.
 - **Analyse.** Chaque skill est analysé au moment d'écrire ; un danger est refusé, un avertissement demande l'accord. L'analyse approfondie facultative n'est **pas** branchée sur ce chemin.
 - **Dossier.** Choisi par la personne, vérifié comme les autres (aucun dossier système, aucun lien). Un fichier du même nom, différent, n'est jamais remplacé.
 - **Journal.** Chaque fichier écrit est noté ; « Supprimer le fichier » le retire s'il est encore tel que nous l'avons écrit.

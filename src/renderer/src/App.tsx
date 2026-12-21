@@ -1,13 +1,15 @@
-import { BarChart3, BookOpen, ClipboardList, FolderKanban, Settings } from 'lucide-react'
+import { BarChart3, BookOpen, ClipboardList, FolderKanban, Info, Settings, Users } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppInfo, Referentiels } from '@shared/contrat'
 import { appeler, messageErreur, useDonnees } from './api'
 import type { Profile } from '@shared/schemas/state'
 import { Contexte, type ContexteApp } from './appContexte'
 import { aller, lien, useRoute } from './routes'
+import { APropos } from './screens/APropos'
 import { Bibliotheque } from './screens/Bibliotheque'
 import { CreerProjet } from './screens/CreerProjet'
 import { Demarrage } from './screens/Demarrage'
+import { Equipes } from './screens/Equipes'
 import { EtatDesLieux } from './screens/EtatDesLieux'
 import { FicheProjetEcran } from './screens/FicheProjet'
 import { MiseEnPlace } from './screens/MiseEnPlace'
@@ -20,9 +22,11 @@ import { t } from './i18n'
 const NAVIGATION = [
   { cle: 'projets', libelle: t('Projets'), href: lien.projets, Icone: FolderKanban },
   { cle: 'bibliotheque', libelle: t('Bibliothèque'), href: lien.bibliotheque, Icone: BookOpen },
+  { cle: 'equipes', libelle: t('Équipes'), href: lien.equipes, Icone: Users },
   { cle: 'etat', libelle: t('État des lieux'), href: lien.etat, Icone: ClipboardList },
   { cle: 'mesure', libelle: t('Tableau de bord'), href: lien.mesure, Icone: BarChart3 },
-  { cle: 'reglages', libelle: t('Réglages'), href: lien.reglages, Icone: Settings }
+  { cle: 'reglages', libelle: t('Réglages'), href: lien.reglages, Icone: Settings },
+  { cle: 'a-propos', libelle: t('À propos'), href: lien.aPropos, Icone: Info }
 ] as const
 
 function Coque({ actif, children }: { actif: string; children: ReactNode }) {
@@ -147,9 +151,11 @@ export function App() {
             {route.nom === 'projet' && <FicheProjetEcran key={route.id} id={route.id} onglet={route.onglet} installer={route.installer} />}
             {route.nom === 'mise-en-place' && <MiseEnPlace key={route.id} id={route.id} />}
             {route.nom === 'bibliotheque' && <Bibliotheque key={route.enLigne ?? ''} enLigne={route.enLigne} />}
+            {route.nom === 'equipes' && <Equipes />}
             {route.nom === 'etat' && <EtatDesLieux />}
             {route.nom === 'mesure' && <TableauDeBord />}
             {route.nom === 'reglages' && <Reglages />}
+            {route.nom === 'a-propos' && <APropos />}
           </Coque>
         )}
       </FournisseurNotifs>

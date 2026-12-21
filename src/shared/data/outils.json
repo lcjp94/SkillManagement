@@ -1,5 +1,5 @@
 {
-  "verifieLe": "2026-12-14",
+  "verifieLe": "2026-12-20",
   "entrees": [
     {
       "id": "git",
@@ -135,6 +135,80 @@
       "licenceUrl": "https://github.com/vercel/vercel/blob/main/LICENSE",
       "documentation": "https://vercel.com/docs/cli",
       "connexion": "vercel login"
+    },
+    {
+      "id": "skillspector",
+      "nom": "SkillSpector",
+      "editeur": "NVIDIA",
+      "description": "Analyse approfondie des skills avant de les installer. L’application la reconnaît une fois posée.",
+      "commande": "skillspector",
+      "type": "uv",
+      "paquet": "skillspector",
+      "version": "2.14.0",
+      "python": "3.13",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/NVIDIA/skillspector/blob/HEAD/LICENSE",
+      "documentation": "https://github.com/NVIDIA/skillspector#readme",
+      "verifieLe": "2026-12-20"
+    },
+    {
+      "id": "garak",
+      "nom": "garak",
+      "editeur": "NVIDIA",
+      "description": "Tester la robustesse d’un modèle de langage (injections, fuites). Demande les clés des services testés.",
+      "commande": "garak",
+      "type": "uv",
+      "paquet": "garak",
+      "version": "0.18.0",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/NVIDIA/garak/blob/HEAD/LICENSE",
+      "documentation": "https://github.com/NVIDIA/garak",
+      "verifieLe": "2026-12-20"
+    },
+    {
+      "id": "mcp-scanner",
+      "nom": "MCP Scanner",
+      "editeur": "Cisco",
+      "description": "Analyser des connexions à des services pour y repérer des risques. Certains de ses moteurs peuvent demander un compte.",
+      "commande": "mcp-scanner",
+      "type": "uv",
+      "paquet": "cisco-ai-mcp-scanner",
+      "version": "4.8.9",
+      "python": "3.13",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/cisco-ai-defense/mcp-scanner/blob/HEAD/LICENSE",
+      "documentation": "https://github.com/cisco-ai-defense/mcp-scanner#readme",
+      "verifieLe": "2026-12-20",
+      "essai": "aide"
+    },
+    {
+      "id": "semgrep",
+      "nom": "Semgrep",
+      "editeur": "Semgrep",
+      "description": "Chercher des failles de sécurité dans du code.",
+      "commande": "semgrep",
+      "type": "uv",
+      "paquet": "semgrep",
+      "version": "1.190.0",
+      "licence": "LGPL-2.1",
+      "licenceUrl": "https://github.com/semgrep/semgrep/blob/HEAD/LICENSE",
+      "documentation": "https://semgrep.dev/docs/",
+      "verifieLe": "2026-12-20"
+    },
+    {
+      "id": "promptfoo",
+      "nom": "Promptfoo",
+      "editeur": "Promptfoo",
+      "description": "Évaluer et comparer des consignes et des modèles de langage, et tester leur sécurité.",
+      "commande": "promptfoo",
+      "type": "npm",
+      "paquet": "promptfoo",
+      "version": "0.128.0",
+      "nodeMinimum": "22.22",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/promptfoo/promptfoo/blob/HEAD/LICENSE",
+      "documentation": "https://www.promptfoo.dev/docs/intro/",
+      "essai": "aucun"
     }
   ]
 }

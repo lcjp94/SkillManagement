@@ -302,11 +302,17 @@ test('#1 #10 : réglages sans fichier à éditer, aucun écran ne parle d\'usage
     for (const [lien, titre] of [
       ['Projets', 'Projets'],
       ['Bibliothèque', 'Bibliothèque'],
+      ['À propos', 'À propos'],
       ['Réglages', 'Réglages']
     ] as const) {
       await page.getByRole('link', { name: lien, exact: true }).click()
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(titre)
       await verifierEcran(page, titre)
+      if (titre === 'À propos') {
+        await expect(page.getByText('© 2026 Jean-Pierre Lai-Cheong')).toBeVisible()
+        await expect(page.getByRole('link', { name: 'Voir son profil LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/jeanpierrelaicheong')
+        await auditerAccessibilite(page, titre)
+      }
     }
 
     // #1 : aucun champ de configuration à éditer, rien qui parle de fichier

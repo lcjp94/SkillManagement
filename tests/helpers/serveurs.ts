@@ -2,6 +2,8 @@
 // par le vrai client, la vraie garde d'adresse et les vraies limites de taille et de délai.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { creerZip } from '../../src/main/core/archive-zip'
+import { shaGit } from '../../src/main/core/empreinte'
 
 export interface Requete {
   methode: string
@@ -89,8 +91,14 @@ export interface FixturesGithub {
   /** repo → { chemin → contenu } */
   depots: Record<string, Record<string, string>>
   licences?: Record<string, string>
+  /** repo → empreinte de commit rendue pour sa version courante (sans elle, l'API répond 404 : « version inconnue »). */
+  commits?: Record<string, string>
+  /** Dépôts dont l'arbre est annoncé comme « tronqué » par GitHub (trop gros pour être rendu en entier). */
+  tronques?: string[]
   /** Réponse forcée de l'API (ex. 403 pour la limite de requêtes). */
   statutApi?: number
+  /** repo → archive rendue telle quelle à la place de celle fabriquée depuis les fichiers du dépôt (archive abîmée, hostile…). */
+  archives?: Record<string, Buffer>
 }
 
 export interface ServeurGithub {
@@ -106,11 +114,24 @@ export async function demarrerServeurGithub(f: FixturesGithub): Promise<ServeurG
     requetes.push(chemin)
     if (chemin.startsWith('/api/')) {
       if (f.statutApi) return void res.writeHead(f.statutApi).end('{}')
-      const arbre = /^\/api\/repos\/([^/]+\/[^/]+)\/git\/trees\/HEAD\?recursive=1$/.exec(chemin)
+      const arbre = /^\/api\/repos\/([^/]+\/[^/]+)\/git\/trees\/(?:HEAD|[0-9a-f]{40})\?recursive=1$/.exec(chemin)
       if (arbre) {
         const depot = f.depots[arbre[1]!]
         if (!depot) return void res.writeHead(404).end('{}')
-        return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ tree: Object.keys(depot).map((path) => ({ path, type: 'blob' })), truncated: false }))
+        return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ tree: Object.keys(depot).map((path) => ({ path, type: 'blob', sha: shaGit(depot[path]!) })), truncated: f.tronques?.includes(arbre[1]!) ?? false }))
+      }
+      const archive = /^\/api\/repos\/([^/]+\/[^/]+)\/zipball\/([0-9a-f]{40})$/.exec(chemin)
+      if (archive) {
+        const depot = f.depots[archive[1]!]
+        if (!depot) return void res.writeHead(404).end('{}')
+        const racine = `${archive[1]!.replace('/', '-')}-${archive[2]!.slice(0, 7)}`
+        const zip = f.archives?.[archive[1]!] ?? creerZip([{ nom: `${racine}/` }, ...Object.entries(depot).map(([nom, contenu]) => ({ nom: `${racine}/${nom}`, contenu }))])
+        return void res.writeHead(200, { 'Content-Type': 'application/zip' }).end(zip)
+      }
+      const commit = /^\/api\/repos\/([^/]+\/[^/]+)\/commits\/[^/]+$/.exec(chemin)
+      if (commit) {
+        const sha = f.commits?.[commit[1]!]
+        return void (sha ? res.writeHead(200, { 'Content-Type': 'text/plain' }).end(sha) : res.writeHead(404).end('{}'))
       }
       const licence = /^\/api\/repos\/([^/]+\/[^/]+)\/license$/.exec(chemin)
       if (licence) {
@@ -118,7 +139,8 @@ export async function demarrerServeurGithub(f: FixturesGithub): Promise<ServeurG
         return void (spdx ? res.writeHead(200).end(JSON.stringify({ license: { spdx_id: spdx } })) : res.writeHead(404).end('{}'))
       }
     }
-    const brut = /^\/raw\/([^/]+\/[^/]+)\/HEAD\/(.+)$/.exec(chemin)
+    // La version courante (HEAD) ou une empreinte de commit : le serveur de test sert le même contenu
+    const brut = /^\/raw\/([^/]+\/[^/]+)\/(?:HEAD|[0-9a-f]{40})\/(.+)$/.exec(chemin)
     if (brut) {
       const contenu = f.depots[brut[1]!]?.[brut[2]!]
       return void (contenu === undefined ? res.writeHead(404).end() : res.writeHead(200, { 'Content-Type': 'text/plain' }).end(contenu))

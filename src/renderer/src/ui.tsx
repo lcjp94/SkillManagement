@@ -108,11 +108,56 @@ export function Poids({ tokens }: { tokens: number }) {
   return <span>{tokens <= 300 ? t('Court') : tokens <= 450 ? t('Moyen') : t('Long')}</span>
 }
 
+// --- Info-bulle -----------------------------------------------------------------------------------
+
+/**
+ * Résumé qui s'ouvre au survol (après un court délai) et au focus clavier du bouton « i », se ferme avec Échap, et reste
+ * ouvert tant que le pointeur est dessus (WCAG 2.1, critère 1.4.13). Le lecteur d'écran lit le contenu par aria-describedby.
+ */
+export function InfoBulle({ contenu, libelle = t('Résumé du skill'), children }: { contenu: ReactNode; libelle?: string; children: ReactNode }) {
+  const id = useId()
+  const [ouvert, setOuvert] = useState(false)
+  const delai = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const ouvrir = (apres: number) => {
+    clearTimeout(delai.current)
+    delai.current = setTimeout(() => setOuvert(true), apres)
+  }
+  const fermer = () => {
+    clearTimeout(delai.current)
+    setOuvert(false)
+  }
+  useEffect(() => () => clearTimeout(delai.current), [])
+  return (
+    <span
+      className="info-bulle"
+      onMouseEnter={() => ouvrir(300)}
+      onMouseLeave={fermer}
+      onFocus={() => ouvrir(0)}
+      onBlur={fermer}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && ouvert) {
+          e.stopPropagation()
+          fermer()
+        }
+      }}
+    >
+      {children}
+      <button type="button" className="info-bulle-bouton" aria-label={libelle} aria-describedby={id}>
+        <Info size={14} aria-hidden="true" />
+      </button>
+      <span id={id} role="tooltip" hidden={!ouvert} className="info-bulle-contenu">
+        {contenu}
+      </span>
+    </span>
+  )
+}
+
 // --- Fenêtre de dialogue --------------------------------------------------------------------------
 
 interface DialogueProps {
   ouvert: boolean
-  titre: string
+  /** Un nœud, pour qu'un nom venu du catalogue puisse y être marqué comme donnée (voir `Donnee`). */
+  titre: ReactNode
   onFermer: () => void
   children: ReactNode
   pied?: ReactNode

@@ -20,6 +20,8 @@ export interface Poste {
   processusReels: boolean
   /** De quoi relire et corriger le PATH de Windows ; absent pour un poste simulé. */
   registre?: Registre
+  /** Les dossiers « Program Files » de Windows et la racine du disque système : où les logiciels tiers s'installent d'habitude. */
+  emplacements?: { programmes: string[]; disque: string | null }
 }
 
 /** Lancée depuis le Finder, une application reçoit un PATH réduit à /usr/bin:/bin… : Homebrew et ~/.local/bin en sont absents. */
@@ -40,6 +42,11 @@ export function posteReel(accueil: string, env: NodeJS.ProcessEnv = process.env,
     path: plateforme === 'darwin' && env === process.env ? completerPathMac(env['PATH'] || '', accueil) : env['PATH'] || env['Path'] || '',
     plateforme,
     processusReels: env === process.env,
+    // Variables propres à Windows : vides sur macOS, où elles n'existent pas
+    emplacements: {
+      programmes: [...new Set([env['ProgramFiles'], env['ProgramW6432'], env['ProgramFiles(x86)']].filter((v): v is string => Boolean(v)))],
+      disque: env['SystemDrive'] ? `${env['SystemDrive']}\\` : null
+    },
     registre: plateforme === 'win32' && env === process.env && env['SystemRoot'] ? { powershell: join(env['SystemRoot'], 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), rubrique: 'Environment' } : undefined
   }
 }

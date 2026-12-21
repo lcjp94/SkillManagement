@@ -11,9 +11,11 @@ export type Route =
   | { nom: 'projet'; id: string; onglet: Onglet; installer: boolean }
   | { nom: 'mise-en-place'; id: string }
   | { nom: 'bibliotheque'; enLigne: string | null }
+  | { nom: 'equipes' }
   | { nom: 'etat' }
   | { nom: 'mesure' }
   | { nom: 'reglages' }
+  | { nom: 'a-propos' }
 
 export function lireRoute(hash: string): Route {
   const [chemin = '', requete = ''] = hash.replace(/^#\/?/, '').split('?')
@@ -24,12 +26,16 @@ export function lireRoute(hash: string): Route {
       return { nom: 'demarrage' }
     case 'bibliotheque':
       return { nom: 'bibliotheque', enLigne: parametres.get('en-ligne') }
+    case 'equipes':
+      return { nom: 'equipes' }
     case 'etat-des-lieux':
       return { nom: 'etat' }
     case 'tableau-de-bord':
       return { nom: 'mesure' }
     case 'reglages':
       return { nom: 'reglages' }
+    case 'a-propos':
+      return { nom: 'a-propos' }
     case 'projets': {
       if (morceaux[1] === 'nouveau') return { nom: 'nouveau-projet' }
       if (morceaux[1]) {
@@ -51,9 +57,11 @@ export const lien = {
   miseEnPlace: (id: string): string => `#/projets/${encodeURIComponent(id)}/mise-en-place`,
   /** La bibliothèque, ouverte sur la recherche en ligne avec une requête déjà saisie. */
   enLigne: (requete: string): string => `#/bibliotheque?en-ligne=${encodeURIComponent(requete)}`,
+  equipes: '#/equipes',
   etat: '#/etat-des-lieux',
   mesure: '#/tableau-de-bord',
   reglages: '#/reglages',
+  aPropos: '#/a-propos',
   demarrage: '#/demarrage',
   projet: (id: string, onglet: Onglet = 'skills', installer = false): string =>
     `#/projets/${encodeURIComponent(id)}/${onglet}${installer ? '?installer' : ''}`

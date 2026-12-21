@@ -13,15 +13,10 @@ import { OngletHistorique } from './OngletHistorique'
 import { DialogueSuggestions, OngletSkills } from './OngletSkills'
 import { DialogueToutRetirer } from './ToutRetirer'
 import { t } from '../i18n'
+import { PastilleEtatProjet } from './EtatProjet'
 
 const bascule = <T,>(liste: T[], valeur: T, coche: boolean): T[] => (coche ? [...liste.filter((v) => v !== valeur), valeur] : liste.filter((v) => v !== valeur))
 
-function EtatPastille({ fiche }: { fiche: FicheProjet }) {
-  const { etat } = fiche
-  if (etat.type === 'jamais') return <Pastille>{t('Jamais appliqué')}</Pastille>
-  if (etat.type === 'a-jour') return <Pastille ton="ok">{t('À jour')}</Pastille>
-  return <Pastille ton="attention">{t('{0} à installer', etat.nombre)}</Pastille>
-}
 
 function DialogueModifier({ fiche, ouvert, onFermer, onModifie }: { fiche: FicheProjet; ouvert: boolean; onFermer: () => void; onModifie: (besoinsChanges: boolean) => void }) {
   const { ref } = useApp()
@@ -198,7 +193,7 @@ export function FicheProjetEcran({ id, onglet, installer }: { id: string; onglet
           </div>
           <div className="flex items-center gap-2">
             {projet.archiveLe && <Pastille>{t('Archivé')}</Pastille>}
-            <EtatPastille fiche={fiche} />
+            <PastilleEtatProjet etat={fiche.etat} />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

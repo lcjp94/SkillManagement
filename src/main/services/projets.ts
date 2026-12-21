@@ -15,6 +15,7 @@ import type { z } from 'zod'
 import { getDisposition } from '../core/layouts'
 import { couverture, lienAvecBesoin, trouverBesoin } from '../core/besoins'
 import { choisirSkills } from '../core/deploiement'
+import { skillsEnAncienneVersion } from './deploiement'
 import { chevauchements } from '../core/layouts'
 import { besoinsDepuisObjectifs } from '../core/onboarding'
 import {
@@ -126,20 +127,25 @@ function marquerPour(s: Services, projet: Project): Project {
 
 async function etatDe(s: Services, projet: Project, manifestes: Manifeste[]): Promise<{ etat: EtatProjet; installes: number }> {
   const retenus = selectionnes(projet)
+  const parSlug = new Map(tousLesSkills(s).map((k) => [k.slug, k]))
   let installes = 0
   let manquants = 0
+  let misesAJour = 0
   let avecDossier = 0
   for (const assistant of projet.assistants) {
     const ou = destination(s, projet, assistant)
     if (!ou) continue
     avecDossier++
-    const presents = new Set((await listerInstalles(s.ctx, { ...ou, cible: assistant, manifestes })).map((i) => i.slug))
+    const ici = await listerInstalles(s.ctx, { ...ou, cible: assistant, manifestes })
+    const presents = new Set(ici.map((i) => i.slug))
     installes += retenus.filter((slug) => presents.has(slug)).length
     manquants += retenus.filter((slug) => !presents.has(slug)).length
+    misesAJour += (await skillsEnAncienneVersion(s, projet.id, assistant, ou, ici, retenus, parSlug)).length
   }
   const aHistorique = manifestes.some((m) => m.projetId === projet.id && m.etat === 'termine')
-  if (avecDossier === 0 || (installes === 0 && !aHistorique)) return { etat: { type: 'jamais', nombre: retenus.length }, installes }
-  return { etat: manquants === 0 ? { type: 'a-jour', nombre: 0 } : { type: 'a-installer', nombre: manquants }, installes }
+  if (avecDossier === 0 || (installes === 0 && !aHistorique)) return { etat: { type: 'jamais', nombre: retenus.length, misesAJour: 0 }, installes }
+  const nombre = manquants + misesAJour
+  return { etat: nombre === 0 ? { type: 'a-jour', nombre: 0, misesAJour: 0 } : { type: 'a-installer', nombre, misesAJour }, installes }
 }
 
 export async function listerProjets(s: Services, e: Entree<'projets.liste'>): Promise<ProjetCarte[]> {
@@ -181,6 +187,7 @@ export async function obtenirFiche(s: Services, id: string): Promise<FicheProjet
     const dossier = ou?.racine ?? null
     const installes = ou ? await listerInstalles(s.ctx, { ...ou, cible: assistant, manifestes }) : []
     const presents = new Set(installes.map((i) => i.slug))
+    const obsoletes = ou ? await skillsEnAncienneVersion(s, projet.id, assistant, ou, installes, retenus, parSlug) : []
     const ici = manifestes.filter((m) => m.etat === 'termine' && dossier !== null && m.cible === assistant && m.projetId === projet.id && m.portee === ou?.portee)
     const derniere = ici.at(-1)
     const dernierDuDossier = derniere
@@ -195,7 +202,8 @@ export async function obtenirFiche(s: Services, id: string): Promise<FicheProjet
       partout,
       installes: installes.filter((i) => retenus.includes(i.slug)).map((i) => ({ slug: i.slug, etat: i.etat })),
       aInstaller: dossier ? retenus.filter((slug) => !presents.has(slug)) : retenus,
-      libelleInstaller: choisirSkills(retenus, dossier ? [...presents] : []).libelle,
+      misesAJour: obsoletes,
+      libelleInstaller: choisirSkills(retenus, dossier ? [...presents] : [], { obsoletes }).libelle,
       derniere: derniere ? { id: derniere.id, creeLe: derniere.creeLe, annulable: dernierDuDossier?.id === derniere.id } : null
     })
   }
@@ -211,7 +219,7 @@ export async function obtenirFiche(s: Services, id: string): Promise<FicheProjet
       const skill = parSlug.get(p.slug)
       const vue = skill
         ? vueSkill(s, skill)
-        : { slug: p.slug, name: p.slug, description: 'Ce skill n’est plus disponible.', category: '', tags: [], tokenEstimate: 0, source: 'importe' as const, analyse: 'clean' as const, environments: [], levels: [] }
+        : { slug: p.slug, name: p.slug, description: 'Ce skill n’est plus disponible.', category: '', tags: [], tokenEstimate: 0, source: 'importe' as const, analyse: 'clean' as const, environments: [], levels: [], sections: [] }
       return { ...vue, origine: p.origine, ecarte: p.ecarte, pour: p.pour ?? [], introuvable: !skill }
     }),
     couvertures: couverturesDe(s, projet, etat),

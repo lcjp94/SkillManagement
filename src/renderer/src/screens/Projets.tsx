@@ -6,13 +6,8 @@ import { useGeste } from '../geste'
 import { aller, lien } from '../routes'
 import { Alerte, Btn, CaseCarte, Chargement, Dialogue, Donnee, Pastille, dateJour, pluriel, useNotifs } from '../ui'
 import { t } from '../i18n'
+import { PastilleEtatProjet } from './EtatProjet'
 
-function EtatPastille({ carte }: { carte: ProjetCarte }) {
-  const { etat } = carte
-  if (etat.type === 'jamais') return <Pastille>{t('Jamais appliqué')}</Pastille>
-  if (etat.type === 'a-jour') return <Pastille ton="ok">{t('À jour')}</Pastille>
-  return <Pastille ton="attention">{t('{0} à installer', etat.nombre)}</Pastille>
-}
 
 function CarteProjet({ carte, onChange }: { carte: ProjetCarte; onChange: () => void }) {
   const { projet } = carte
@@ -30,7 +25,7 @@ function CarteProjet({ carte, onChange }: { carte: ProjetCarte; onChange: () => 
             <Donnee>{projet.nom}</Donnee>
           </a>
         </h2>
-        <EtatPastille carte={carte} />
+        <PastilleEtatProjet etat={carte.etat} />
       </div>
       {projet.description && (
         <p className="text-doux">

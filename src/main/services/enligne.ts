@@ -2,8 +2,10 @@
 // au moment de l'enregistrement : l'interface ne peut pas fournir un contenu, seulement désigner un fichier.
 import type { ApercuImportVue, Entree, Sortie } from '@shared/contrat'
 import { SLUG_RE, type Skill } from '@shared/schemas/catalog'
+import type { EquipeId } from '@shared/schemas/equipes-types'
 import { lireSkillMd, slugifier } from '../core/skillmd'
-import { sha256 as empreinte } from '../core/empreinte'
+import { sha256 as empreinte, shaGit } from '../core/empreinte'
+import { versionDe } from '../core/versions'
 import { estDepotValide, lireAdresseGithub, SOURCES_PAR_DEFAUT, type ReferenceSkill } from '../sources/github'
 import { analyserSkill } from './analyse'
 import { ErreurUtilisateur, tousLesSkills, type Services } from './contexte'
@@ -44,6 +46,13 @@ export async function rechercher(s: Services, e: Entree<'sources.rechercher'>): 
   return s.sources.rechercher(repos, e.requete)
 }
 
+/** Retient qu'un skill vient d'être mis à jour : l'ancienne alerte « modifié » ne doit plus s'afficher. */
+async function noterAJour(s: Services, slug: string): Promise<void> {
+  const enregistre = s.reglages.get().verificationSkills
+  if (!enregistre || enregistre.etats[slug] === undefined) return
+  await s.reglages.update((r) => (r.verificationSkills ? { ...r, verificationSkills: { ...r.verificationSkills, etats: { ...r.verificationSkills.etats, [slug]: 'a-jour' as const } } } : r))
+}
+
 export const lireAdresse = (adresse: string): ReferenceSkill | null => lireAdresseGithub(adresse)
 
 interface Candidat {
@@ -53,16 +62,35 @@ interface Candidat {
   /** Fichier entier, tel que le dépôt le publie. */
   texte: string
   corps: string
+  version?: string
 }
 
-async function lireCandidat(s: Services, ref: ReferenceSkill): Promise<Candidat> {
+export async function lireCandidat(s: Services, ref: ReferenceSkill): Promise<Candidat> {
   const texte = await s.sources.lireFichier(ref)
   const lu = lireSkillMd(texte)
   const name = (lu.name ?? dossierDe(ref.path)).slice(0, 120)
   const description = (lu.description ?? lu.corps.replace(/[#>*`]/g, '').trim()).replace(/\s+/g, ' ').slice(0, 1000)
   if (lu.corps.trim() === '') throw new ErreurUtilisateur('Ce fichier ne contient pas de consignes : il ne peut pas être importé.')
   const base = slugifier(lu.name ?? dossierDe(ref.path))
-  return { name, slug: SLUG_RE.test(base) ? base : 'skill', description: description || name, texte, corps: lu.corps }
+  return { name, slug: SLUG_RE.test(base) ? base : 'skill', description: description || name, texte, corps: lu.corps, ...(lu.version ? { version: lu.version } : {}) }
+}
+
+/**
+ * D'où vient exactement ce qu'on enregistre : la version du dépôt est résolue d'abord, puis le fichier est lu à cette
+ * version (le contenu gardé est donc bien celui de la version notée). Si GitHub ne la donne pas, on importe quand même :
+ * le skill est alors marqué « version inconnue ».
+ */
+export async function lireAvecProvenance(s: Services, ref: ReferenceSkill) {
+  const commit = await s.sources.commit(ref.repo, ref.ref).catch(() => null)
+  const c = await lireCandidat(s, commit ? { ...ref, ref: commit } : ref)
+  const licence = await s.sources.licence(ref.repo).catch(() => undefined)
+  const provenance = {
+    sourceCommit: commit ?? undefined,
+    sourceLicence: licence,
+    sourceVersion: c.version,
+    sourceBlob: shaGit(c.texte)
+  }
+  return { c, provenance }
 }
 
 function dejaImporte(skills: Skill[], ref: ReferenceSkill, texte: string): ApercuImportVue['dejaImporte'] {
@@ -88,10 +116,11 @@ export async function apercu(s: Services, ref: ReferenceSkill): Promise<ApercuIm
   }
 }
 
-export async function importer(s: Services, e: Entree<'sources.importer'>): Promise<Sortie<'sources.importer'>> {
+export async function importer(s: Services, e: Entree<'sources.importer'>, equipe?: EquipeId): Promise<Sortie<'sources.importer'>> {
   const ref: ReferenceSkill = { repo: e.repo, path: e.path, ...(e.ref ? { ref: e.ref } : {}) }
   // Le contenu est relu et réanalysé ici : ce que l'interface a vu à l'aperçu ne compte pas
-  const c = await lireCandidat(s, ref)
+  const { c, provenance } = await lireAvecProvenance(s, ref)
+  const maintenant = s.maintenant().toISOString()
   const analyse = await analyserSkill(s, { name: c.name, description: c.description, content: c.texte, markdown: c.texte })
   const existant = dejaImporte(s.etat.get().userSkills, ref, c.texte)
   if (existant?.identique) throw new ErreurUtilisateur('Ce skill est déjà importé et à jour.')
@@ -103,9 +132,10 @@ export async function importer(s: Services, e: Entree<'sources.importer'>): Prom
     await s.etat.update((etat) => ({
       ...etat,
       userSkills: etat.userSkills.map((k) =>
-        k.slug === existant.slug ? { ...k, name: c.name, description: c.description, content: c.texte, tokenEstimate: Math.ceil(c.texte.length / 4), sourceHash: empreinte(c.texte), scan: analyse.analyse } : k
+        k.slug === existant.slug ? { ...k, precedente: versionDe(k), name: c.name, description: c.description, content: c.texte, tokenEstimate: Math.ceil(c.texte.length / 4), sourceHash: empreinte(c.texte), ...provenance, misAJourLe: maintenant, scan: analyse.analyse } : k
       )
     }))
+    await noterAJour(s, existant.slug)
     return { slug: existant.slug }
   }
   const owner = ref.repo.split('/')[0]!.toLowerCase()
@@ -125,7 +155,10 @@ export async function importer(s: Services, e: Entree<'sources.importer'>): Prom
       source: 'importe',
       sourceRepo: ref.repo,
       sourcePath: ref.path,
-      sourceHash: empreinte(c.texte)
+      sourceHash: empreinte(c.texte),
+      ...provenance,
+      ...(equipe ? { equipe } : {}),
+      importeLe: maintenant
     },
     analyse,
     e.confirme

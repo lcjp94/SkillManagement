@@ -1,4 +1,4 @@
-// Installer et retirer des outils de l'ordinateur, avec « winget » (source de Microsoft), « brew » (Homebrew, sous macOS) ou « npm ».
+// Installer et retirer des outils de l'ordinateur, avec « winget » (source de Microsoft), « brew » (Homebrew, sous macOS), « npm » ou « uv » (programmes Python).
 // Au moindre doute sur la présence d'un outil, rien n'est installé ni retiré.
 import { stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -18,13 +18,14 @@ export interface Moyens {
   lancer: Lancer
 }
 
-export type Voie = { type: 'winget' | 'brew' | 'npm'; paquet: string }
+/** `python` : version de Python demandée à uv (il la télécharge s'il ne l'a pas) ; elle n'est pas gardée au journal. */
+export type Voie = { type: 'winget'; paquet: string } | { type: 'brew'; paquet: string } | { type: 'npm'; paquet: string } | { type: 'uv'; paquet: string; python?: string }
 
 /** Ce que le journal garde pour retrouver l'outil, même si la liste proposée change ensuite. */
 export const reference = (v: Voie): string => `${v.type}:${v.paquet}`
 export function voieDe(ref: string | undefined): Voie {
   const [type, paquet] = (ref ?? '').split(':')
-  if ((type !== 'winget' && type !== 'brew' && type !== 'npm') || !paquet) throw new OutilError('Cette entrée du journal est illisible : l’outil n’est pas retiré.')
+  if ((type !== 'winget' && type !== 'brew' && type !== 'npm' && type !== 'uv') || !paquet) throw new OutilError('Cette entrée du journal est illisible : l’outil n’est pas retiré.')
   return { type, paquet }
 }
 
@@ -73,6 +74,31 @@ export async function trouverNode(m: Moyens): Promise<Node | null> {
   return version ? { node, version, npm: (await existe(npm)) ? npm : null } : null
 }
 
+/** uv, le gestionnaire de programmes Python ; null s'il n'est pas sur l'ordinateur. */
+export const trouverUv = (poste: Poste): Promise<string | null> => trouverExecutable('uv', poste.path, poste.plateforme, ['.exe'])
+
+async function uv(m: Moyens): Promise<(args: string[], timeoutMs: number) => Promise<{ code: number; stdout: string }>> {
+  const chemin = await trouverUv(m.poste)
+  if (chemin === null) throw new OutilError('uv n’a pas été trouvé : ajoutez-le d’abord depuis « Outils de l’ordinateur ».')
+  return (args, timeoutMs) => executer(m, chemin, ['--no-progress', ...args], timeoutMs)
+}
+
+/** uv écrit « Garak » et « garak » pareil, comme « mcp_scanner » et « mcp-scanner ». */
+const nomUv = (nom: string): string => nom.toLowerCase().replace(/[-_.]+/g, '-')
+
+/** Le dossier où uv range les programmes qu'il pose ; il n'est pas forcément dans le PATH. */
+export async function dossierProgrammesUv(m: Moyens): Promise<string> {
+  return (await (await uv(m))(['tool', 'dir', '--bin'], DELAI_LECTURE)).stdout.trim()
+}
+
+const memeDossier = (a: string, b: string): boolean => a.replace(/[\\/]+$/, '').toLowerCase() === b.replace(/[\\/]+$/, '').toLowerCase()
+
+/** Le dossier des programmes de uv est-il dans le PATH ? Sinon Windows ne trouvera pas le programme posé. */
+export async function uvDansLePath(m: Moyens): Promise<boolean> {
+  const dossier = await dossierProgrammesUv(m)
+  return m.poste.path.split(m.poste.plateforme === 'win32' ? ';' : ':').some((d) => d !== '' && memeDossier(d, dossier))
+}
+
 export const assezRecent = (version: string, minimum: string): boolean => version.localeCompare(minimum, 'en', { numeric: true }) >= 0
 
 async function npm(m: Moyens): Promise<(args: string[], timeoutMs: number) => Promise<{ code: number; stdout: string }>> {
@@ -101,6 +127,13 @@ export async function declare(m: Moyens, v: Voie): Promise<string | null> {
     const versions = r.stdout.trim().split(/\s+/).slice(1)
     return versions.join(' ')
   }
+  if (v.type === 'uv') {
+    const r = await (await uv(m))(['tool', 'list'], DELAI_LECTURE).catch(() => null)
+    if (r === null || r.code !== 0) throw doute
+    // « paquet v1.2.3 » puis une ligne « - programme.exe » par programme fourni ; aucun outil : rien sur la sortie standard
+    const ligne = r.stdout.split(/\r?\n/).map((l) => /^([A-Za-z0-9][\w.-]*) v?(\S+)\s*$/.exec(l)).find((x) => x !== null && nomUv(x[1]!) === nomUv(v.paquet))
+    return ligne ? ligne[2]! : null
+  }
   const lancerNpm = await npm(m)
   const r = await lancerNpm(['ls', '--global', '--depth=0', '--json', v.paquet], DELAI_LECTURE).catch(() => null)
   try {
@@ -119,7 +152,9 @@ export async function installerPar(m: Moyens, v: Voie, version?: string): Promis
       ? await executer(m, await brew(m), ['install', v.paquet], DELAI_INSTALLATION).catch(() => null)
       : v.type === 'winget'
       ? await executer(m, await winget(m), ['install', '--id', v.paquet, ...COMMUNS, '--accept-package-agreements'], DELAI_INSTALLATION).catch(() => null)
-      : await (await npm(m))(['install', '--global', `${v.paquet}@${version}`, '--no-fund', '--no-audit'], DELAI_INSTALLATION).catch(() => null)
+      : v.type === 'uv'
+        ? await (await uv(m))(['tool', 'install', ...(v.python ? ['--python', v.python] : []), `${v.paquet}==${version}`], DELAI_INSTALLATION).catch(() => null)
+        : await (await npm(m))(['install', '--global', `${v.paquet}@${version}`, '--no-fund', '--no-audit'], DELAI_INSTALLATION).catch(() => null)
   if (r === null) throw new OutilError('L’installation n’a pas répondu à temps. Relisez l’état des lieux dans quelques minutes.')
   if (r.code !== 0) throw new OutilError('L’installation n’a pas abouti. Si le système a demandé une autorisation, acceptez-la ; vérifiez aussi votre accès à internet.')
 }
@@ -130,7 +165,9 @@ export async function desinstallerPar(m: Moyens, v: Voie): Promise<void> {
       ? await executer(m, await brew(m), ['uninstall', v.paquet], DELAI_INSTALLATION).catch(() => null)
       : v.type === 'winget'
       ? await executer(m, await winget(m), ['uninstall', '--id', v.paquet, ...COMMUNS], DELAI_INSTALLATION).catch(() => null)
-      : await (await npm(m))(['uninstall', '--global', v.paquet], DELAI_INSTALLATION).catch(() => null)
+      : v.type === 'uv'
+        ? await (await uv(m))(['tool', 'uninstall', v.paquet], DELAI_INSTALLATION).catch(() => null)
+        : await (await npm(m))(['uninstall', '--global', v.paquet], DELAI_INSTALLATION).catch(() => null)
   if (r === null || r.code !== 0) throw new OutilError('Le retrait n’a pas abouti : fermez les programmes qui utilisent cet outil, puis réessayez.')
 }
 
@@ -144,19 +181,31 @@ export async function temoin(poste: Poste, commande: string): Promise<string | u
   return stat(chemin).then((s) => String(Math.round(s.birthtimeMs)), () => undefined)
 }
 
-/** L'outil se lance-t-il ? Un programme « .cmd » posé par npm est démarré par Node, à partir de sa fiche. */
-export async function seLance(m: Moyens, v: Voie, commande: string): Promise<boolean> {
+/**
+ * L'outil se lance-t-il ? Un programme « .cmd » posé par npm est démarré par Node, à partir de sa fiche.
+ * `essai` : « aucun » ne lance rien (le premier lancement de certains programmes écrit chez la personne) et rend null :
+ * l'outil est là, mais on ne sait pas dire qu'il se lance.
+ */
+export async function seLance(m: Moyens, v: Voie, commande: string, essai: 'version' | 'aide' | 'aucun' = 'version'): Promise<boolean | null> {
   try {
     let fichier: string | null
-    let args = ['--version']
-    if (v.type !== 'npm') fichier = await trouverCommande(m.poste, m.lancer, commande)
-    else {
+    let args = [essai === 'aide' ? '--help' : '--version']
+    if (v.type === 'winget' || v.type === 'brew') {
+      fichier = await trouverCommande(m.poste, m.lancer, commande)
+      if (essai === 'aucun') return fichier === null ? false : null
+    } else if (v.type === 'uv') {
+      // uv ne modifie pas le PATH : le programme est cherché là où uv le pose (« .exe » sous Windows seulement)
+      fichier = join(await dossierProgrammesUv(m), m.poste.plateforme === 'win32' ? `${commande}.exe` : commande)
+      if (!(await existe(fichier))) return false
+      return essai === 'aucun' ? null : (await executer(m, fichier, args, 120_000)).code === 0
+    } else {
       const racine = (await (await npm(m))(['root', '--global'], DELAI_LECTURE)).stdout.trim()
       const fiche = JSON.parse((await lireTexte(join(racine, v.paquet, 'package.json'))) ?? 'null') as { bin?: string | Record<string, string> } | null
       const programme = typeof fiche?.bin === 'string' ? fiche.bin : fiche?.bin?.[commande]
       if (!programme) return false
       fichier = (await trouverNode(m))!.node
-      args = [join(racine, v.paquet, programme), '--version']
+      if (essai === 'aucun') return fichier !== null && (await existe(join(racine, v.paquet, programme))) ? null : false
+      args = [join(racine, v.paquet, programme), ...args]
     }
     return fichier !== null && (await executer(m, fichier, args, 60_000)).code === 0
   } catch {

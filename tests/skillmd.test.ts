@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { extraireSkill } from '../src/main/ai/prompt'
-import { lireSkillMd, sansEnveloppeCode, slugLibre, slugifier } from '../src/main/core/skillmd'
+import { lireSkillMd, sansEnveloppeCode, slugLibre, slugifier, titresDuSkill } from '../src/main/core/skillmd'
 import { SLUG_RE } from '../src/shared/schemas/catalog'
 
 describe('lireSkillMd', () => {
@@ -87,5 +87,33 @@ describe('réponse d’une IA', () => {
     expect(r.corps).toContain('1. Lire')
     const brut = extraireSkill('Voici des consignes sans en-tête.', 'faire un devis')
     expect(brut).toMatchObject({ slug: 'faire-un-devis', description: 'faire un devis' })
+  })
+})
+
+describe('version déclarée dans l\'en-tête', () => {
+  const avec = (entete: string) => lireSkillMd(`---\nname: x\ndescription: y\n${entete}\n---\n\nCorps\n`).version
+  it('lit « version » et « metadata.version », texte ou nombre', () => {
+    expect(avec('version: 1.2.0')).toBe('1.2.0')
+    expect(avec('version: "2"')).toBe('2')
+    expect(avec('version: 1.5')).toBe('1.5')
+    expect(avec('metadata:\n  version: 0.3.1')).toBe('0.3.1')
+  })
+  it('ignore ce qui n\'est pas un numéro court et lisible', () => {
+    expect(avec('version: "<script>alert(1)</script>"')).toBeUndefined()
+    expect(avec(`version: "${'9'.repeat(50)}"`)).toBeUndefined()
+    expect(avec('version: [1, 2]')).toBeUndefined()
+    expect(avec('metadata: texte')).toBeUndefined()
+    expect(lireSkillMd('Pas d\'en-tête').version).toBeUndefined()
+  })
+})
+
+describe('titresDuSkill', () => {
+  it('rend les titres du texte, sans l\'en-tête, sans doublon, hors blocs de code', () => {
+    const contenu = '---\nname: x\ndescription: y\n---\n\n# Référencement local\n\nIntro\n\n## Quand l\'utiliser\n\n```bash\n# ceci est un commentaire, pas un titre\n```\n\n## **Étapes** ##\n\n## Quand l\'utiliser\n\n#### Trop profond\n'
+    expect(titresDuSkill(contenu)).toEqual(['Référencement local', 'Quand l\'utiliser', 'Étapes'])
+  })
+  it('en garde cinq au plus, et rend une liste vide sans titre', () => {
+    expect(titresDuSkill(Array.from({ length: 9 }, (_, i) => `## Partie ${i + 1}\n`).join('\n'))).toHaveLength(5)
+    expect(titresDuSkill('Juste du texte.')).toEqual([])
   })
 })

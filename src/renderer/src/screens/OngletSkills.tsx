@@ -6,6 +6,7 @@ import { useApp } from '../appContexte'
 import { lien } from '../routes'
 import { Alerte, Analyse, Btn, CaseCarte, Chargement, Dialogue, Donnee, Pastille, Poids, pluriel, useNotifs } from '../ui'
 import { DialogueRediger } from './Ia'
+import { NomAvecResume } from './ResumeSkill'
 import { t } from '../i18n'
 
 function pourquoi(skill: SkillProjetVue, libelleBesoin: (id: string) => string): string {
@@ -202,7 +203,7 @@ function DialogueAjouter({ fiche, ouvert, onFermer, onChange }: { fiche: FichePr
             <li key={s.slug} className="carte flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold">
-                  <Donnee>{s.name}</Donnee>
+                  <NomAvecResume skill={s} />
                 </p>
                 <p className="text-sm text-doux">
                   <Donnee>{s.description}</Donnee>

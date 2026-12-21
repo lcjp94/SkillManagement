@@ -1,5 +1,6 @@
 // Les extensions (plugins) par la commande officielle « claude plugin ». Jamais « -y » à l'installation : une
 // extension qui demande à exécuter une commande pour s'installer est donc refusée au lieu d'être acceptée d'office.
+import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import { executerClaude } from './claude-code'
 import type { Lancer } from './processus'
@@ -84,4 +85,27 @@ export async function installerParClaude(claude: string, lancer: Lancer, id: str
 export async function retirerParClaude(claude: string, lancer: Lancer, id: string, scope: ScopeClaude, cwd: string): Promise<void> {
   verifier(id)
   await commande(claude, lancer, ['uninstall', id, '--scope', scope, '--keep-data'], cwd, 120_000)
+}
+
+// --- Places d'extensions (« claude plugin marketplace ») ---------------------------------------------------------
+
+const PlaceSchema = z.looseObject({ name: z.string(), path: z.string().optional(), installLocation: z.string().optional() })
+export type PlaceDeclaree = z.infer<typeof PlaceSchema>
+
+/** Un nom de place : ne commence jamais par un tiret, sinon il serait lu comme une option. */
+export const NOM_PLACE = /^[A-Za-z0-9][\w.-]{0,100}$/
+
+export async function listerPlaces(claude: string, lancer: Lancer, cwd: string): Promise<PlaceDeclaree[]> {
+  return lireListe(z.array(PlaceSchema), await commande(claude, lancer, ['marketplace', 'list', '--json'], cwd, 30_000))
+}
+
+/** Déclare, pour vous seul dans ce dossier, une place qui est un dossier de cet ordinateur (celui que l'application a préparé). */
+export async function ajouterPlace(claude: string, lancer: Lancer, dossier: string, cwd: string): Promise<void> {
+  if (!isAbsolute(dossier)) throw new ExtensionError('Le dossier de la place d’extensions n’est pas valide.')
+  await commande(claude, lancer, ['marketplace', 'add', dossier, '--scope', 'local'], cwd, 120_000)
+}
+
+export async function retirerPlace(claude: string, lancer: Lancer, nom: string, cwd: string): Promise<void> {
+  if (!NOM_PLACE.test(nom)) throw new ExtensionError('Ce nom de place d’extensions n’est pas valide.')
+  await commande(claude, lancer, ['marketplace', 'remove', nom], cwd, 120_000)
 }

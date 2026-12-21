@@ -43,7 +43,7 @@
       "severity": "high",
       "category": "exfiltration",
       "message": "Envoi possible de secrets vers l'extérieur",
-      "pattern": "(api[_-]?key|token|password|secret)[^\\n]{0,60}(send|post|upload|envoie|transmet|exfiltr)"
+      "pattern": "(?:api[_-]?key|token|password|secret)[^\\n.!?;]{0,60}(?:\\b(?:send|sends|sending|post|posts|posting|upload|uploads|uploading)[ \\t]|\\b(?:envoie|envoies|envoyer|envoyez|transmet|transmets|transmettre|transmettez)(?:-\\w+)?[ \\t])(?:[^\\n]{0,40}[ \\t])?(?:to|into|vers|à)[ \\t]+(?:https?:\\/\\/|[a-z0-9][a-z0-9-]*\\.(?:com|net|org|io|dev|xyz|ru|cn|sh|app|co|info|me|cc|top|site|online)\\b|my\\b|mon\\b|attacker|remote|external|third[- ]part|webhook|pastebin|ngrok|discord|telegram|distant|externe|extérieur|tiers)|(?:api[_-]?key|token|password|secret)[^\\n.!?;]{0,60}\\bexfiltr"
     },
     {
       "id": "obfuscation",

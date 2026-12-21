@@ -1,6 +1,7 @@
 // Ce dont tous les services ont besoin, et les conversions vers ce que l'interface voit.
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+import { titresDuSkill } from '../core/skillmd'
 import type { AnalyseImport } from '../core/echange'
 import { DISPOSITIONS } from '../core/layouts'
 import { LIBELLE_OBJECTIF } from '../core/onboarding'
@@ -14,7 +15,7 @@ import type { Lancer } from '../fs/processus'
 import type { JsonStore } from '../store/json-store'
 import { skillsEnAnglais, type Catalogue } from '@shared/data'
 import { getAssistant } from '@shared/schemas/assistant'
-import type { Referentiels, SkillVue, AppInfo, MiseAJourVue } from '@shared/contrat'
+import type { Referentiels, SkillVue, ProvenanceVue, AppInfo, MiseAJourVue } from '@shared/contrat'
 import type { Changements } from '@shared/schemas/changements'
 import type { Historique } from '@shared/schemas/mesure'
 import type { Langue } from '@shared/i18n'
@@ -151,7 +152,24 @@ export function vueSkill(s: Services, skill: Skill): SkillVue {
     source: skill.source,
     analyse: analyseDe(s, skill),
     environments: skill.environments,
-    levels: skill.levels
+    levels: skill.levels,
+    sections: titresDuSkill(skill.content),
+    ...(skill.sourceRepo && skill.sourcePath ? { provenance: provenanceDe(skill, skill.sourceRepo, skill.sourcePath) } : {})
+  }
+}
+
+/** Lien permanent : à la version importée quand on la connaît, sinon à la version courante du dépôt. */
+function provenanceDe(skill: Skill, repo: string, path: string): ProvenanceVue {
+  const chemin = path.split('/').map(encodeURIComponent).join('/')
+  return {
+    repo,
+    path,
+    url: `https://github.com/${repo}/blob/${skill.sourceCommit ?? 'HEAD'}/${chemin}`,
+    ...(skill.sourceCommit ? { commit: skill.sourceCommit } : {}),
+    ...(skill.sourceLicence !== undefined ? { licence: skill.sourceLicence } : {}),
+    ...(skill.sourceVersion ? { version: skill.sourceVersion } : {}),
+    ...(skill.importeLe ? { importeLe: skill.importeLe } : {}),
+    ...(skill.misAJourLe ? { misAJourLe: skill.misAJourLe } : {})
   }
 }
 

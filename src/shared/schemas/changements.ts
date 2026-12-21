@@ -2,6 +2,7 @@
 // manifestes). Chaque entrée dit l'état d'avant, pour pouvoir le remettre. Aucun contenu de fichier n'est copié :
 // les réglages peuvent contenir des clés.
 import { z } from 'zod'
+import { EQUIPES } from './equipes-types'
 
 export const PorteeReglageSchema = z.enum(['partout', 'equipe', 'ici'])
 export type PorteeReglage = z.infer<typeof PorteeReglageSchema>
@@ -14,12 +15,13 @@ export const ChangementSchema = z.object({
   /** « en-cours » resté : coupure au milieu. « laisse » : modifié depuis par quelqu'un d'autre, on n'y touche plus. */
   etat: z.enum(['en-cours', 'fait', 'defait', 'laisse']),
   defaitLe: z.iso.datetime().optional(),
-  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil', 'connexion-application', 'archive-skill']),
-  /** Nom du skill, de la connexion, commande de l'outil, ou identifiant « nom@place-de-marché » de l'extension. Archive de skill : le skill ; le fichier est « <nom>.zip » dans `dossier`. */
+  nature: z.enum(['skill', 'extension-etat', 'extension-installee', 'connexion', 'outil', 'connexion-application', 'archive-skill', 'place-extensions']),
+  /** Nom du skill, de la connexion, commande de l'outil, ou identifiant « nom@place-de-marché » de l'extension. Archive de skill : le skill ; le fichier est « <nom>.zip » dans `dossier`. Place d'extensions : son nom ; l'étagère est « etageres/<nom> » dans les données de l'application. */
   nom: z.string().min(1).max(200),
   portee: PorteeReglageSchema,
   /** Null quand la portée est « partout ». Propre à cet ordinateur. */
   dossier: z.string().nullable(),
+  /** Place d'extensions : la liste « enabledPlugins » existait-elle avant (Claude Code la crée en ajoutant une place) ? */
   avant: Valeur,
   /** Connexion : empreinte de la configuration posée, jamais la configuration. Outil : version installée. Archive de skill : empreinte du fichier écrit. */
   apres: Valeur,
@@ -31,6 +33,8 @@ export const ChangementSchema = z.object({
   forme: z.object({ retrait: z.string().max(16), crlf: z.boolean(), bom: z.boolean(), finale: z.boolean(), rubriques: z.array(z.string().max(100)).max(200) }),
   /** Outil ou connexion ajouté par l'assistant guidé : le projet pour lequel il l'a été. */
   projetId: z.string().max(80).optional(),
+  /** Outil posé par « Installer l'équipe » : l'équipe pour laquelle il l'a été, de quoi retirer l'équipe sans toucher au reste. */
+  equipe: z.enum(EQUIPES).optional(),
   /** Connexion « vous seul ici » : le nom sous lequel Claude Code a noté le dossier. */
   cle: z.string().optional(),
   /** Outil : par où il a été installé, de quoi reconnaître que c'est toujours le même, et les dossiers que

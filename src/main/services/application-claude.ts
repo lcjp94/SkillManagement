@@ -16,7 +16,8 @@ import { ErreurUtilisateur, tousLesSkills, type Services } from './contexte'
 import { moyens } from './outils'
 
 type Programme = Extract<FicheConnexion, { type: 'programme' }>
-const programmes = (): Programme[] => getConnexions().entrees.filter((f): f is Programme => f.type === 'programme')
+// Les fiches d'équipe (clés lues dans une variable) ne sont proposées que pour Claude Code
+const programmes = (): Programme[] => getConnexions().entrees.filter((f): f is Programme => f.type === 'programme' && f.equipe === undefined)
 
 /** Les serveurs déjà inscrits dans le fichier de l'application : nom et configuration. Illisible : aucun. */
 async function inscrits(chemin: string | null): Promise<[string, unknown][]> {
