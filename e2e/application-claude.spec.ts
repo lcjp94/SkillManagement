@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { auditerAccessibilite, cocher, demarrer, lancer, verifierEcran } from './aide'
+import { auditerAccessibilite, cocher, demarrer, lancer, verifierEcran, exe, dossierApplicationClaude } from './aide'
 
 test.setTimeout(180_000)
 
@@ -13,12 +13,12 @@ const ORIGINE = '{\n  "coworkUserFilesPath": "C:\\\\Users\\\\x\\\\Documents",\n 
 
 test('une connexion locale s’ajoute à l’application Claude et se retire ; un skill se prépare en ZIP', async () => {
   const accueil = mkdtempSync(join(tmpdir(), 'sm-e2e-appclaude-'))
-  const config = join(accueil, 'AppData', 'Local', 'Claude-Data', 'claude_pzs8sxrjxfjjc', 'claude_desktop_config.json')
+  const config = join(dossierApplicationClaude(accueil), 'claude_desktop_config.json')
   mkdirSync(join(config, '..'), { recursive: true })
   writeFileSync(config, ORIGINE)
   // Node.js et son gestionnaire de paquets : ce que la connexion demande pour se lancer
   mkdirSync(join(accueil, 'bin', 'node_modules', 'npm', 'bin'), { recursive: true })
-  copyFileSync(process.execPath, join(accueil, 'bin', 'node.exe'))
+  copyFileSync(process.execPath, join(accueil, 'bin', exe('node')))
   writeFileSync(join(accueil, 'bin', 'node_modules', 'npm', 'bin', 'npm-cli.js'), '')
 
   const s = await lancer({ accueil })

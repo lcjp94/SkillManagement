@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { auditerAccessibilite, demarrer, lancer, lire, verifierEcran } from './aide'
 
+// Dossier de données de l'application Claude, relatif au faux dossier personnel
+const DOSSIER_APP = process.platform === 'darwin' ? 'Library/Application Support/Claude' : 'AppData/Local/Claude-Data/claude_x'
+
 test.setTimeout(180_000)
 
 const SECRET = 'TEXTE-DE-CONVERSATION-A-NE-JAMAIS-MONTRER'
@@ -37,8 +40,8 @@ test('tableau de bord : accord demandé, chiffres sans texte de conversation, hi
   const accueil = mkdtempSync(join(tmpdir(), 'sm-e2e-accueil-'))
   ecrire(accueil, '.claude/projects/vitrine/a.jsonl', [echange('a', 2), echange('b', 30), echange('c', 55)].join('\n') + '\n')
   ecrire(accueil, '.claude/skills/oublie/SKILL.md', '---\nname: oublie\n---\nx')
-  ecrire(accueil, 'AppData/Local/Claude-Data/claude_x/claude_desktop_config.json', '{}')
-  ecrire(accueil, 'AppData/Local/Claude-Data/claude_x/plan-usage-history.json', JSON.stringify({ version: 2, samples: [{ t: Date.now() - 3_600_000, u: { fh: 42, sd: 17 } }] }))
+  ecrire(accueil, `${DOSSIER_APP}/claude_desktop_config.json`, '{}')
+  ecrire(accueil, `${DOSSIER_APP}/plan-usage-history.json`, JSON.stringify({ version: 2, samples: [{ t: Date.now() - 3_600_000, u: { fh: 42, sd: 17 } }] }))
 
   const s = await lancer({ accueil })
   const { page } = s

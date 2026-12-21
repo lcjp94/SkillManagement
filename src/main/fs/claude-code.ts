@@ -1,6 +1,6 @@
 // Où se trouvent Claude Code et l'application Claude sur ce poste. Constats : docs/R0-VERIFICATIONS.md.
 import { readdir } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, posix } from 'node:path'
 import { existe } from './lecture'
 import { developper, lirePathInscrit, type Registre } from './path-windows'
 import { trouverExecutable, type Lancer } from './processus'
@@ -14,13 +14,24 @@ export interface Poste {
   appData: string
   localAppData: string
   path: string
+  /** Le système simulé ou réel : les recherches de programmes et les installateurs en dépendent. */
+  plateforme: NodeJS.Platform
+  /** Vrai pour le poste réel : un poste simulé (essais) ne doit pas interroger les vrais processus de l'ordinateur. */
+  processusReels: boolean
   /** De quoi relire et corriger le PATH de Windows ; absent pour un poste simulé. */
   registre?: Registre
   /** Les dossiers « Program Files » de Windows et la racine du disque système : où les logiciels tiers s'installent d'habitude. */
   emplacements?: { programmes: string[]; disque: string | null }
 }
 
-export function posteReel(accueil: string, env: NodeJS.ProcessEnv = process.env): Poste {
+/** Lancée depuis le Finder, une application reçoit un PATH réduit à /usr/bin:/bin… : Homebrew et ~/.local/bin en sont absents. */
+export function completerPathMac(path: string, accueil: string): string {
+  const dossiers = path.split(':').filter(Boolean)
+  for (const d of ['/opt/homebrew/bin', '/usr/local/bin', posix.join(accueil, '.local', 'bin')]) if (!dossiers.includes(d)) dossiers.push(d)
+  return dossiers.join(':')
+}
+
+export function posteReel(accueil: string, env: NodeJS.ProcessEnv = process.env, plateforme: NodeJS.Platform = process.platform): Poste {
   const config = env['CLAUDE_CONFIG_DIR']
   return {
     accueil,
@@ -28,12 +39,15 @@ export function posteReel(accueil: string, env: NodeJS.ProcessEnv = process.env)
     fichierClaude: config ? join(config, '.claude.json') : join(accueil, '.claude.json'),
     appData: env['APPDATA'] || join(accueil, 'AppData', 'Roaming'),
     localAppData: env['LOCALAPPDATA'] || join(accueil, 'AppData', 'Local'),
-    path: env['PATH'] || env['Path'] || '',
+    path: plateforme === 'darwin' && env === process.env ? completerPathMac(env['PATH'] || '', accueil) : env['PATH'] || env['Path'] || '',
+    plateforme,
+    processusReels: env === process.env,
+    // Variables propres à Windows : vides sur macOS, où elles n'existent pas
     emplacements: {
       programmes: [...new Set([env['ProgramFiles'], env['ProgramW6432'], env['ProgramFiles(x86)']].filter((v): v is string => Boolean(v)))],
       disque: env['SystemDrive'] ? `${env['SystemDrive']}\\` : null
     },
-    registre: env === process.env && env['SystemRoot'] ? { powershell: join(env['SystemRoot'], 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), rubrique: 'Environment' } : undefined
+    registre: plateforme === 'win32' && env === process.env && env['SystemRoot'] ? { powershell: join(env['SystemRoot'], 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), rubrique: 'Environment' } : undefined
   }
 }
 
@@ -62,6 +76,11 @@ const sousDossiers = async (dossier: string): Promise<string[]> => {
  * « Claude-Data » et non sous %APPDATA%, contrairement à sa documentation : les deux sont essayés, dans cet ordre.
  */
 export async function dossierApplicationClaude(poste: Poste): Promise<string | null> {
+  // macOS : un seul emplacement, constaté sur un poste réel
+  if (poste.plateforme === 'darwin') {
+    const dossier = join(poste.accueil, 'Library', 'Application Support', 'Claude')
+    return (await existe(join(dossier, 'claude_desktop_config.json'))) || (await existe(join(dossier, 'claude-code'))) ? dossier : null
+  }
   const deplaces = join(poste.localAppData, 'Claude-Data')
   const candidats = [...(await sousDossiers(deplaces)).map((n) => join(deplaces, n)), join(poste.appData, 'Claude')]
   for (const dossier of candidats) {
@@ -80,11 +99,12 @@ export interface ClaudeCodeTrouve {
 const VERSION = /(\d+\.\d+\.\d+)/
 const parVersion = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true })
 
-async function embarque(dossierApp: string): Promise<ClaudeCodeTrouve | null> {
+async function embarque(dossierApp: string, plateforme: NodeJS.Platform): Promise<ClaudeCodeTrouve | null> {
   const base = join(dossierApp, 'claude-code')
   for (const version of (await sousDossiers(base)).filter((n) => VERSION.test(n)).sort(parVersion).reverse()) {
     for (const dossier of [join(base, version), ...(await sousDossiers(join(base, version))).map((n) => join(base, version, n))]) {
-      const chemin = join(dossier, 'claude.exe')
+      // macOS : un paquet « claude.app » dont le programme est dans Contents/MacOS
+      const chemin = plateforme === 'darwin' ? join(dossier, 'claude.app', 'Contents', 'MacOS', 'claude') : join(dossier, 'claude.exe')
       if (await existe(chemin)) return { origine: 'application', chemin, version: VERSION.exec(version)![1]! }
     }
   }
@@ -94,7 +114,7 @@ async function embarque(dossierApp: string): Promise<ClaudeCodeTrouve | null> {
 /** Les Claude Code présents : la commande d'abord. Les deux peuvent coexister avec des versions différentes. */
 export async function trouverClaude(poste: Poste, lancer: Lancer): Promise<ClaudeCodeTrouve[]> {
   const trouves: ClaudeCodeTrouve[] = []
-  const commande = await trouverExecutable('claude', poste.path, 'win32', ['.exe'])
+  const commande = await trouverExecutable('claude', poste.path, poste.plateforme, ['.exe'])
   if (commande) {
     let version: string | null = null
     try {
@@ -106,7 +126,7 @@ export async function trouverClaude(poste: Poste, lancer: Lancer): Promise<Claud
     trouves.push({ origine: 'commande', chemin: commande, version })
   }
   const app = await dossierApplicationClaude(poste)
-  const integre = app ? await embarque(app) : null
+  const integre = app ? await embarque(app, poste.plateforme) : null
   if (integre) trouves.push(integre)
   return trouves
 }

@@ -35,6 +35,7 @@ const OUTILS: Record<string, string> = {
   python: t('Exécution de programmes Python'),
   uv: t('Installation de programmes Python'),
   winget: t('Installation de logiciels Windows'),
+  brew: t('Installation de logiciels macOS'),
   jq: t('Tri de fichiers de données'),
   rg: t('Recherche dans les fichiers'),
   pandoc: t('Conversion de documents'),

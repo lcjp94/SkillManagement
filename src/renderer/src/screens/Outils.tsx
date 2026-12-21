@@ -7,7 +7,7 @@ import { appeler, messageErreur, useDonnees } from '../api'
 import { Alerte, Btn, CaseCarte, Chargement, Dialogue, Donnee, dateJour, useNotifs } from '../ui'
 import { t } from '../i18n'
 
-const VOIES = { winget: t('l’installateur de Windows'), npm: t('l’installateur de Node.js'), uv: t('l’installateur de Python (uv)') } as const
+const VOIES = { winget: t('l’installateur de Windows'), brew: t('Homebrew'), npm: t('l’installateur de Node.js'), uv: t('l’installateur de Python (uv)') } as const
 
 /** Désinstaller un programme ne s'annule pas d'un clic : la personne le confirme. */
 export function RetirerOutil({ nom, libelle, occupe, onConfirmer }: { nom: string; libelle: string; occupe: boolean; onConfirmer: () => void }) {
